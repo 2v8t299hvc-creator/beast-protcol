@@ -46,3 +46,27 @@ run(`a.st=100;a.hp=actorMax(a,'hp');a.opponent=null;a.enemy=null;a.damageNotice=
 eq('a.matchStats.searches',run('searches+1'));
 assert(run("!a.opponent||a.opponent.source==='search'"));
 console.log('PASS: injury timing, finisher exception, cooldown/stamina/HP safeguards, small-drone conservation, real injury and paid local pursuit.');
+
+// A risky retaliation overrides the injury pressure only when a retreat is available.
+run(`
+var pursueArea='山岳区画', maxHp=actorMax(a,'hp');
+function pursuitSituation(fraction,retaliation,available=true){
+ a.place=pursueArea;a.locationVersion=0;a.opponent=null;a.enemy=null;a.loot=null;a.restMode=null;a.bodyInjuries={};a.hp=Math.floor(maxHp*fraction);a.st=100;
+ a.damageNotice=retaliation?{at:1000000,area:pursueArea}:null;
+ a.injuryPressure={at:1000000,area:pursueArea,visit:0,incoming:1};
+ matchClock.competitive=true;matchClock.nextBlocked=[];matchClock.blocked=available?[]:Object.keys(regionStock).filter(x=>x!==pursueArea);S.place=pursueArea;
+ return {searches:a.matchStats.searches||0,st:a.st};
+}
+var before=pursuitSituation(.60,true);
+`);
+eq('comShouldPressInjury(a,1000001)',true);
+run('stepCom(a,1000001)');
+assert(run('a.place!==pursueArea'));eq('a.matchStats.searches||0',run('before.searches'));
+eq('comShouldPressInjury(a,1000002)',false);
+run('before=pursuitSituation(.82,true);stepCom(a,1000001)');
+eq('a.place',run('pursueArea'));eq('a.matchStats.searches',run('before.searches+1'));
+run('before=pursuitSituation(.60,false);stepCom(a,1000001)');
+eq('a.place',run('pursueArea'));eq('a.matchStats.searches',run('before.searches+1'));
+run('before=pursuitSituation(.60,true,false);stepCom(a,1000001)');
+eq('a.place',run('pursueArea'));eq('a.matchStats.searches',run('before.searches+1'));
+console.log('PASS: after retaliation Bjorn retreats instead of pressing, but safe pursuit and last-area paid search remain.');
