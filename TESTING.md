@@ -1,11 +1,11 @@
 # Test selection
 
-Default: `node tools/test.cjs`. This runs four smoke checks in one file, normally under one second:
+Default: `node tools/test.cjs`. This runs five smoke checks in one file, normally under one second:
 
 - Current content/recipe/asset registrations have no errors.
 - Character selection, match initialization, starting weapon and departure work.
 - Real crafting and recovery consume items and update resources.
-- Closing the result screen still allows the next game to start.
+- Closing the result screen still allows the next game to start; the summary can be reopened without changing the match record.
 
 These checks run on every relevant push/PR. They are VM checks of the actual game script, not a substitute for the user's Safari play testing.
 
