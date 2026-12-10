@@ -43,7 +43,8 @@
       "pause.test.cjs"
     ],
     "records": [
-      "play-recording.test.cjs"
+      "play-recording.test.cjs",
+      "final-draw.test.cjs"
     ]
   },
   "pendingReview": {

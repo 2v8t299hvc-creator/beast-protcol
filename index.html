@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>BEAST PROTOCOL | 試作 v1.7</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>BEAST PROTOCOL | 試作 v1.8</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -5549,8 +5549,9 @@ function finishMatch(now=gameNow()){
  if(alive)createPlayerCorpse(S,S.place,now);
  matchClock.ended=true;S.corpseVisit=null;Object.values(drones).forEach(d=>d.area=null);S.remaining=0;S.busy=false;S.enemy=false;S.pendingFound=null;S.discoveryQueue=[];
  // The final-section closure eliminates everybody simultaneously; survivors at the deadline draw.
- if(alive){S.hp=0;matchClock.result='draw';addLog('全区画封鎖。残存者は全員脱落、引き分け。')}
- else addLog('セクション'+FINAL_SECTION+'：全区画封鎖。演習終了。');
+ matchClock.terminalDraw=true;
+ if(alive){S.hp=0;matchClock.result='draw';}
+ addLog('全区画封鎖。勝者なし、演習は引き分け。');
  sealMatchRecord(now);showMatchResult();
 }
 function syncMatchClock(now=gameNow()){
@@ -5925,8 +5926,8 @@ function observePlayState(now=gameNow()){
 }
 function finishPlayRecord(now=gameNow()){
  if(!playJournal||playJournal.finishedAt)return;
- samplePlayCom(now,true);appendPlayEvent('match-end',{result:matchClock.result,winnerId:matchClock.winnerId||null},null,now);
- playJournal.finishedAt=now;playJournal.status='finished';playJournal.result=matchClock.result;playJournal.winnerId=matchClock.winnerId||null;playJournal.playerStats=JSON.parse(JSON.stringify(matchStats(S)));flushPlayRecords();
+ samplePlayCom(now,true);appendPlayEvent('match-end',{result:matchClock.result,winnerId:matchClock.winnerId||null,...(matchClock.terminalDraw?{terminalDraw:true}:{})},null,now);
+ playJournal.finishedAt=now;playJournal.status='finished';playJournal.result=matchClock.result;if(matchClock.terminalDraw)playJournal.terminalDraw=true;playJournal.winnerId=matchClock.winnerId||null;playJournal.playerStats=JSON.parse(JSON.stringify(matchStats(S)));flushPlayRecords();
 }
 function schedulePlayRecordSave(){
  if(playRecordTimer!==null)return;playRecordTimer=setTimeout(()=>{playRecordTimer=null;flushPlayRecords()},3000);
@@ -5985,7 +5986,7 @@ function snapshotMatchActor(actor){
 function sealMatchRecord(now){
  if(matchClock.record)return;matchClock.finishedAt=now;
  const actors=[S,...comActors].map(a=>({id:a.id,name:actorName(a),alive:a.hp>0,hp:a.hp,final:a.finalState||snapshotMatchActor(a),stats:matchStats(a),events:a.matchEvents||[]}));
- matchClock.record=JSON.parse(JSON.stringify({endedAt:now,elapsed:Math.max(0,Math.floor((now-matchClock.startedAt)/1000)),winnerId:matchClock.winnerId||null,result:matchClock.result,actors}));finishPlayRecord(now);
+ matchClock.record=JSON.parse(JSON.stringify({endedAt:now,elapsed:Math.max(0,Math.floor((now-matchClock.startedAt)/1000)),winnerId:matchClock.winnerId||null,result:matchClock.result,...(matchClock.terminalDraw?{terminalDraw:true}:{}),actors}));finishPlayRecord(now);
 }
 function renderResultShortcut(){
  const b=$('skillBtn'),ended=!!matchClock?.ended;
@@ -6003,9 +6004,9 @@ function ownResultSummary(record){
 function showMatchResult(){
  if(!matchClock?.ended)return;
  renderResultShortcut();
- const winner=matchClock.winnerId&&findActor(matchClock.winnerId),win=matchClock.result==='win',draw=matchClock.result==='draw';
+ const winner=matchClock.winnerId&&findActor(matchClock.winnerId),win=matchClock.result==='win',draw=matchClock.result==='draw'||!!matchClock.terminalDraw;
  const title=win?'演習終了：勝利！':draw?'演習終了：引き分け':winner?'演習終了：'+actorName(winner)+'の勝利':'演習終了：脱落';
- const text=win?'最後の生存者になりました。'+actorName(S)+'の勝利です！':draw?'生存者がいなくなりました。引き分けです。':winner?actorName(winner)+'が最後の生存者になりました。':'演習は終了しました。';
+ const text=win?'最後の生存者になりました。'+actorName(S)+'の勝利です！':draw?((matchClock.terminalDraw?'全区画が封鎖され、勝者なしの引き分けです。':'生存者がいなくなりました。引き分けです。')+(matchClock.result==='eliminated'?' あなたは途中で脱落しました。':'')):winner?actorName(winner)+'が最後の生存者になりました。':'演習は終了しました。';
  const corpse=win?corpses.find(c=>c.kind==='player'&&c.ownerId!==S.id&&c.area===S.place&&c.items.length):null;
  modal(title,'<p>'+escapeCorpseText(text)+'</p>'+ownResultSummary(matchClock.record)+'<button onclick="showMatchReport()">📊 試合の記録</button><button onclick="showPlayRecords()">📒 プレイ記録を保存</button>'+(corpse?'<button onclick="openCorpse(\''+corpse.id+'\')">戦利品を確認</button>':'')+'<button onclick="location.reload()">新しい演習を開始</button>');
 }
@@ -6013,7 +6014,7 @@ function showMatchReport(){
  if(!matchClock?.ended||!matchClock.record)return toast('試合終了後に確認できます');
  const record=matchClock.record,escape=escapeCorpseText;
  const rows=[['guardedAttacks','ガードされた攻撃'],['guards','ガード回数'],['emptySearchXp','探索空振り経験値'],['killXp','撃破経験値'],['multiSearches','複数発見の探索回数'],['searches','探索回数'],['moves','移動回数'],['crafts','製作回数'],['masteryBonus','闘争本能の熟練度ボーナス'],['pvpAttacks','対人攻撃回数'],['droneAttacks','ドローン攻撃回数'],['droneKills','ドローン撃破数'],['playerKills','参加者撃破数'],['damageDealt','与ダメージ'],['damageTaken','被ダメージ'],['retreats','撤退・逃走回数'],['recoveryItems','回復アイテム使用数'],['reloads','装填回数'],['weaponsBroken','武器破損数']];
- let body='<button onclick="showMatchResult()">← 結果へ戻る</button><p>試合時間 '+formatTime(record.elapsed)+' ／ '+(record.result==='draw'?'引き分け':'勝者：'+escape(record.actors.find(a=>a.id===record.winnerId)?.name||'なし'))+'</p><p class="small">装備・所持品は勝敗確定時、脱落者は脱落直前の状態です。判断の履歴は直近200件の重要な行動を保持します。</p>';
+ let body='<button onclick="showMatchResult()">← 結果へ戻る</button><p>試合時間 '+formatTime(record.elapsed)+' ／ '+(record.result==='draw'||record.terminalDraw?'引き分け':'勝者：'+escape(record.actors.find(a=>a.id===record.winnerId)?.name||'なし'))+'</p><p class="small">装備・所持品は勝敗確定時、脱落者は脱落直前の状態です。判断の履歴は直近200件の重要な行動を保持します。</p>';
  for(const actor of record.actors){
   const f=actor.final,stats=actor.stats;
   body+='<h3>'+escape(actor.name)+'（'+(actor.alive?'生存':'脱落')+'）Lv.'+f.level+'</h3><p>'+escape(f.place)+'</p>';
