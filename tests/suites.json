@@ -38,6 +38,7 @@
       "craft-target.test.cjs",
       "encyclopedia.test.cjs",
       "equipment-skill-hud.test.cjs",
+      "observed-enemy-status.test.cjs",
       "pause.test.cjs"
     ],
     "records": [
