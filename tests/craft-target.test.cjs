@@ -63,7 +63,19 @@ fresh();run(`setCraftTarget('medical_stone');showMaterialSource('stone','medical
 // A newly opened target starts at the top; returning from sources restores the prior position.
 fresh();run(`var box={scrollTop:900};document.querySelector=selector=>selector==='.modal'?box:null;setCraftTarget('medical_stone')`);eq('box.scrollTop',0);run(`box.scrollTop=45;showMaterialSource('stone','medical_stone');box.scrollTop=200;returnFromMaterialSource()`);eq('box.scrollTop',45);
 // Full-bag recipes remain locked although all raw resources exist; no auto-discard or auto-craft.
-fresh();run(`S.bag=[{id:'stone',count:10},{id:'marble',count:10},...Array.from({length:4},()=>({id:'wood',count:10}))];syncInventory();setCraftTarget('whitestone')`);assert.deepEqual(plain('craftTargetPlan().missing'),{});eq('craftTargetPlan().ready.length',0);assert(run(`craftTargetBodyHTML().includes('バッグが満杯')`));
+fresh();run(`S.bag=[{id:'stone',count:10},{id:'marble',count:10},...Array.from({length:4},()=>({id:'wood',count:10}))];syncInventory();setCraftTarget('whitestone')`);assert.deepEqual(plain('craftTargetPlan().missing'),{});eq('craftTargetPlan().ready.length',0);assert(run(`craftTargetBodyHTML().includes('完成品が入らない')`));
+eq(`craftReadiness(recipes.find(r=>r.id==='whitestone'))`,'capacity');
+eq(`craftReadiness(recipes.find(r=>r.id==='kit'))`,'materials');
+assert(run(`craftRecipeHTML(recipes.find(r=>r.id==='whitestone')).includes('所持品を見る')`));
+run(`recipes.push({id:'pin_capacity',name:'目標',category:'item',need:{whitestone:1}});setCraftTarget('pin_capacity')`);
+assert.deepEqual(plain('craftTargetPlan().capacity.map(r=>r.id)'),['whitestone']);
+assert(run(`craftTargetBodyHTML().includes('空きができれば作れる中間素材')`));
+run(`S.bag.pop();syncInventory();refresh()`);
+eq(`craftReadiness(recipes.find(r=>r.id==='whitestone'))`,'ready');
+assert.deepEqual(plain('craftTargetPlan().capacity'),[]);
+assert(run(`craftTargetBodyHTML().includes('今作れる中間素材')`));
+run(`S.bag=[{id:'stone',count:1},{id:'marble',count:10},...Array.from({length:4},()=>({id:'wood',count:10}))];syncInventory()`);
+eq(`craftReadiness(recipes.find(r=>r.id==='whitestone'))`,'ready');
 // Inspection never hides an unresolved discovery, and unpinning returns the compact HUD to empty.
 fresh();run(`S.pendingFound={id:'stone',count:1};$('modalTitle').textContent='アイテム発見';showCraftTarget()`);eq('$("modalTitle").textContent','アイテム発見');run(`S.pendingFound=null;setCraftTarget('medical_stone');clearCraftTarget()`);eq('S.craftTarget',null);eq('$("craftTargetSummary").textContent','未設定');
 console.log('PASS: recipe pin/unpin, exact owned/equipped/shared/batch allocation, potion bonuses, pure/cycle-safe planning, live progression/completion, source-page return, public region/drone hints, closure-aware map badges and full-bag/discovery safety.');
