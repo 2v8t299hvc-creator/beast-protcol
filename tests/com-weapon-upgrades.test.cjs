@@ -34,3 +34,21 @@ test('dragon route respects unavailable materials and does not use hidden world 
  run("a.exhausted={};a.adaptivePlanCache=null;var before=JSON.stringify(comCurrentPlan(a));for(const obj of Object.values(regionObjects).flat())obj.taken=true;a.adaptivePlanCache=null");
  assert.equal(run('JSON.stringify(comCurrentPlan(a))'),run('before'));
 });
+test('COM keeps an actually usable ranged weapon over a dry upgrade, but can equip it when ammo arrives',()=>{
+ const {run}=setup('hayate','practice_bow');
+ run("a.equipmentAmmo.weapon=8;a.bag=[{id:'azusa_bow',count:1,ammo:0}];syncInventory(a)");
+ assert(run("comWeaponValue(a,'azusa_bow',{})>comWeaponValue(a,'practice_bow')"));
+ assert.equal(run('comEquipBetter(a,Date.now())'),false);assert.equal(run('a.equipment.weapon'),'practice_bow');assert.equal(run('a.equipmentAmmo.weapon'),8);
+ run("a.bag.push({id:'arrows',count:6});syncInventory(a)");
+ assert(run('comWeaponReadyToUse(a,"azusa_bow",0)'));
+ assert(run('comEquipBetter(a,Date.now())'));assert.equal(run('a.equipment.weapon'),'azusa_bow');
+ assert.equal(run('a.equipmentAmmo.weapon'),0);assert.equal(run("a.bag.find(x=>x.id==='practice_bow').ammo"),8);
+ assert.equal(run('reloadActor(a,Date.now())'),6);assert.equal(run('a.equipmentAmmo.weapon'),6);
+ assert.equal(run('comEquipBetter(a,Date.now())'),false);
+});
+test('COM replaces an empty bow with a lower tier loaded backup without bouncing back',()=>{
+ const {run}=setup('hayate','azusa_bow');
+ run("a.equipmentAmmo.weapon=0;a.bag=[{id:'practice_bow',count:1,ammo:7}];syncInventory(a)");
+ assert(run('comEquipBetter(a,Date.now())'));assert.equal(run('a.equipment.weapon'),'practice_bow');assert.equal(run('a.equipmentAmmo.weapon'),7);
+ assert.equal(run('comEquipBetter(a,Date.now())'),false);assert.equal(run('a.equipment.weapon'),'practice_bow');
+});

@@ -53,3 +53,8 @@ Validation: `node tools/test.cjs --suite com,content` (104 checks), including `t
 - Drone hunting includes edible fixed rewards as permanent mantle opportunities. With at least 180 HP recovery in reserve, a viable mineral hunt (notably scorpion's wonderjewel) can be preferred. Current HP/ST/ammo, estimated counterattacks and poison still gate the hunt. Own kill timers, blocked/closing areas, paid random discovery, bounded search budgets and endgame restraint still apply. Live drone locations/HP/respawn state and other actors' inventories are never read by the planner.
 
 Validation: `node tools/test.cjs --suite com,content,combat` — 124 checks passed. New `tests/com-character-builds.test.cjs` verifies real wood skill/crafting, nearby weapon progress, armor feasibility, telescope valuation, bounded mineral pickup/eating with crafting protection, and public-data-only scorpion hunting. Character abilities, item stats and rewards are unchanged. Match-level results still require subsequent play records.
+
+## 2026-12-11: 装填状況を見て持ち替える
+
+- 装填弾か予備弾がある武器から、弾も予備もない武器には持ち替えない。逆に使用不能な武器からは、使える予備武器に替える。
+- 両方使える、または両方弾なしなら、熟練度・耐久・成長などを加味した従来評価。製作候補の評価、弾の消費、拾得・隠し情報の取得、プレイヤーの装備操作は変えない。
