@@ -29,3 +29,19 @@ test('recovery or movement discounts alter the estimate without triggering an ac
  assert.equal(run('after'),'移動：スタミナ −4');
  assert.equal(run('S.hp'),100);
 });
+test('a lethal map move requires confirmation without losing health, position or running recovery',()=>{
+ const {run}=harness();
+ run("startSelectedCharacter();matchClock.section=2; S.place='山岳区画';S.st=1;S.hp=4;move('海岸区画')");
+ assert.equal(run('S.st===1&&S.hp===4&&S.place==="山岳区画"'),true);
+ assert.match(run("$('modalBody').innerHTML"),/残りHP 4 に対して HP 4/);
+ run('showMap(false)');assert.equal(run('S.hp'),4);
+ run("move('海岸区画');move('海岸区画',true)");
+ assert.equal(run('S.hp===0&&S.place==="海岸区画"'),true);
+});
+test('a survivable move goes directly and a destination closed while confirming remains blocked',()=>{
+ const {run}=harness();
+ run("startSelectedCharacter();matchClock.section=2; S.place='山岳区画';S.st=1;S.hp=4;move('海岸区画');matchClock.blocked.push('海岸区画');move('海岸区画',true)");
+ assert.equal(run('S.st===1&&S.hp===4&&S.place==="山岳区画"'),true);
+ run("S.hp=5;move('港湾区画')");
+ assert.equal(run('S.hp===1&&S.place==="港湾区画"'),true);
+});
