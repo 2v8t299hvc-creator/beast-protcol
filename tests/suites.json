@@ -40,6 +40,7 @@
       "equipment-skill-hud.test.cjs",
       "observed-enemy-status.test.cjs",
       "movement-preview.test.cjs",
+      "combat-reload.test.cjs",
       "pause.test.cjs"
     ],
     "records": [
