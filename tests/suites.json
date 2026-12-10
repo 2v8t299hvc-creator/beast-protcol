@@ -39,6 +39,7 @@
       "encyclopedia.test.cjs",
       "equipment-skill-hud.test.cjs",
       "observed-enemy-status.test.cjs",
+      "movement-preview.test.cjs",
       "pause.test.cjs"
     ],
     "records": [
