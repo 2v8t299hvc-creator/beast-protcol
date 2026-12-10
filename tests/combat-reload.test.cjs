@@ -17,3 +17,19 @@ test('quick reload in combat only uses compatible ammo and keeps the contact ope
  run("S.enemy=false;S.equipment.weapon='practice_bow';S.equipmentAmmo.weapon=0;receive('arrows',3);reloadCombatWeapon()");
  eq('S.equipmentAmmo.weapon',0);eq('S.inventory.arrows',3);
 });
+
+test('armor comparison uses the equipped slot and carried item, without equipping on inspect',()=>{
+ const {run}=harness(),eq=(s,v)=>assert.equal(run(s),v,s);
+ run(`startSelectedCharacter();matchClock.section=3;matchClock.sectionEndsAt=gameNow()+9000000;matchClock.blocked=[];S.place='山岳区画';S.equipment.body='archangel_robe';S.equipment.arm='steel_armguard';
+ S.bag=[{id:'mad_doctor_gown',count:1},{id:'practice_bow',count:1}];syncInventory();showBag();`);
+ const bag=run("$('modalBody').innerHTML");
+ assert.equal((bag.match(/data-armor-compare/g)||[]).length,1);
+ run('showItemStack(0,true)');
+ const h=run("$('modalBody').innerHTML");
+ for(const t of ['装備比較','防御 ＋1','大天使のローブ','大天使の加護','マッドドクターガウン','狂ったメス','← 所持品へ戻る','装備する'])assert(h.includes(t),t);
+ eq("S.equipment.body",'archangel_robe');eq("S.bag[0].id",'mad_doctor_gown');
+ eq('armorCompareHTML("practice_bow")','');assert(!h.includes('鋼鉄の腕保護帯'));
+ run('S.equipment.body=null;showItemStack(0)');
+ assert.match(run("$('modalBody').innerHTML"),/防御 ＋47.*未装備/s);
+ run("equip('mad_doctor_gown',0)");eq('S.equipment.body','mad_doctor_gown');
+});
