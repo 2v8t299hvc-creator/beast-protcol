@@ -32,3 +32,24 @@ prepared();run(`matchClock.competitive=true;a.hp=35;a.st=50;a.biteUntil=1010000;
 // A damage notice older than the injury-treatment safety window does not block safe treatment.
 prepared();run(`a.hp=20;a.damageNotice={at:980000,area:a.place};stepCom(a,1000000)`);eq('a.restMode','hp');
 console.log('PASS: replayed melee accessory swap, held-food cooking before treatment, stocked-only spirit, paid discovery under fire and stale-notice isolation.');
+
+// Freeze blocks early healing windows even when the opponent has enough food in stock.
+fresh();
+run(`var a=target,t=S,now=1000000;
+Object.assign(a,{character:'bjorn',level:7,equipment:{weapon:'squeaky_hammer'},equipmentAmmo:{},equipmentEffects:{},bag:[],inventory:{},bodyInjuries:{},recoveryReadyAt:{hp:0},st:100,hp:75});
+Object.assign(t,{character:'hyouga',level:9,equipment:{weapon:'blizzard_cannon'},equipmentAmmo:{weapon:4},equipmentEffects:{},bodyInjuries:{},st:100,hp:49});
+receive('garlic',4,null,a);`);
+eq('evaluateCombat(a,t,now).action','attack');
+eq("applyWeaponEffects(t,a,'gun',true,now).frozen",true);eq('a.frozenUntil-now',4000);
+eq("recoverActor(a,'garlic',now)",false);eq('a.inventory.garlic',4);
+eq('evaluateCombat(a,t,now).action','retreat');
+assert.match(run('evaluateCombat(a,t,now).reason'),/凍結/);
+eq('evaluateCombat(a,t,now+4000).action','attack');
+run('a.recoveryReadyAt.hp=now+8000');
+eq('evaluateCombat(a,t,now+4000).action','retreat');
+run('a.recoveryReadyAt.hp=0');
+eq("handleComCombatDecision(a,t,now,'player')",false); // No contact, no free knowledge or retreat.
+run('matchClock.competitive=true;matchClock.nextBlocked=[];observeOpponent(a,t,now);');
+eq("handleComCombatDecision(a,t,now,'player')",true);
+assert.notEqual(run('a.place'),run('t.place'));eq('a.inventory.garlic',4);
+console.log('PASS: real freeze, conservative recovery forecast, thaw/cooldown, observed retreat and unspent food.');
