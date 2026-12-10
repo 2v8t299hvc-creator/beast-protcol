@@ -52,3 +52,23 @@ test('COM replaces an empty bow with a lower tier loaded backup without bouncing
  assert(run('comEquipBetter(a,Date.now())'));assert.equal(run('a.equipment.weapon'),'practice_bow');assert.equal(run('a.equipmentAmmo.weapon'),7);
  assert.equal(run('comEquipBetter(a,Date.now())'),false);assert.equal(run('a.equipment.weapon'),'practice_bow');
 });
+test('Bjorn uses an immediately craftable steel hammer while waiting for a separated legendary route',()=>{
+ const {run}=setup('bjorn','squeaky_hammer');
+ run(`a.bag=['wood_hammer','steel','drago_core'].map(id=>({id,count:1}));syncInventory(a);
+ var chosen=comCurrentPlan(a);var old=weaponAttackContribution(a);var now=Date.now();`);
+ assert.equal(run('chosen.id'),'drag_eater');assert.notEqual(run('Object.keys(chosen.missing).length'),0);
+ assert(run('comReadyWeaponTurn(a,chosen,now)'));
+ assert.equal(run("actorOwned(a,'steel_hammer')"),1);assert.equal(run("actorOwned(a,'drago_core')"),1);
+ assert(run('comEquipBetter(a,now+1000)'));assert.equal(run('a.equipment.weapon'),'steel_hammer');
+ assert(run('weaponAttackContribution(a)>old'));assert(!run('comEquipBetter(a,now+2000)'));
+ assert.equal(run('comCurrentPlan(a,now+2000).id'),'drag_eater');
+});
+test('the bridge does not spend planned components, weak materials, or interrupt a doable plan',()=>{
+ const {run}=setup('bjorn','squeaky_hammer');
+ run(`a.bag=['wood_hammer','steel','fur'].map(id=>({id,count:1}));syncInventory(a);
+ var now=Date.now(), main={missing:{core:1},needed:{wood_hammer:1}};`);
+ assert(!run('comSqueakyBridge(a,main,now)'));
+ assert(!run('comSqueakyBridge(a,{missing:{},needed:{}},now)'));
+ run("a.bag=[{id:'wood_mallet',count:1},{id:'fur',count:1}];syncInventory(a)");
+ assert(!run('comSqueakyBridge(a,{missing:{core:1},needed:{}},now)'));
+});
