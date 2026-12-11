@@ -99,3 +99,20 @@ assert(run(`!cleared.includes('source-match"')&&cleared.includes('石ころ')`))
 run(`chooseMapMaterial('cell');setCraftTarget('whitestone');showMap(false)`);
 assert(run(`!$('modalBody').innerHTML.includes('value="cell" selected')`));
 console.log('PASS: pinned-material focus shows open, warning and blocked source placements without hiding other move options or reading resource availability.');
+
+// Safe multi-material routes use only missing leaves, and highlight without moving or disclosing live stock.
+fresh();run(`setCraftTarget('medical_stone');var beforeBatch=craftMapBatchAreas();var best=beforeBatch[0];`);
+assert(run('best && best.count>=2'));
+assert(run(`beforeBatch.every(x=>x.count===best.count&&Object.keys(craftTargetPlan().missing).filter(k=>craftTargetSources(k).areas.includes(x.area)).length===x.count)`));
+run(`S.place=best.area;showMap(false);var untouched=JSON.stringify([S.place,S.hp,S.st,S.bag]);`);
+assert(run(`$('modalBody').innerHTML.includes('まとめて探す：'+best.area+'（現在地・')&&$('modalBody').innerHTML.includes('batch-route')`));
+eq(`($('modalBody').innerHTML.match(/onclick="move/g)||[]).length`,18);
+run(`var key=JSON.stringify(craftMapBatchAreas());for(const x of Object.values(regionObjects).flat())x.taken=true;`);
+eq('JSON.stringify(craftMapBatchAreas())',run('key'));
+run(`matchClock.nextBlocked=[best.area];showMap(false)`);assert(run('!craftMapBatchAreas().some(x=>x.area===best.area)'));
+run(`matchClock.blocked=[...Object.keys(regionStock)];showMap(false)`);assert(run(`!$('modalBody').innerHTML.includes('id="mapCraftBatch"')`));
+eq('JSON.stringify([S.place,S.hp,S.st,S.bag])',run('untouched'));
+run(`matchClock.blocked=[];matchClock.nextBlocked=[];showMap(false);chooseMapMaterial('cell');`);
+assert(run(`!$('modalBody').innerHTML.includes('id="mapCraftBatch"')&&$('modalBody').innerHTML.includes('source-match')`));
+run(`receive('kit',1);chooseMapMaterial('');`);assert(run(`!$('modalBody').innerHTML.includes('id="mapCraftBatch"')`));
+console.log('PASS: batch route coverage ignores mutually exclusive intermediates, closed areas, global stock and already acquired inputs.');
