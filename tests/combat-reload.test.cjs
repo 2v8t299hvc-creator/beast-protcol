@@ -63,3 +63,27 @@ test('weapon comparison shows instance growth only for items supporting it and k
  assert.match(h,/耐久∞/);assert.match(h,/耐久10\/10/);
  assert.equal(run("Object.hasOwn(S.bag[0],'effects')"),false);
 });
+
+test('empty weapon opens a manual combat fallback only when reload is unavailable',()=>{
+ const {run}=harness(),eq=(s,v)=>assert.equal(run(s),v,s);
+ run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+ S.place='山岳区画';S.enemy=true;S.enemyKind='bird';S.ehp=50;
+ S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=0;S.equipmentEffects??={};S.equipmentEffects.weapon={id:'practice_gun',durability:3,wearAttacks:16};
+ S.bag=[{id:'practice_bow',count:1,ammo:0},{id:'practice_bow',count:1,ammo:4,effects:{id:'practice_bow',durability:7}},
+ {id:'practice_gauntlet',count:1},{id:'arrows',count:2},{id:'bullets',count:5},{id:'water',count:1}];syncInventory();renderCombat();`);
+ eq("$('combatFallbackBtn').hidden",true);eq("$('combatReloadBtn').hidden",false);
+ run("S.bag.splice(4,1);S.bag.push({id:'wood',count:1});syncInventory();renderCombat()");
+ eq("$('combatFallbackBtn').hidden",false);eq("S.bag.length",6);eq("$('combatReloadBtn').hidden",true);
+ run('var before=JSON.stringify(S.bag);showCombatFallback()');
+ eq("JSON.stringify(S.bag)",run("before"));eq("S.equipment.weapon",'practice_gun');
+ const body=run("$('modalBody').innerHTML");
+ assert.deepEqual([...body.matchAll(/data-combat-fallback="(\d+)"/g)].map(m=>m[1]),['1','2']);
+ run("S.busy=true;renderCombat();equipCombatFallback(1,'practice_bow')");
+ eq("$('combatFallbackBtn').disabled",true);eq("S.equipment.weapon",'practice_gun');
+ run("S.busy=false;equipCombatFallback(0,'practice_bow')");eq("S.equipment.weapon",'practice_gun');
+ run("equipCombatFallback(1,'practice_bow')");
+ eq('S.enemy',true);eq("S.equipment.weapon",'practice_bow');eq("S.equipmentAmmo.weapon",4);
+ eq("S.equipmentEffects.weapon.durability",7);eq("S.inventory.arrows",2);eq("S.bag.length",6);
+ eq("S.bag.find(x=>x.id==='practice_gun').ammo",0);eq("S.bag.find(x=>x.id==='practice_gun').effects.durability",3);
+ eq("$('combatFallbackBtn').hidden",true);
+});
