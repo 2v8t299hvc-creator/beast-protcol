@@ -58,3 +58,31 @@ ranged();run(`a.exhausted=Object.fromEntries(Object.keys(regionStock).map(x=>[x,
 fresh();run(`var card=craftRecipeHTML(recipes.find(r=>r.id==='glove'))`);assert(run(`card.indexOf('bp-related-link')<card.indexOf('bp-pin-recipe')`));
 assert(html.includes('#craftTargetBtn span{font:inherit;display:inline;line-height:inherit}'));assert(html.includes('-webkit-line-clamp:2'));assert(html.includes('#craftTargetSummary{display:-webkit-box;'));
 console.log('PASS: actual gun/bow support crafting and equipping, infinite-ammo paths, support retention, saved-arrow combat decisions, early resupply/source closures, real ammo accounting, melee isolation and recipe/HUD regressions.');
+
+// With the same actor, exact weapon and RNG, its last shot must hit like the second-to-last.
+function shot(ammo,kind,id='drag_energy_07',bonus=20,gunSS=90,fistSS=0){
+ fresh();
+ run(`Math.random=()=>.4; S.character='snow_leopard'; S.equipment={weapon:${JSON.stringify(id)}};
+ S.equipmentAmmo={weapon:${ammo}}; S.equipmentEffects={weapon:equipmentInstanceEffects(${JSON.stringify(id)},{bonusAttack:${bonus}})};
+ S.masteryAttacks={gun:300,fist:300}; S.ssAttackCounts={gun:${gunSS},fist:${fistSS}}; S.hp=100000;target.hp=100000;
+ var result=${kind==='player'?'actorAttack(S,target,Date.now())':'strikeDrone(S,d,Date.now())'};`);
+ return plain('{type:result.type,damage:result.damage,ammo:S.equipmentAmmo.weapon??0,growth:equipmentAttackBonus(S)}');
+}
+for(const kind of ['player','drone']){
+ const recent=shot(2,kind),last=shot(1,kind),dry=shot(0,kind),empty=shot(0,kind,'drag_energy_07',0),bare=shot(0,kind,null,0);
+ assert.equal(recent.type,'gun');assert.equal(last.type,'gun');assert.equal(last.damage,recent.damage,kind+' last cartridge');
+ assert.equal(recent.ammo,1);assert.equal(last.ammo,0);
+ assert.equal(dry.type,'fist');assert.equal(dry.damage,empty.damage,kind+' without weapon growth');
+ assert.equal(dry.damage,bare.damage,kind+' no attack contribution when dry');assert.equal(dry.growth,20);
+}
+fresh();
+run(`Math.random=()=>.4; S.character='snow_leopard'; S.equipment={weapon:'drag_energy_07'}; S.equipmentAmmo={weapon:0}; S.equipmentEffects={weapon:equipmentInstanceEffects('drag_energy_07',{bonusAttack:20})};
+ S.masteryAttacks={gun:300,fist:300}; S.ssAttackCounts={gun:90,fist:0}; S.hp=100000;target.hp=100000;
+ var dryEstimate=evaluateCombat(S,target,Date.now()).perHit;
+ delete S.equipment.weapon; var bareEstimate=evaluateCombat(S,target,Date.now()).perHit;
+ S.equipment.weapon='drag_energy_07';receive('bullets',3,null,S);
+ var reloadEstimate=evaluateCombat(S,target,Date.now()).perHit;
+ S.equipmentAmmo.weapon=2;var loadedEstimate=evaluateCombat(S,target,Date.now()).perHit;`);
+eq('dryEstimate',run('bareEstimate'));
+eq('reloadEstimate',run('loadedEstimate'));
+console.log('PASS: last cartridge uses gun SS and current instance; genuinely dry fists do not borrow growth; COM projection agrees.');
