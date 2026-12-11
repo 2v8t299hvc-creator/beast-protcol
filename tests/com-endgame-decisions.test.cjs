@@ -53,3 +53,18 @@ run('matchClock.competitive=true;matchClock.nextBlocked=[];observeOpponent(a,t,n
 eq("handleComCombatDecision(a,t,now,'player')",true);
 assert.notEqual(run('a.place'),run('t.place'));eq('a.inventory.garlic',4);
 console.log('PASS: real freeze, conservative recovery forecast, thaw/cooldown, observed retreat and unspent food.');
+
+// Private growth and mastery no longer leak into forecasts; first-hand damage still matters.
+fresh();
+run(`var a=target,t=S,now=1000000;
+Object.assign(a,{character:'bjorn',level:12,equipment:{weapon:'squeaky_hammer',body:'archangel_robe'},equipmentAmmo:{},equipmentEffects:{},bag:[],inventory:{},bodyInjuries:{},recoveryReadyAt:{hp:0},st:100,hp:160,observedOpponents:{}});
+Object.assign(t,{id:'opponent',character:'hyouga',level:12,equipment:{weapon:'drag_energy_07',body:'archangel_robe'},equipmentAmmo:{weapon:0},equipmentEffects:{},bodyInjuries:{},ssAttackCounts:{gun:0,fist:0},st:100,hp:145});`);
+const viewBefore=plain('evaluateCombat(a,t,now)');
+run(`t.equipmentEffects.weapon={id:t.equipment.weapon,bonusAttack:500};t.ssAttackCounts.gun=600;t.equipmentAmmo.weapon=20;t.masteryAttacks.gun=250;t.inventory.bullets=79`);
+assert.deepEqual(plain('evaluateCombat(a,t,now)'),viewBefore);
+assert(run("totalStat('attack',t,now)>500"),'actual enemy attack still reflects individual growth');
+run(`a.observedOpponents[t.id]={weapon:t.equipment.weapon,level:t.level,defense:totalStat('defense',a,now),body:a.equipment.body,head:null,at:now-1000,damage:135};`);
+assert(run('evaluateCombat(a,t,now).incoming>=135'));
+assert.notEqual(run('evaluateCombat(a,t,now).projectedDamage'),viewBefore.projectedDamage);
+assert.equal(run('evaluateCombat(a,t,now+32000).incoming'),viewBefore.incoming);
+console.log('PASS: hidden weapon growth, current magazine, stock and SS rank never change base visible enemy estimate; observed damage expires normally.');
