@@ -44,3 +44,25 @@ test('only real local hits by the inspected opponent are displayed, without pred
  run('invalidateLocationSight(S)');
  assert.equal(run('observedEnemyHit(enemy,n+1)'), '');
 });
+
+test('recontact shows actual outgoing and incoming damage only for the same opponent and visit',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';S.hp=160;S.character='kaito';S.st=100;S.equipment={};S.busy=false;S.characterSkillReadyAt=0;
+ var enemy=comActors[0],other=comActors[1];enemy.place=other.place=S.place;enemy.hp=160;enemy.equipment={};
+ var n=gameNow();Math.random=()=>.5;discoverOpponent(enemy);
+ var hit=playerCombatRound(S,enemy,n,false,'step_break').first;
+ var reply=playerCombatRound(enemy,S,n,true).first;
+ clearPlayerEncounter();discoverOpponent(enemy);showEnemyStatus();`);
+ assert.ok(run('hit.dealt')>0);assert.ok(run('reply.dealt')>0);
+ const html=run("$('modalBody').innerHTML");
+ assert.match(html,new RegExp('相手のHP −'+run('hit.dealt')));
+ assert.match(html,/直近に与えた攻撃.*ステップブレイク/);
+ assert.match(html,new RegExp('直近に受けた攻撃：<b>HP −'+run('reply.dealt')));
+ assert.equal(run('observedOwnHit(other,n)'), '');
+ assert.equal(run('observedOwnHit(enemy,n-1)'), '');
+ assert.equal(run('observedOwnHit(enemy,n+20000)'), '');
+ assert.match(run('observedOwnHit(enemy,n+19999)'), /直近に与えた攻撃/);
+ run('invalidateLocationSight(S)');
+ assert.equal(run('observedOwnHit(enemy,n+1)'), '');
+});
