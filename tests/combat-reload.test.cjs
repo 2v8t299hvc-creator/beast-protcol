@@ -87,3 +87,31 @@ test('empty weapon opens a manual combat fallback only when reload is unavailabl
  eq("S.bag.find(x=>x.id==='practice_gun').ammo",0);eq("S.bag.find(x=>x.id==='practice_gun').effects.durability",3);
  eq("$('combatFallbackBtn').hidden",true);
 });
+
+test('the last loaded shot is an optional save-or-spend decision, even in a full bag',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+ S.place='山岳区画';S.enemy=true;S.enemyKind='bird';S.ehp=50;
+ S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=2;S.equipmentEffects??={};S.equipmentEffects.weapon={id:'practice_gun',durability:3,wearAttacks:16};
+ S.bag=[{id:'practice_bow',count:1,ammo:4},{id:'arrows',count:3},{id:'stone',count:1},{id:'water',count:1},{id:'wood',count:1},{id:'cloth',count:1}];
+ syncInventory();renderCombat();`);
+ assert(run("$('combatFallbackBtn').hidden"));
+ run('S.equipmentAmmo.weapon=1;renderCombat();showCombatFallback()');
+ assert(!run("$('combatFallbackBtn').hidden"));
+ run("var lastStack=S.bag.pop();S.bag.push({id:'bullets',count:1});syncInventory();renderCombat()");
+ assert(run("$('combatFallbackBtn').hidden"));
+ assert(!run("$('combatReloadBtn').hidden"));
+ run("S.bag.pop();S.bag.push(lastStack);syncInventory();renderCombat();showCombatFallback()");
+ assert.match(run("$('modalBody').innerHTML"),/残り1発.*そのまま撃つ/);
+ run('closeModal()');
+ assert.equal(run('S.equipmentAmmo.weapon'),1);
+ run("S.equipmentAmmo.weapon=2;equipCombatFallback(0,'practice_bow')");
+ assert.equal(run('S.equipment.weapon'),'practice_gun');
+ run("S.equipmentAmmo.weapon=1;equipCombatFallback(0,'practice_bow')");
+ assert.equal(run('S.equipment.weapon'),'practice_bow');
+ assert.equal(run('S.equipmentAmmo.weapon'),4);
+ assert.equal(run("S.bag.find(e=>e.id==='practice_gun').ammo"),1);
+ assert.equal(run("S.bag.find(e=>e.id==='practice_gun').effects.durability"),3);
+ assert.equal(run('S.bag.length'),6);
+ assert.equal(run('S.enemy'),true);
+});
