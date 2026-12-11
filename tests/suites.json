@@ -12,6 +12,7 @@
       "garlic-recipes.test.cjs",
       "random-supplies.test.cjs",
       "recovery-meta.test.cjs",
+      "recovery-preview.test.cjs",
       "reward-recovery-update.test.cjs"
     ],
     "combat": [

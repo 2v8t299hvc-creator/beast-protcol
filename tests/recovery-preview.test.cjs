@@ -1,0 +1,21 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {harness}=require('./helpers/game-harness.cjs');
+test('recovery menus preview effective points against caps, bonuses and cooldown without consuming supplies',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.hp=actorMax(S,'hp')-8;S.st=actorMax(S,'stamina')-3;
+ S.bag=[];syncInventory();S.equipment={};receive('ration',2);receive('drink',2);
+ var now=gameNow(),before=S.hp;var option=recoveryButtonHTML('ration','使用');`);
+ assert.match(run('option'),/使用 HP＋8/);
+ assert.match(run('option'),/上限を超える分は回復しません/);
+ assert.equal(run("recoveryItemPreview('drink').gain"),3);
+ assert.equal(run('S.hp'),run('before'));
+ assert.equal(run('S.inventory.ration'),2);
+ assert.equal(run("recoverActor(S,'ration',now)"),true);
+ assert.equal(run('S.hp-before'),8);
+ assert.equal(run("recoveryButtonState('ration','使用',now).text"),'あと 5.0秒');
+ assert.equal(run("recoveryButtonState('ration','使用',now+5000).text"),'HP満タン');
+ assert.equal(run("recoveryButtonState('ration','使用',now+5000).disabled"),true);
+ run("S.hp=1; const withBonus=Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(x=>EQUIPMENT_SPECIAL_EFFECTS[x].recoveryBonus>0);S.equipment.accessory=withBonus;");
+ assert(run("recoveryItemPreview('ration').possible>RECOVERY_ITEMS.ration.amount"));
+});
