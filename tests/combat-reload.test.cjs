@@ -115,3 +115,28 @@ test('the last loaded shot is an optional save-or-spend decision, even in a full
  assert.equal(run('S.bag.length'),6);
  assert.equal(run('S.enemy'),true);
 });
+
+test('low durability offers a manual save-or-spend decision without changing the item or contact',()=>{
+ const {run}=harness(),eq=(s,v)=>assert.equal(run(s),v,s);
+ run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+ S.place='山岳区画';S.enemy=true;S.enemyKind='bird';S.ehp=50;
+ S.equipment.weapon='practice_sword';S.equipmentEffects??={};S.equipmentEffects.weapon={id:'practice_sword',durability:2,wearAttacks:36};
+ S.bag=[{id:'wood_sword',count:1,effects:{id:'wood_sword',durability:0}},{id:'practice_bow',count:1,ammo:0},{id:'practice_gauntlet',count:1},{id:'water',count:1},{id:'wood',count:1},{id:'cloth',count:1}];
+ syncInventory();renderCombat();`);
+ eq("$('combatFallbackBtn').hidden",true);
+ run("S.equipmentEffects.weapon.durability=1;renderCombat();showCombatFallback()");
+ eq("$('combatFallbackBtn').hidden",false);
+ assert.match(run("$('modalBody').innerHTML"),/耐久が残り1.*今のまま戦う/);
+ assert.deepEqual([...run("$('modalBody').innerHTML").matchAll(/data-combat-fallback="(\d+)"/g)].map(m=>m[1]),['2']);
+ run("closeModal();equipCombatFallback(0,'wood_sword')");
+ eq("S.equipment.weapon",'practice_sword');eq('S.equipmentEffects.weapon.durability',1);
+ run("equipCombatFallback(2,'practice_gauntlet')");
+ eq("S.equipment.weapon",'practice_gauntlet');eq("S.enemy",true);eq('S.bag.length',6);
+ eq("S.bag.find(e=>e.id==='practice_sword').effects.wearAttacks",36);
+ eq("S.bag.find(e=>e.id==='practice_sword').effects.durability",1);
+ eq("$('combatFallbackBtn').hidden",true);
+ run("S.equipment.weapon='amalgam_bow';S.equipmentAmmo.weapon=4;S.equipmentEffects.weapon={id:'amalgam_bow',durability:1};renderCombat()");
+ eq("combatDurabilityWarning()",false);eq("$('combatFallbackBtn').hidden",true);
+ run("S.equipment.weapon='practice_bow';S.equipmentEffects.weapon={id:'practice_bow',durability:1};S.equipmentAmmo.weapon=2; S.bag=[{id:'arrows',count:2},{id:'practice_gauntlet',count:1}];syncInventory();renderCombat()");
+ eq("$('combatReloadBtn').hidden",false);eq("$('combatFallbackBtn').hidden",false);
+});
