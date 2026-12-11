@@ -45,3 +45,23 @@ test('a survivable move goes directly and a destination closed while confirming 
  run("S.hp=5;move('港湾区画')");
  assert.equal(run('S.hp===1&&S.place==="港湾区画"'),true);
 });
+test('optional late-map filter keeps current location and only future-open destinations',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=9;S.place='山岳区画';
+ matchClock.blocked=Object.keys(regionStock).filter(x=>!['山岳区画','海岸区画','港湾区画'].includes(x));
+ matchClock.nextBlocked=[...matchClock.blocked,'山岳区画','港湾区画'];showMap(false);`);
+ const html=()=>run("$('modalBody').innerHTML");
+ const cards=()=>[...html().matchAll(/onclick="move\('([^']+)'\)"/g)].map(m=>m[1]);
+ assert.equal(cards().length,18);
+ assert.match(html(),/aria-pressed="false"[^>]*>次も開く移動先だけ（1）/);
+ run('toggleMapNextOpen()');
+ assert.deepEqual(cards().sort(),['山岳区画','海岸区画'].sort());
+ assert.match(html(),/aria-pressed="true"/);
+ assert.match(html(),/現在地は次に封鎖/);
+ run("matchClock.nextBlocked.push('海岸区画');showMap(false)");
+ assert.deepEqual(cards(),['山岳区画']);
+ assert.match(html(),/次も開く移動先はありません/);
+ run('toggleMapNextOpen()');assert.equal(cards().length,18);
+ run("toggleMapNextOpen();matchClock.result='eliminated';showMap(false)");
+ assert.equal(cards().length,18);assert.doesNotMatch(html(),/mapNextOpen/);
+});
