@@ -17,3 +17,31 @@ test('full reserves still permit profitable hunts, but management requires spare
 test('only own kills set respawn estimates; due estimates never grant discovery or a spawn location',()=>{const run=setup();run(`a.place='住宅区画';Object.assign(drones.dog,{spawned:true,hp:1,area:a.place,generation:7});a.enemy={kind:'dog',generation:7};Math.random=()=>0;comFight(a,now);a.loot=null;a.recoveryHuntPauseUntil=0;var memory=a.droneHuntMemory.dog`);assert.equal(run('memory.killedAt'),run('now'));assert.equal(run('memory.nextExpectedAt'),run('now+DRONE_DEFS.dog.respawn*1000'));assert.equal(run('a.droneHuntMemory.bird'),undefined);run(`for(const kind of Object.keys(DRONE_DEFS))if(kind!=='dog')(a.droneHuntMemory??={})[kind]={nextExpectedAt:Infinity};a.hp=actorMax(a,'hp');a.st=actorMax(a,'stamina');a.recoveryHunt=null`);assert.equal(run('comRecoveryHuntPlan(a,now+50000,p)'),null);run(`Object.assign(drones.dog,{spawned:false,area:null,hp:0});var hunt=comRecoveryHuntPlan(a,memory.nextExpectedAt,p)`);assert.equal(run('hunt.huntKind'),'dog');assert.equal(run('hunt.huntAreas.length'),3);assert.equal(run('a.enemy'),null);});
 
 test('unsuccessful hunts rotate public candidate areas after three searches',()=>{const run=setup();run(`a.place='住宅区画';a.characterSkillReadyAt=now+1000000;a.characterFieldReadyAt=now+1000000;Math.random=()=>.99;comRecoveryHuntPlan(a,now,p);a.recoveryHunt.searches=3;var previous=a.place;stepCom(a,now+2000)`);assert.notEqual(run('a.place'),run('previous'));assert.equal(run('DRONE_DEFS.dog.areas.includes(a.place)'),true);assert.equal(run('a.recoveryHunt.lastRotationSearches'),3);assert.equal(run('a.enemy'),null);});
+test('a confirmed worst-case drone finish preserves one heal without allowing a counter',()=>{
+ const run=setup();
+ run(`a.place='住宅区画';a.bag=[{id:'kit',count:1}];syncInventory(a);a.hp=Math.ceil(actorMax(a,'hp')*.6);
+ a.characterSkillReadyAt=0;var d=drones.dog;Object.assign(d,{spawned:true,hp:1,area:a.place,generation:7});a.enemy={kind:'dog',generation:7};
+ var before=a.hp;Math.random=()=>.99;`);
+ assert.equal(run('comDroneFinisherReserve(a,d,now)'),true);
+ run('comFight(a,now)');
+ assert.equal(run('d.spawned'),false);assert.equal(run('a.hp'),run('before'));assert.equal(run('a.inventory.kit'),1);
+ assert.equal(run('a.characterSkillReadyAt'),0);
+ assert.match(run('a.matchEvents.map(e=>e.text).join(" ")'),/回復アイテムを温存/);
+});
+test('imminent damage, low HP, uncertain guarded hit and empty ammo keep existing recovery behavior',()=>{
+ const run=setup();
+ run(`a.place='住宅区画';a.bag=[{id:'kit',count:1}];syncInventory(a);a.hp=Math.ceil(actorMax(a,'hp')*.6);
+ var d=drones.dog;Object.assign(d,{spawned:true,hp:1,area:a.place,generation:7});a.enemy={kind:'dog',generation:7};
+ var full=actorMax(a,'hp'),ready=a.hp;`);
+ for(const p of [
+  'a.damageNotice={at:now,area:a.place}',
+  "applyStatus('purplePoison',now,a)",
+  'a.hp=5','a.frozenUntil=now+1000',
+  "d.hp=1000","a.equipment.weapon='practice_bow';a.equipmentAmmo.weapon=0"
+ ]){
+  run(`a.hp=ready;a.damageNotice=null;a.statusEffects={};a.frozenUntil=0;d.hp=1;a.equipment.weapon='laser_rifle';`+p);
+  assert.equal(run('comDroneFinisherReserve(a,d,now)'),false,p);
+ }
+ run(`a.equipment.weapon='laser_rifle';a.hp=5;Math.random=()=>.99;comFight(a,now)`);
+ assert.equal(run('a.inventory.kit||0'),0);
+});
