@@ -19,3 +19,19 @@ test('recovery menus preview effective points against caps, bonuses and cooldown
  run("S.hp=1; const withBonus=Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(x=>EQUIPMENT_SPECIAL_EFFECTS[x].recoveryBonus>0);S.equipment.accessory=withBonus;");
  assert(run("recoveryItemPreview('ration').possible>RECOVERY_ITEMS.ration.amount"));
 });
+test('counters distinguish frozen time and the group cooldown, and only warn during live injury treatment',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ var now=gameNow();S.bag=[];syncInventory();S.equipment={};S.hp=maxHp()-8;S.st=maxSt()-10;
+ receive('ration',2);receive('drink',2);S.recoveryReadyAt.hp=now+4000;S.frozenUntil=now+2000;
+ S.bodyInjuries={hand:{at:now}};beginBodyTreatment(S,'hand',now);`);
+ assert.equal(run("recoveryButtonState('ration','使用',now).text"),'あと 4.0秒');
+ assert.equal(run("recoveryButtonState('drink','使用',now).text"),'凍結 2.0秒');
+ assert.match(run('recoveryContextNotice(now)'),/凍結解除まで 2\.0秒。.*治療.*中断/);
+ assert.doesNotMatch(run('recoveryContextNotice(now+2000)'),/凍結/);
+ assert.doesNotMatch(run('recoveryContextNotice(S.bodyTreatment.dueAt)'),/治療/);
+ assert.equal(run("recoverActor(S,'ration',now)"),false);
+ run("S.recoveryReadyAt.hp=0;S.frozenUntil=0");
+ assert.equal(run("recoverActor(S,'ration',now+1000)"),true);
+ assert.equal(run('S.bodyTreatment'),null);assert.equal(run('S.inventory.ration'),1);
+});
