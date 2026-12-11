@@ -86,3 +86,19 @@ run(`Math.random=()=>.4; S.character='snow_leopard'; S.equipment={weapon:'drag_e
 eq('dryEstimate',run('bareEstimate'));
 eq('reloadEstimate',run('loadedEstimate'));
 console.log('PASS: last cartridge uses gun SS and current instance; genuinely dry fists do not borrow growth; COM projection agrees.');
+
+// The coastal fallback is cheaper in routing, not bigger healing or a new cooldown lane.
+fresh();run(`S.st=30;receive('water',2);receive('rock_salt',1);var old=JSON.stringify(S.bag);
+ var coast=recipes.find(r=>r.id==='coastal_tonic');if(!canCraft(coast))throw Error('coastal inputs not available');
+ craft('coastal_tonic','item');`);
+eq('S.inventory.coastal_tonic',2);eq('S.inventory.rock_salt||0',0);eq('S.inventory.water',1);eq('recoveryAmount(S,"coastal_tonic")',15);
+assert(run('regionStock["海岸区画"].water>0&&regionStock["海岸区画"].rock_salt>0'));
+assert(run('!Object.values(regionStock).some(x=>x.coastal_tonic)'));
+run('var before=S.st;useItem("coastal_tonic");');
+eq('S.st',run('before+15'));eq('S.inventory.coastal_tonic',1);
+run('var once=S.st;useItem("water");useItem("coastal_tonic");');
+eq('S.st',run('once'));eq('S.inventory.water',1);eq('S.inventory.coastal_tonic',1);
+run('S.recoveryReadyAt.stamina=0;S.frozenUntil=Date.now()+1000;useItem("coastal_tonic");');eq('S.inventory.coastal_tonic',1);
+run('S.frozenUntil=0;S.st=maxSt()-2;useItem("coastal_tonic");');eq('S.st',run('maxSt()'));eq('S.inventory.coastal_tonic||0',0);
+eq('recipes.find(r=>r.id==="drink").count',2);eq('RECOVERY_ITEMS.drink.amount',20);
+console.log('PASS: coastal recipe spends exactly one water and salt, produces two capped +15 servings, shares stamina recovery cooldown and freeze gate.');
