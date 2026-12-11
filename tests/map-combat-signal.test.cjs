@@ -19,3 +19,36 @@ test('map shows only an actually heard recent remote sound and leaves movement u
  run("S.place='森林区画';a.place='海岸区画';emitCombatSound(a,'fist',t+1,()=>0)");eq('mapHeardSound(t+1).label','物音 いま');
  run('matchClock.ended=true');eq('mapHeardSound(t+1)',null);
 });
+test('a threatened player can inspect a safe retreat without dropping contact, then pay ordinary movement costs',()=>{
+ const {run}=harness();
+ const eq=(a,b)=>assert.equal(run(a),b,a);
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;matchClock.blocked=[];
+ S.place='森林区画';S.st=50;S.starterWeapon='practice_gauntlet';S.hp=180;var enemy=comActors[0];enemy.place=S.place;enemy.nextActionAt=gameNow()+50000;
+ matchClock.nextBlocked=[S.place,'海岸区画'];discoverOpponent(enemy);showMap(false);`);
+ assert.match(run("$('modalBody').innerHTML"),/id="mapClosureRetreat"/);
+ eq("$('moveBtn').disabled",false);
+ assert.match(run("$('modalBody').innerHTML"),/confirmClosureRetreat\('山岳区画'\)/);
+ assert.match(run("$('modalBody').innerHTML"),/confirmClosureRetreat\('海岸区画'\)" disabled/);
+ run("confirmClosureRetreat('山岳区画');var id=closureRetreatContact(), cost=movementCostBreakdown(S)");
+ assert.match(run("$('modalBody').innerHTML"),/撤退して移動する/);
+ eq("S.enemyPlayerId",run('enemy.id'));eq('S.st',50);eq("S.place",'森林区画');
+ run("showMap(false)");eq('S.enemy',true);eq("matchStats(S).moves||0",0);
+ run("move('山岳区画',false,id)");
+ eq("S.place",'山岳区画');eq('S.enemy',false);eq('S.st',run('50-cost.staminaCost'));
+ eq('matchStats(S).moves',1);eq('matchStats(S).retreats',1);eq('S.hp',180);
+ eq('S.matchEvents.slice(-2).map(x=>x.type).join(",")','retreat,move');
+});
+test('stale contact, unsafe area, remaining HP and movement lock are rechecked before withdrawing',()=>{
+ const {run}=harness();
+ const eq=(a,b)=>assert.equal(run(a),b,a);
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;matchClock.blocked=[];
+ S.place='森林区画';S.st=5;S.hp=180;S.starterWeapon='practice_gauntlet';var enemy=comActors[0];enemy.place=S.place;enemy.nextActionAt=gameNow()+50000;
+ matchClock.nextBlocked=[S.place];discoverOpponent(enemy);var id=closureRetreatContact();confirmClosureRetreat('山岳区画');`);
+ run("S.biteUntil=gameNow()+10000;move('山岳区画',false,id)");eq('S.enemy',true);
+ run("S.biteUntil=0;S.st=0;S.hp=1;move('山岳区画',false,id)");eq('S.enemy',true);eq('S.hp',1);
+ run("S.hp=180;S.actionToken++;move('山岳区画',false,id)");eq('S.enemy',true);
+ run("id=closureRetreatContact();matchClock.nextBlocked.push('山岳区画');move('山岳区画',false,id)");eq('S.enemy',true);
+ run("matchClock.nextBlocked=[];id=closureRetreatContact();showMap(false)");
+ eq('id',null);assert.doesNotMatch(run("$('modalBody').innerHTML"),/id="mapClosureRetreat"/);
+ eq('matchStats(S).retreats||0',0);eq("S.place",'森林区画');
+});

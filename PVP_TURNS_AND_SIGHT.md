@@ -11,3 +11,6 @@
 
 ## Equal combat feedback wait (2026-10-27)
 COM attacks now delay their next paid action by the same 900ms feedback period used by the player. The earliest next action is hit time + 1000ms + any active action slowdown + 900ms. This applies to hits, misses, participant fights and drone fights; defenders receive no extra lock. Existing later schedules stay intact. With guaranteed re-discovery, successive attacks are 2900ms apart for either side (search 1000ms, attack 1000ms, feedback 900ms), excluding human input time.
+
+## 接敵中の封鎖撤退（試作 v1.41）
+現在区画が次の封鎖対象で、相手が見えている対人戦なら、エリア選択から次も開く区画への撤退を確認できます。選ぶだけでは接敵は解除されません。確定前に移動先・拘束・生存に足りるHP・同じ接敵かを再確認します。支払いは通常移動と同じです。ドローン戦、現在地が封鎖予定ではない対人戦、通常の逃走操作は変わりません。
