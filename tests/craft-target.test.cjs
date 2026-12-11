@@ -79,3 +79,23 @@ eq(`craftReadiness(recipes.find(r=>r.id==='whitestone'))`,'ready');
 // Inspection never hides an unresolved discovery, and unpinning returns the compact HUD to empty.
 fresh();run(`S.pendingFound={id:'stone',count:1};$('modalTitle').textContent='アイテム発見';showCraftTarget()`);eq('$("modalTitle").textContent','アイテム発見');run(`S.pendingFound=null;setCraftTarget('medical_stone');clearCraftTarget()`);eq('S.craftTarget',null);eq('$("craftTargetSummary").textContent','未設定');
 console.log('PASS: recipe pin/unpin, exact owned/equipped/shared/batch allocation, potion bonuses, pure/cycle-safe planning, live progression/completion, source-page return, public region/drone hints, closure-aware map badges and full-bag/discovery safety.');
+
+// Choosing a missing material marks its normal sources only, never hides other exits or exposes depleted stock.
+fresh();run(`setCraftTarget('medical_stone');showMap(false);var body=$('modalBody').innerHTML;
+ var primary=craftTargetSources('cell').areas;var closed=primary[0];matchClock.blocked=[closed];
+ matchClock.nextBlocked=[primary[1]];`);
+eq(`(body.match(/onclick="move/g)||[]).length`,18);
+assert(run(`body.includes('すべての不足素材')&&body.includes('探す素材')`));
+run(`var pre=JSON.stringify([S.place,S.hp,S.st,S.bag]);chooseMapMaterial('cell');var filtered=$('modalBody').innerHTML`);
+eq(`(filtered.match(/onclick="move/g)||[]).length`,18);
+eq(`(filtered.match(/source-match"/g)||[]).length`,run('primary.length'));
+assert(run(`filtered.includes('locked  source-match')&&filtered.includes('warning source-match')`));
+assert(run(`filtered.includes('value="cell" selected')&&!filtered.includes('title="石ころ"')`));
+eq('JSON.stringify([S.place,S.hp,S.st,S.bag])',run('pre'));
+run(`for(const x of Object.values(regionObjects).flat())x.taken=true;showMap(false)`);
+eq(`$('modalBody').innerHTML`,run('filtered'));
+run(`chooseMapMaterial('not-a-material');var cleared=$('modalBody').innerHTML`);
+assert(run(`!cleared.includes('source-match"')&&cleared.includes('石ころ')`));
+run(`chooseMapMaterial('cell');setCraftTarget('whitestone');showMap(false)`);
+assert(run(`!$('modalBody').innerHTML.includes('value="cell" selected')`));
+console.log('PASS: pinned-material focus shows open, warning and blocked source placements without hiding other move options or reading resource availability.');
