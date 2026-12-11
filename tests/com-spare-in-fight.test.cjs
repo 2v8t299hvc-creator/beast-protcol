@@ -31,3 +31,35 @@ test('preserve reload and fists finish; no blind switch or switch into lethal re
  const r=scene();r('handleComCombatDecision(a,drones.bird,now,"drone")');
  assert.equal(r('a.equipment.weapon'),'practice_gun');
 });
+test('in the final area, prepare spare on a normal turn before paying to discover anyone',()=>{
+ const r=scene();
+ r(`a.opponent=null;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);S.place=a.place;
+ Math.random=()=>0;var firstHP=S.hp,searches=a.matchStats.searches||0,st0=a.st;
+ stepCom(a,now);`);
+ assert.equal(r('a.equipment.weapon'),'super_wild_hammer');
+ assert.equal(r('a.equipmentEffects.weapon.bonusAttack'),24);
+ assert.equal(r('a.bag.find(x=>x.id==="practice_gun").effects.durability'),3);
+ assert.equal(r('a.opponent'),null);
+ assert.equal(r('a.matchStats.searches||0'),r('searches'));
+ assert.equal(r('a.st'),r('st0'));
+ assert.equal(r('S.hp'),r('firstHP'));
+ r('stepCom(a,now+3000)');
+ assert.equal(r('a.matchStats.searches'),r('searches+1'));
+ assert.equal(r('a.opponent?.id'),r('S.id'));
+ assert.equal(r('S.hp'),r('firstHP'));
+ assert.equal(r('a.preferredWeaponType'),'gun');
+});
+test('presearch fallback never overrides reload, a working weapon, unbeatable fists or ordinary patrol',()=>{
+ for(const [setup,expect] of [
+  ['receive("bullets",4,null,a)','practice_gun'],['a.equipmentAmmo.weapon=1','practice_gun'],
+  ['a.bag.pop()','practice_gun'],['a.masteryAttacks.fist=500;a.masteryAttacks.hammer=0;a.bag[1]={id:"practice_hammer",count:1}','practice_gun'],
+  ['delete a.equipment.weapon','super_wild_hammer']]){
+  const r=scene();
+  r('a.opponent=null;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);'+setup+';syncInventory(a);stepCom(a,now)');
+  assert.equal(r('a.equipment.weapon'),expect,setup);
+ }
+ const r=scene();r('a.opponent=null;matchClock.section=9;comFinalSearch(a,now)');
+ assert.equal(r('a.equipment.weapon'),'practice_gun');
+ r('matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);a.opponent={};');
+ assert.equal(r('comPrepareFinalSpare(a,now)'),false);
+});
