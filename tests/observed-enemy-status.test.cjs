@@ -20,3 +20,27 @@ test('expired effects do not appear in status inspection, and drone injuries use
  assert.equal(run("observedEnemyEffects({frozenUntil:99,slowUntil:100,slowActionDelayMs:500,bodyInjuries:{}},100).length"),0);
  assert.match(run("observedEnemyEffects({bodyInjuries:{hand:{at:30}}},100)[0]"),/手の怪我：攻撃力－5%/);
 });
+
+test('only real local hits by the inspected opponent are displayed, without predicting the next hit',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';S.hp=120;S.equipment={};S.busy=false;var enemy=comActors[0];enemy.place=S.place;
+ var other=comActors[1];other.place=S.place;enemy.equipment={};enemy.character='kaito';enemy.st=100;
+ enemy.hp=160;enemy.characterSkillReadyAt=0;var n=gameNow();Math.random=()=>.5;
+ discoverOpponent(enemy);showEnemyStatus();`);
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/直近に受けた攻撃/);
+ run(`var result=playerCombatRound(enemy,S,n,true,'step_break').first;showEnemyStatus();`);
+ const damage=run('result.dealt');
+ assert.ok(damage>0);
+ assert.match(run("$('modalBody').innerHTML"),new RegExp('HP −'+damage));
+ assert.match(run("$('modalBody').innerHTML"),/ステップブレイク/);
+ assert.match(run("$('modalBody').innerHTML"),/予測ではありません/);
+ run('S.hp=result.dealt;showEnemyStatus()');
+ assert.match(run("$('modalBody').innerHTML"),/同じダメージを受けると脱落/);
+ assert.equal(run('observedEnemyHit(other,n)'), '');
+ assert.equal(run('observedEnemyHit(enemy,n-1)'), '');
+ assert.equal(run('observedEnemyHit(enemy,n+20000)'), '');
+ assert.match(run('observedEnemyHit(enemy,n+19999)'), /直近に受けた攻撃/);
+ run('invalidateLocationSight(S)');
+ assert.equal(run('observedEnemyHit(enemy,n+1)'), '');
+});
