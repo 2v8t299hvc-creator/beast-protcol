@@ -23,6 +23,7 @@
     ],
     "com": [
       "bjorn-tactics.test.cjs",
+      "com-hayate-breeze.test.cjs",
       "com-endgame-decisions.test.cjs",
       "com-spare-in-fight.test.cjs",
       "com-quiet-retreat.test.cjs",
