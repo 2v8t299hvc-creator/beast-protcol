@@ -63,3 +63,27 @@ test('presearch fallback never overrides reload, a working weapon, unbeatable fi
  r('matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);a.opponent={};');
  assert.equal(r('comPrepareFinalSpare(a,now)'),false);
 });
+
+test('a nonempty magazine predicted to run short triggers a safe swap instead of fleeing or spending its last shot',()=>{
+ const r=scene();
+ r('a.equipmentAmmo.weapon=1;var before=evaluateCombat(a,S,now),budget=a.hp,enemyHP=S.hp');
+ assert.equal(r('before.action'),'retreat');
+ assert.equal(r('before.ammoShort'),true);
+ assert.equal(r('handleComCombatDecision(a,S,now,"player")'),true);
+ assert.equal(r('a.place'),r('S.place'));
+ assert.equal(r('a.lastDecision.action'),'swap');
+ assert.match(r('a.lastDecision.reason'),/残弾不足/);
+ assert.equal(r('a.bag.find(x=>x.id==="practice_gun").ammo'),1);
+ assert.equal(r('a.bag.find(x=>x.id==="practice_gun").effects.durability'),3);
+ assert.equal(r('a.equipment.weapon'),'super_wild_hammer');
+ assert.equal(r('a.preferredWeaponType'),'gun');
+ assert.equal(r('a.hp'),r('budget'));assert.equal(r('S.hp'),r('enemyHP'));
+ r('var resolveResult=playerCombatRound(a,S,now+3000,true)');
+ assert(r('!!resolveResult&&S.hp<enemyHP'));
+});
+test('loaded finishers, enough reserve, unreliable spare and no contact do not change equipment',()=>{
+ for(const setup of ['S.hp=1','receive("bullets",30,null,a)','a.hp=8','a.bag.pop()','a.opponent=null']){
+  const r=scene();r('a.equipmentAmmo.weapon=1;'+setup+';syncInventory(a);handleComCombatDecision(a,S,now,"player")');
+  assert.equal(r('a.equipment.weapon'),'practice_gun',setup);
+ }
+});
