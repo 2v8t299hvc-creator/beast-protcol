@@ -28,9 +28,38 @@ test('an outdated compare or material button does not take a new item after COM 
 test('the same confirmed instance goes to the local stock when the bag is full',()=>{
  const r=open();
  r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);compareCorpseGear(1,token)`);
- assert.match(r("$('modalBody').innerHTML"),/ストックに置く/);
+ assert.match(r("$('modalBody').innerHTML"),/戦利品をストックへ/);
  r('confirmCorpseGear(1,token)');
  assert.equal(r('S.bag.length'),6);assert.equal(r('body.items.length'),2);
  assert.equal(r("S.found.find(x=>x.id==='handgun')?.ammo"),3);
  assert.equal(r("S.found.find(x=>x.id==='handgun')?.effects.durability"),7);
+});
+
+test('full bag can be reorganized from comparison without another search or automatic gear pickup',()=>{
+ const r=open();
+ r(`receive('unerring_bow',1,{ammo:4,effects:{durability:6}});
+ for(const id of ['fur','cloth','wire','wood','stone'])receive(id,1);
+ var stamina=S.st,hp=S.hp,searches=S.searches,bag=S.bag.slice();
+ compareCorpseGear(1,token);openCorpsePacking(1,token)`);
+ const html=()=>r("$('modalBody').innerHTML");
+ assert.match(html(),/装備比較へ戻る/);assert.match(html(),/置く/);
+ r('confirmCorpseGear(1,token)');assert.equal(r('body.items.length'),3);
+ r('compareCorpseGear(1,token);dropForCorpse(1,token,0)');
+ assert.equal(r('S.bag.length'),6);
+ r('openCorpsePacking(1,token);dropForCorpse(1,token,0);dropForCorpse(1,token,0)');
+ assert.equal(r('S.bag.length'),5);assert.equal(r('body.items.length'),3);
+ assert(r('S.found.some(x=>x.id==="unerring_bow"&&x.ammo===4&&x.effects.durability===6)'));
+ assert.match(html(),/この装備を取る/);assert.equal(r('S.equipment.weapon'),'practice_bow');
+ r('confirmCorpseGear(1,token)');
+ assert.equal(r('S.bag.length'),6);assert.equal(r('body.items.length'),2);
+ assert(r('S.bag.some(x=>x.id==="handgun"&&x.ammo===3&&x.effects.durability===7)'));
+ assert(r('S.st===stamina&&S.hp===hp&&S.searches===searches'));
+});
+test('moved corpse slot, changed bag stack, and expired visit cannot drop a stack',()=>{
+ for(const change of ['body.items.splice(0,1)','S.bag[0]={...S.bag[0]}','corpses.splice(corpses.indexOf(body),1)']){
+  const r=open();
+  r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);
+  compareCorpseGear(1,token);openCorpsePacking(1,token);${change};dropForCorpse(1,token,0)`);
+  assert.equal(r('S.bag.length'),6,change);assert.equal(r('S.found.length'),0,change);
+ }
 });
