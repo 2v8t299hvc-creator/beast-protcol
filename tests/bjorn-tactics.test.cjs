@@ -70,3 +70,22 @@ eq('a.place',run('pursueArea'));eq('a.matchStats.searches',run('before.searches+
 run('before=pursuitSituation(.60,true,false);stepCom(a,1000001)');
 eq('a.place',run('pursueArea'));eq('a.matchStats.searches',run('before.searches+1'));
 console.log('PASS: after retaliation Bjorn retreats instead of pressing, but safe pursuit and last-area paid search remain.');
+
+// Kankan saves the trade for a real fight with recovery available.
+{
+ const r=harness();
+ r(`var c=comActors.find(a=>a.character==='kankan')||comActors[0];c.character='kankan';c.place=S.place;c.level=15;c.hp=actorMax(c,'hp');c.st=100;c.equipment={weapon:'super_wild_hammer'};c.equipmentEffects={};c.bag=[];syncInventory(c);receive('steak',4,null,c);
+ c.masteryAttacks={hammer:85};c.damageNotice={at:1000000,area:c.place};c.characterFieldReadyAt=0;c.recoveryReadyAt={};var hpBefore=c.hp;
+ S.character='kaito';S.level=1;S.hp=10;S.equipment={};S.equipmentEffects={};S.bodyInjuries={};`);
+ assert.equal(r('comShouldBurnSpirit(c,1000000,S)'),false);
+ assert.equal(r('c.hp'),r('hpBefore'));
+ r('S.hp=200;c.frozenUntil=1004000');
+ assert.equal(r('comShouldBurnSpirit(c,1000000,S)'),false);
+ assert.equal(r('comShouldBurnSpirit(c,1000000)'),false);
+ assert.equal(r('!!characterSkillHook(c,"field","comCombatUse",S,1000000)'),false);
+ assert.equal(r('c.hp'),r('hpBefore'));
+ assert.equal(r('comShouldBurnSpirit(c,1004000,S)'),true);
+ assert.equal(r('!!characterSkillHook(c,"field","comCombatUse",S,1004000)'),true);
+ assert.equal(r('hpBefore-c.hp'),r('Math.floor(hpBefore*.4)'));
+ console.log('PASS: Kankan saves HP when a normal hit suffices or healing is frozen; full active effects return on thaw.');
+}
