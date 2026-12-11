@@ -42,6 +42,7 @@
       "observed-enemy-status.test.cjs",
       "corpse-comparison.test.cjs",
       "movement-preview.test.cjs",
+      "map-combat-signal.test.cjs",
       "treatment-deadline.test.cjs",
       "combat-reload.test.cjs",
       "pause.test.cjs"

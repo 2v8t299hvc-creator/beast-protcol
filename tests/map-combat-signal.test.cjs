@@ -1,0 +1,21 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {harness}=require('./helpers/game-harness.cjs');
+test('map shows only an actually heard recent remote sound and leaves movement unbiased',()=>{
+ const {run}=harness();
+ const eq=(a,b)=>assert.equal(run(a),b,a);
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;
+ S.place='森林区画';S.st=50;var t=gameNow(),a=comActors[0];a.place='山岳区画';
+ a.equipment.weapon='practice_gun';S.starterWeapon='practice_gauntlet';showMap(false);`);
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/銃声 いま/);
+ run("emitCombatSound(a,'gun',t);showMap(false)");
+ assert.match(run("$('modalBody').innerHTML"),/data-map-sound="山岳区画"[^>]*>銃声 いま<\/span>/);
+ eq('mapHeardSound(t+11999).label','銃声 11秒前');
+ eq('mapHeardSound(t+12000)',null);
+ eq('mapHeardSound(t-1)',null);
+ eq('S.opponent==null',true);
+ eq('S.st',50);
+ run("matchClock.blocked.push('山岳区画')");eq('mapHeardSound(t)',null);
+ run("matchClock.blocked=[]; S.place='山岳区画'");eq('mapHeardSound(t)',null);
+ run("S.place='森林区画';a.place='海岸区画';emitCombatSound(a,'fist',t+1,()=>0)");eq('mapHeardSound(t+1).label','物音 いま');
+ run('matchClock.ended=true');eq('mapHeardSound(t+1)',null);
+});
