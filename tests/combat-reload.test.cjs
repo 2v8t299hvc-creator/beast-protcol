@@ -33,3 +33,33 @@ test('armor comparison uses the equipped slot and carried item, without equippin
  assert.match(run("$('modalBody').innerHTML"),/防御 ＋47.*未装備/s);
  run("equip('mad_doctor_gown',0)");eq('S.equipment.body','mad_doctor_gown');
 });
+
+test('weapon comparison is per instance, distinguishes loaded and reserve ammo, and does not equip from inspection',()=>{
+ const {run}=harness(),eq=(s,v)=>assert.equal(run(s),v,s);
+ run(`startSelectedCharacter();matchClock.section=3;matchClock.sectionEndsAt=gameNow()+9000000;matchClock.blocked=[];S.place='山岳区画';
+ S.equipment.weapon='practice_bow';S.equipmentAmmo.weapon=4;S.equipmentEffects??={};S.equipmentEffects.weapon={id:'practice_bow',durability:2,wearAttacks:28};
+ S.bag=[{id:'practice_bow',count:1,ammo:0,effects:{id:'practice_bow',durability:8}},{id:'arrows',count:7},{id:'bullets',count:15}];
+ syncInventory();showBag();var unchanged=JSON.stringify([S.equipment,S.equipmentAmmo,S.equipmentEffects,S.bag,S.inventory]);`);
+ assert.equal((run("$('modalBody').innerHTML").match(/data-weapon-compare/g)||[]).length,1);
+ run('showItemStack(0,true)');
+ const h=run("$('modalBody').innerHTML");
+ for(const t of ['武器比較','現在の武器','所持品の候補','熟練：弓','装填 4/','装填 0/','予備矢 7','装填するまでは素手','耐久2/10・破損注意','耐久8/10','装備する','← 所持品へ戻る'])assert(h.includes(t),t);
+ assert(!h.includes('予備銃弾 15'));eq("JSON.stringify([S.equipment,S.equipmentAmmo,S.equipmentEffects,S.bag,S.inventory])===unchanged",true);
+ run("equip('practice_bow',0)");
+ eq('S.equipmentAmmo.weapon',0);eq('S.equipmentEffects.weapon.durability',8);
+ eq("S.bag.find(e=>e.id==='practice_bow').ammo",4);
+ eq('S.inventory.arrows',7);
+ run("S.equipment.weapon=null;S.bag=[{id:'laser_rifle',count:1}];syncInventory();showItemStack(0,true)");
+ assert.match(run("$('modalBody').innerHTML"),/現在の武器.*素手.*装填不要（弾∞）/s);
+});
+
+test('weapon comparison shows instance growth only for items supporting it and keeps legacy defaults',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();S.equipment.weapon='super_wild_hammer';
+ S.equipmentEffects??={};S.equipmentEffects.weapon={id:'super_wild_hammer',bonusAttack:5};
+ S.bag=[{id:'practice_bow',count:1,ammo:1}];syncInventory();showItemStack(0,true);`);
+ const h=run("$('modalBody').innerHTML");
+ assert.match(h,/ワイルドパワー/);assert.match(h,/個体の強化＋5/);
+ assert.match(h,/耐久∞/);assert.match(h,/耐久10\/10/);
+ assert.equal(run("Object.hasOwn(S.bag[0],'effects')"),false);
+});
