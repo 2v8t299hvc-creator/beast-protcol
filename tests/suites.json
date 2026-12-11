@@ -24,6 +24,7 @@
     "com": [
       "bjorn-tactics.test.cjs",
       "com-endgame-decisions.test.cjs",
+      "com-spare-in-fight.test.cjs",
       "com-recovery-stacks-regression.test.cjs",
       "com-search-build.test.cjs",
       "com-weapon-upgrades.test.cjs",
