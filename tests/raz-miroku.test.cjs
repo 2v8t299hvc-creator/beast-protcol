@@ -22,7 +22,7 @@ test('scent snapshots existing corpse IDs, guarantees discovery and removes expi
  run('showMap(false)');assert(run('$("modalBody").innerHTML.includes("死臭")'));
 });
 test('a marked local corpse wins the next paid player search even with an opponent present',()=>{
- const {run,context}=setup('raz');const timers=[];context.setTimeout=(fn,ms)=>{timers.push({fn,ms});return 1};
+ const {run,context}=setup('raz');run('Date.now=()=>now');const timers=[];context.setTimeout=(fn,ms)=>{timers.push({fn,ms});return 1};
  run(`var c=createCorpse('player','新しい死体',S.place,[],now);SKILL_BEHAVIORS.death_scent.execute(S,now);var st=S.st,searches=matchStats(S).searches||0;primary()`);assert.equal(run('S.st'),run('st-3'));const task=timers.find(t=>t.ms===1000);assert(task);task.fn();assert.equal(run('S.corpseVisit.id'),run('c.id'));assert.equal(run('S.scavengerStacks'),1);assert.equal(run('matchStats(S).searches'),run('searches+1'));
 });
 test('dragon corpse remains until its area closes; ordinary drone corpses expire normally',()=>{

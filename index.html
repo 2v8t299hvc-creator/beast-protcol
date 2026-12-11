@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>BEAST PROTOCOL | 試作 v1.48</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>BEAST PROTOCOL | 試作 v1.49</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -7392,6 +7392,47 @@ function renderCraftTarget(){
  if(craftTargetView&&key!==craftTargetRenderKey){const content=$('craftTargetContent');if(content){content.innerHTML=craftTargetBodyHTML(plan);hydrateItemArt();colorItemNames(content)}}
  craftTargetRenderKey=key;
 }
+// The same consumption/stack rules decide which single slot can make room.
+function craftSpaceOptions(r,actor=S){
+ if(!r||actor.place==='待機所')return [];
+ const after=craftConsumption(r,actor),count=craftOutputCount(actor,r);
+ if(!after||addToStacks(after.stacks,r.id,count))return [];
+ return actor.bag.flatMap((stack,index)=>{
+  if(Object.hasOwn(r.need,stack.id))return [];
+  const candidate=craftConsumption(r,{...actor,bag:actor.bag.filter((_,i)=>i!==index)});
+  return candidate&&addToStacks(candidate.stacks,r.id,count)?[{stack,index}]:[];
+ });
+}
+let craftSpaceTicket=0,craftSpaceChoice=null;
+const CRAFT_SPACE_TITLE='🎒 1枠空けて製作';
+function canUseCraftSpace(){
+ return S.place!=='待機所'&&!S.busy&&!S.enemy&&!S.pendingFound&&!isBlocked(S.place)&&!matchClock?.ended&&!matchClock?.result;
+}
+function openCraftSpace(id){
+ if(!allowMatchAction()||!canUseCraftSpace())return;
+ const r=recipes.find(x=>x.id===id),rows=craftSpaceOptions(r);if(!rows.length)return;
+ const ticket=++craftSpaceTicket,fromTarget=craftTargetView;
+ craftSpaceChoice={r,rows,ticket,fromTarget,place:S.place,actionToken:S.actionToken};
+ const picks=rows.map(({stack,index})=>`<button type="button" data-craft-space-slot="${index}" onclick="confirmCraftSpace(${ticket},${index})">${escapeCorpseText(names[stack.id])} ×${stack.count}を置いて製作<small>${escapeCorpseText(ammoLabel(stack.id,stack.ammo||0)+weaponDurabilityLabel(stack.id,stack.effects))}</small></button>`).join('');
+ modal(CRAFT_SPACE_TITLE,`<div class="bp-loot-compare"><p>完成：${escapeCorpseText(r.name)} ×${craftOutputCount(S,r)}</p><p class="small">ここに置く1枠を選んで製作します。素材は候補から除外。置いた品は、この区画のストックから回収できます。</p>${S.found.length>=FIND_QUEUE_MAX?'<p class="small">ストックが満杯のため、いちばん古い品の表示が押し出されます。</p>':''}<div class="bp-loot-controls">${picks}<button type="button" data-craft-space-back onclick="returnCraftSpace(${ticket})">製作へ戻る</button></div></div>`);
+}
+function returnCraftSpace(ticket){
+ const prev=craftSpaceChoice;if(!prev||prev.ticket!==ticket)return;
+ craftSpaceChoice=null;
+ if(prev.fromTarget)showCraftTarget();else showCraft(prev.r.category,recipeSubcategory(prev.r));
+}
+function confirmCraftSpace(ticket,index){
+ if(!allowMatchAction()||!canUseCraftSpace()||!$('back').classList.contains('on')||$('modalTitle').textContent!==CRAFT_SPACE_TITLE)return;
+ const prev=craftSpaceChoice;
+ if(!prev||prev.ticket!==ticket||prev.place!==S.place||prev.actionToken!==S.actionToken)return;
+ const row=prev.rows.find(x=>x.index===index),r=prev.r;
+ if(!row||row.stack!==S.bag[index]||!craftSpaceOptions(r).some(x=>x.index===index&&x.stack===row.stack))return toast('持ち物が変わりました。製作から選び直してください');
+ const oldBag=S.bag,craftXp=craftExperience(S,r);
+ S.bag=oldBag.filter((_,i)=>i!==index);syncInventory();
+ if(!craftActor(S,r)){S.bag=oldBag;syncInventory();toast('バッグに入らないため製作しませんでした');return;}
+ placeBagStack(row.stack);addLog(r.name+'を製作した！ (+'+craftXp+'XP)');refresh();
+ returnCraftSpace(ticket);toast('🔧 '+r.name+'完成！');
+}
 function craftRecipeHTML(r){
  const readiness=craftReadiness(r),ok=readiness==='ready',full=readiness==='capacity';
  const materials=Object.entries(r.need).map(([id,need])=>{
@@ -7403,7 +7444,7 @@ function craftRecipeHTML(r){
   <div class="bp-craft-head">${itemIconHTML(r.id)}<div class="bp-craft-info"><strong>${r.name}${craftOutputCount(S,r)>1?' ×'+craftOutputCount(S,r):''}</strong><span class="bp-craft-summary">${escapeCorpseText(itemQuickSummary(r.id))}</span></div><span class="bp-craft-status ${ok?'ready':'locked'}">${ok?'製作可能':full?'完成品が入らない':'素材が不足'}</span></div>
   ${ok?`<button onclick="craft('${r.id}','${r.category}')">🔧 製作する</button>`:''}
   <div class="bp-craft-materials">${materials}</div>
-  ${full?`<p class="small">素材は揃っていますが、使った素材を差し引いても完成品の全量がバッグに入りません。</p><button onclick="showBag()">🎒 所持品を見る</button>`:''}
+  ${full?`<p class="small">素材は揃っていますが、使った素材を差し引いても完成品の全量がバッグに入りません。</p>${canUseCraftSpace()&&craftSpaceOptions(r).length?`<button type="button" data-craft-space="${r.id}" onclick="openCraftSpace('${r.id}')">🎒 1枠空けて製作</button>`:''}<button onclick="showBag()">🎒 所持品を見る</button>`:''}
   ${recipes.some(next=>Object.hasOwn(next.need,r.id))?`<button class="bp-related-link" onclick="focusRelatedRecipe(\'${r.id}\')">↗ 関連製作へ</button>`:'' }
   <button class="bp-pin-recipe ${S.craftTarget===r.id?'pinned':''}" onclick="setCraftTarget('${r.id}')">${S.craftTarget===r.id?'📌 製作目標を確認':'📌 製作目標にする'}</button>
  </div>`;

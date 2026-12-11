@@ -42,6 +42,7 @@
       "craft-target.test.cjs",
       "map-material-closure.test.cjs",
       "map-scouting.test.cjs",
+      "craft-space.test.cjs",
       "encyclopedia.test.cjs",
       "equipment-skill-hud.test.cjs",
       "observed-enemy-status.test.cjs",
