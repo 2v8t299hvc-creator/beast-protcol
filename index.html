@@ -5562,6 +5562,7 @@ function formatTime(seconds){return String(Math.floor(seconds/60)).padStart(2,'0
 function eliminatePlayer(reason,killerId=null,now=gameNow(),killerEquipment=null){
  stopRecoveryMode();
  if(matchClock.result)return;
+ recordMatchEvent(S,'defeat-reason',String(reason),now);
  createPlayerCorpse(S,S.place,now,killerId,killerEquipment);S.hp=0;S.busy=false;S.enemy=false;S.pendingFound=null;S.discoveryQueue=[];S.corpseVisit=null;matchClock.result='eliminated';
  addLog(reason);modal('演習脱落','<p>'+reason+'</p><p>残った参加者同士の演習は続行します。セクション進行とマップは引き続き確認できます。</p><button onclick="showComStatus()">残ったCOMの状況</button><button onclick="location.reload()">新しい演習を開始</button>');checkVictory(now);
 }
@@ -6023,6 +6024,18 @@ function ownResultSummary(record){
  const values=[['最終武器',weapon+(rank?' ／ 熟練 '+rank:'')],['与ダメージ',stats.damageDealt||0],['取った行動','探索 '+(stats.searches||0)+' ／ 製作 '+(stats.crafts||0)],['演習時間',formatTime(record.elapsed||0)]];
  return '<dl class="bp-result-summary" aria-label="自分の試合の振り返り">'+values.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+escapeCorpseText(String(v))+'</dd></div>').join('')+'</dl>';
 }
+function ownResultContext(record){
+ const own=record?.actors?.find(a=>a.id===S.id);
+ if(!Array.isArray(own?.events))return '';
+ const cause=own.events.findLast(e=>e.type==='defeat-reason'&&typeof e.text==='string');
+ const end=cause?.at??record.endedAt,start=matchClock?.startedAt??record.endedAt-record.elapsed*1000;
+ const rows=own.events.filter(e=>e.at<=end&&end-e.at<=45000&&
+  ['combat','combat-incoming','recovery','retreat','durability'].includes(e.type)&&typeof e.text==='string').slice(-5);
+ if(!cause&&!rows.length)return '';
+ const escape=escapeCorpseText;
+ return (cause?'<p class="small"><b>自分の脱落理由：</b>'+escape(cause.text)+'</p>':'')+
+  (rows.length?'<details class="bp-result-log"><summary>自分の直前の対人戦・回復（'+rows.length+'件）</summary><ol>'+rows.map(e=>'<li>'+formatTime(Math.max(0,Math.floor((e.at-start)/1000)))+' '+escape(e.text)+'</li>').join('')+'</ol></details>':'');
+}
 function showMatchResult(){
  if(!matchClock?.ended)return;
  renderResultShortcut();
@@ -6030,7 +6043,7 @@ function showMatchResult(){
  const title=win?'演習終了：勝利！':draw?'演習終了：引き分け':winner?'演習終了：'+actorName(winner)+'の勝利':'演習終了：脱落';
  const text=win?'最後の生存者になりました。'+actorName(S)+'の勝利です！':draw?((matchClock.terminalDraw?'全区画が封鎖され、勝者なしの引き分けです。':'生存者がいなくなりました。引き分けです。')+(matchClock.result==='eliminated'?' あなたは途中で脱落しました。':'')):winner?actorName(winner)+'が最後の生存者になりました。':'演習は終了しました。';
  const corpse=win?corpses.find(c=>c.kind==='player'&&c.ownerId!==S.id&&c.area===S.place&&c.items.length):null;
- modal(title,'<p>'+escapeCorpseText(text)+'</p>'+ownResultSummary(matchClock.record)+'<button onclick="showMatchReport()">📊 試合の記録</button><button onclick="showPlayRecords()">📒 プレイ記録を保存</button>'+(corpse?'<button onclick="openCorpse(\''+corpse.id+'\')">戦利品を確認</button>':'')+'<button onclick="location.reload()">新しい演習を開始</button>');
+ modal(title,'<p>'+escapeCorpseText(text)+'</p>'+ownResultSummary(matchClock.record)+ownResultContext(matchClock.record)+'<button onclick="showMatchReport()">📊 試合の記録</button><button onclick="showPlayRecords()">📒 プレイ記録を保存</button>'+(corpse?'<button onclick="openCorpse(\''+corpse.id+'\')">戦利品を確認</button>':'')+'<button onclick="location.reload()">新しい演習を開始</button>');
 }
 function showMatchReport(){
  if(!matchClock?.ended||!matchClock.record)return toast('試合終了後に確認できます');
@@ -6265,6 +6278,7 @@ function logPlayerAttack(attacker,target,result,now){
  const skillName=attackSkillName(attacker,result);if(target===S)announceIncomingSkill(attacker,result,now);
  const message=(skillName?actorName(attacker)+'の'+skillName+'！ ':'')+actorName(attacker)+' → '+actorName(target)+'：'+result.damage+'ダメージ'+(result.shots?'／'+result.shots.length+'連射':'')+(result.guarded?'／ガード（50%）':'')+(result.critical?'／CRITICAL！':'')+(result.effect.lightning?'／迸る電撃':'')+(result.effect.poison?'／蠍の紫毒付与':'')+(result.healing?'／愛の矢HP＋'+result.healing:'')+(result.effect.frozen?'／凍結付与':'')+(result.effect.injury?'／負傷付与':'')+(result.reflected?'／トゲ反射'+result.reflected:'');
  if(attacker===S||target===S)addLog(message);recordMatchEvent(attacker,'combat',message,now);if(attacker!==S)comLog(attacker,message,now);
+ if(target===S&&attacker!==S&&result.dealt>0)recordMatchEvent(S,'combat-incoming',actorName(attacker)+'からHP −'+result.dealt+'（残り '+S.hp+'）',now);
 }
 // Match the player's post-hit animation lock before the next paid action.
 function applyComCombatFeedback(actor,now){

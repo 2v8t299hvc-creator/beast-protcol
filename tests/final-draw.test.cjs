@@ -21,3 +21,20 @@ test('a real surviving COM winner and a player who reached the deadline remain d
  const b=harness().run;b('startSelectedCharacter();S.place="山岳区画";finishMatch()');
  assert.equal(b('matchClock.result'),'draw');assert.doesNotMatch(b("$('modalBody').innerHTML"),/あなたは途中で脱落/);
 });
+test('the reopened result keeps your actual reason and bounded personal recent actions',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();var now=gameNow()+60000;matchClock.section=2;
+ recordMatchEvent(S,'combat','古すぎる出来事',now-46000);
+ for(let i=0;i<7;i++)recordMatchEvent(S,'recovery','回復'+i,now-12000+i*1000);
+ var foe=comActors[0];S.hp=18;logPlayerAttack(foe,S,{damage:7,dealt:7,effect:{}},now-1000);
+ recordMatchEvent(foe,'secret','相手の記録だけ',now-50);
+ eliminatePlayer('閉鎖区画で脱落 <確認>',null,now);
+ for(let i=1;i<comActors.length;i++)comActors[i].hp=0;checkVictory(now+90000);
+ showMatchResult();`);
+ const html=run("$('modalBody').innerHTML");
+ assert.match(html,/自分の脱落理由.*閉鎖区画で脱落 &lt;確認&gt;/);
+ assert.match(html,/自分の直前の対人戦・回復（5件）/);
+ assert.match(html,/HP −7（残り 18）/);
+ assert.doesNotMatch(html,/古すぎる|相手の記録だけ|回復0|回復1|回復2|<確認>/);
+ assert.equal(run('ownResultContext({actors:[{id:S.id,final:{}}]})'),'');
+});
