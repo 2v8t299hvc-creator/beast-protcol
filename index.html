@@ -25,7 +25,7 @@
 .bp-craft-material>.bp-item-art,.bp-craft-material>.itemIcon{width:25px;height:25px;font-size:20px;flex-shrink:0}
 .bp-craft-material-name{white-space:nowrap}.bp-craft-count{font-weight:700;font-variant-numeric:tabular-nums;color:#a5f0c4}.bp-craft-material.missing .bp-craft-count{color:#ff9999}
 .bp-craft-card>button{width:100%;min-height:32px;margin-top:auto}
-.bp-region-card.source-match:not(.locked):not(.warning){outline:2px solid #74e0ba;outline-offset:-3px}.bp-map-craft-focus{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 8px;color:#cbe3de}.bp-map-craft-focus select{min-height:44px;max-width:100%;min-width:min(100%,130px);background:#223546;border:1px solid #6eabb0;border-radius:7px;color:#effffb;font:inherit;padding:4px 8px}.bp-map-craft-focus small{flex:1 1 130px;color:#c4dbdf}.bp-map-batch{margin:4px 0 8px;color:#cef0e6;font-size:12px}.bp-map-sound{position:absolute;top:5px;left:5px;padding:2px 4px;border:1px solid #eab882;background:#241b18f5;color:#ffdfa7;font-size:clamp(8px,1.35vw,12px);line-height:1.15;font-weight:750;white-space:nowrap;pointer-events:none}.bp-map-sound[hidden]{display:none!important}.bp-region-card.batch-route:not(.locked):not(.warning){outline:2px dashed #afc5e9;outline-offset:-3px}
+.bp-region-card.source-match:not(.locked):not(.warning){outline:2px solid #74e0ba;outline-offset:-3px}.bp-map-craft-focus{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 8px;color:#cbe3de}.bp-map-craft-focus select{min-height:44px;max-width:100%;min-width:min(100%,130px);background:#223546;border:1px solid #6eabb0;border-radius:7px;color:#effffb;font:inherit;padding:4px 8px}.bp-map-craft-focus small{flex:1 1 130px;color:#c4dbdf}.bp-map-last-material{margin:4px 0 8px;color:#ffdaa1;font-size:12px;line-height:1.35}.bp-map-batch{margin:4px 0 8px;color:#cef0e6;font-size:12px}.bp-map-sound{position:absolute;top:5px;left:5px;padding:2px 4px;border:1px solid #eab882;background:#241b18f5;color:#ffdfa7;font-size:clamp(8px,1.35vw,12px);line-height:1.15;font-weight:750;white-space:nowrap;pointer-events:none}.bp-map-sound[hidden]{display:none!important}.bp-region-card.batch-route:not(.locked):not(.warning){outline:2px dashed #afc5e9;outline-offset:-3px}
 .bp-region-footer{flex-wrap:wrap;row-gap:2px}.bp-region-footer .bp-target-map-hint{flex-basis:100%;font-size:9px;line-height:1.1}
 .bp-pin-recipe{background:#283a50;border-color:#788da6}.bp-pin-recipe.pinned{background:#6a481c;border-color:#e7b667;color:#ffe4a9}
 #craftTargetBtn{display:flex;flex:1.3;min-height:0;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px;overflow:hidden}#craftTargetBtn small{font-size:9px;line-height:1.1}#craftTargetBtn span{font:inherit;display:inline;line-height:inherit}#craftTargetSummary{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;font-size:clamp(8px,.95vw,10px);line-height:1.1}#craftTargetBtn.ready{border-color:#78d6a0;color:#bcf2cc}
@@ -7446,6 +7446,14 @@ function craftMapBatchAreas(plan=craftTargetPlan(),next=nextClosingAreas()){
  ranked.sort((a,b)=>b.count-a.count||Number(b.area===S.place)-Number(a.area===S.place));
  return ranked.filter(row=>row.count===ranked[0]?.count);
 }
+// Public placement only: never inspect remaining stock or promise a drop.
+function craftMapLastMaterial(plan,next,focus=null){
+ if(!plan||plan.owned||!next.length||!matchClock?.section||matchClock.ended||matchClock.result)return [];
+ return Object.entries(plan.missing).filter(([id,n])=>n>0&&(!focus||id===focus)).flatMap(([id])=>{
+  const open=craftTargetSources(id).areas.filter(area=>!isBlocked(area));
+  return open.length&&open.every(area=>next.includes(area))?[{id,areas:open}]:[];
+ });
+}
 let mapFocusedMaterial=null,mapMaterialGoal=null,mapOnlyNextOpen=false;
 function toggleMapNextOpen(){
  if($('modalTitle').textContent!=='📍 エリア選択')return;
@@ -7498,6 +7506,10 @@ function showMap(updateClock=true){
 
  const batch=focus||S.place==='待機所'||matchClock?.ended?[]:craftMapBatchAreas(craftPlan,next);
  const topBatch=batch.slice(0,2);
+ const lastMaterials=craftMapLastMaterial(craftPlan,next,focus);
+ const urgencyHTML=lastMaterials.length?'<p class="bp-map-last-material" id="mapLastMaterial">⚠ 今の製作ルートで、次の封鎖で通常の探索先を失う素材：'+
+ lastMaterials.slice(0,2).map(({id,areas})=>escapeCorpseText(names[id]||id)+'（'+areas.slice(0,2).map(a=>escapeCorpseText(a)+(a===S.place?'・現在地':'')).join('・')+(areas.length>2?' ほか'+(areas.length-2)+'区画':'')+'）').join('、')+
+ (lastMaterials.length>2?' ほか'+(lastMaterials.length-2)+'種類':'')+'。在庫は不明。ほかの入手方法は製作目標で確認。</p>':'';
  const batchHTML=topBatch.length?'<p class="bp-map-batch" id="mapCraftBatch">まとめて探す：'+topBatch.map(({area,count})=>escapeCorpseText(area)+(area===S.place?'（現在地・':'（')+count+'種類）').join('・')+(batch.length>2?' ほか'+(batch.length-2)+'区画':'')+'。通常配置の目安です。</p>':'';
  const exits=Object.keys(regionStock).filter(area=>area!==S.place&&!isBlocked(area)&&!next.includes(area));
  const canFilter=!!matchClock?.section&&!matchClock.result&&!matchClock.ended&&!!matchClock.blocked.length;
@@ -7523,7 +7535,7 @@ function showMap(updateClock=true){
  const guide=phase===0?'準備中：武器を選んで出発。待機所には戻れません（移動無料）':
   '<span id="mapMoveCost">'+movementGuide()+'</span> ｜ ⚠は次に封鎖'+
   (next.includes(S.place)?' ｜ <span class="bp-move-danger">現在地は次に封鎖</span>：<span class="'+(exits.length?'bp-move-safe':'bp-move-danger')+'">'+(exits.length?'次も開く移動先 '+exits.length+'区画':'次も開く移動先なし')+'</span>':'');
- modal('📍 エリア選択',`<div class="bp-region-picker"><div class="bp-section-status">${phase===0?'開始前':'セクション '+phase}　残り <span id="mapSectionClock">${formatTime(sectionSeconds())}</span> ｜ 封鎖 ${matchClock?.blocked.length||0}/18区画</div><p class="bp-region-guide">${guide}　現在地：<b>${S.place}</b></p>${S.place==='待機所'?practiceWeaponChoices():''}${filterButton}${craftFilter}${batchHTML}${empty}<div class="bp-region-grid">${cards}</div></div>`);
+ modal('📍 エリア選択',`<div class="bp-region-picker"><div class="bp-section-status">${phase===0?'開始前':'セクション '+phase}　残り <span id="mapSectionClock">${formatTime(sectionSeconds())}</span> ｜ 封鎖 ${matchClock?.blocked.length||0}/18区画</div><p class="bp-region-guide">${guide}　現在地：<b>${S.place}</b></p>${S.place==='待機所'?practiceWeaponChoices():''}${filterButton}${craftFilter}${urgencyHTML}${batchHTML}${empty}<div class="bp-region-grid">${cards}</div></div>`);
 }
 function move(p,confirmHpLoss=false){
  if(!allowMatchAction(true))return;
