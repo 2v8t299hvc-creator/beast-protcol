@@ -67,3 +67,19 @@ test('COM keeps the opener when too little time or stamina remains or another ma
  run('target.postureBreaks={};actor.opponent=null');assert.equal(pick(),null);
  assert.equal(run("comCharacterSkill(actor,n,drones.bird,'drone')"),'une_deux');
 });
+test('against a discovered drone, COM saves Une-deux only for the weakest guarded one-hit finish',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=4;matchClock.blocked=[];matchClock.nextBlocked=[];
+ var n=1000,a=comActors[0],d=drones.dog;
+ a.character='flugel';a.place='森林区画';a.equipment={weapon:'practice_sword'};a.hp=150;a.st=80;a.characterSkillReadyAt=0;
+ Object.assign(d,{spawned:true,area:a.place,hp:10,generation:1});
+ a.enemy={kind:d.kind,generation:1};
+ damageToDrone=()=>20;attackRoll=()=>-1;Math.random=()=>.995;rollBodyInjury=()=>false;
+ `);
+ assert.equal(run("comCharacterSkill(a,n,d,'drone')"),null);
+ run("d.hp=11");assert.equal(run("comCharacterSkill(a,n,d,'drone')"),'une_deux');
+ run("d.hp=10;d.diamondMantle=true");assert.equal(run("comCharacterSkill(a,n,d,'drone')"),'une_deux');
+ run("d.diamondMantle=false;a.enemy.generation=2");assert.equal(run("comCharacterSkill(a,n,d,'drone')"),'une_deux');
+ run("a.enemy.generation=1;var result=strikeDrone(a,d,n,comCharacterSkill(a,n,d,'drone'))");
+ assert(run("result.guarded&&result.damage===10&&result.defeated&&a.characterSkillReadyAt===0"));
+});
