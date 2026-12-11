@@ -72,3 +72,24 @@ test('the bridge does not spend planned components, weak materials, or interrupt
  run("a.bag=[{id:'wood_mallet',count:1},{id:'fur',count:1}];syncInventory(a)");
  assert(!run('comSqueakyBridge(a,{missing:{core:1},needed:{}},now)'));
 });
+
+test('discovered loaded lower-tier bow restores a dry COM through ordinary loot and equip actions',()=>{
+ const {run}=setup('hayate','azusa_bow');run(`a.equipmentAmmo.weapon=0;
+ var dry={id:'practice_bow',count:1,ammo:0},loaded={...dry,ammo:5},wrong={id:'practice_gun',count:1,ammo:5};
+ var plan={needed:{},missing:{},crafts:[]}, now=Date.now(), body={id:'ready-loot',area:a.place,expiresAt:null,items:[dry,loaded]};
+ corpses.push(body);a.loot=body.id;`);
+ assert(run("comWeaponValue(a,'practice_bow',{})<comWeaponValue(a,'azusa_bow')"));
+ assert(!run('comWants(a,dry.id,plan,dry)'));assert(!run('comWantsReadyFallback(a,wrong.id,wrong)'));
+ assert(run('comWants(a,loaded.id,plan,loaded)'));assert(run('comLoot(a,now,plan)'));
+ assert.equal(run("a.equipment.weapon"),'azusa_bow');assert.equal(run("body.items.length"),1);assert.equal(run("body.items[0].ammo"),0);
+ assert(run('comEquipBetter(a,now+1000)'));assert.equal(run("a.equipment.weapon"),'practice_bow');assert.equal(run("a.equipmentAmmo.weapon"),5);
+ assert.equal(run("a.bag.find(x=>x.id==='azusa_bow').ammo"),0);assert(!run('comEquipBetter(a,now+2000)'));
+});
+test('known ammo and an owned usable backup prevent duplicate emergency pickups',()=>{
+ const {run}=setup('hayate','azusa_bow');run("a.equipmentAmmo.weapon=0;var entry={id:'practice_bow',count:1,ammo:3}, plan={needed:{},missing:{}};");
+ assert(run('comWantsReadyFallback(a,entry.id,entry)'));
+ assert(!run('comWantsReadyFallback(a,entry.id,null)'));
+ run('a.bag=[entry];syncInventory(a)');assert(!run('comWantsReadyFallback(a,entry.id,entry)'));
+ run("a.bag=[{id:'arrows',count:1}];syncInventory(a)");assert(!run('comWantsReadyFallback(a,entry.id,entry)'));
+ run('a.bag=[];a.equipmentAmmo.weapon=1;syncInventory(a)');assert(!run('comWantsReadyFallback(a,entry.id,entry)'));
+});
