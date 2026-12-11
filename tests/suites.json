@@ -45,6 +45,7 @@
       "equipment-skill-hud.test.cjs",
       "observed-enemy-status.test.cjs",
       "corpse-comparison.test.cjs",
+      "discovery-exchange.test.cjs",
       "movement-preview.test.cjs",
       "map-combat-signal.test.cjs",
       "treatment-deadline.test.cjs",
