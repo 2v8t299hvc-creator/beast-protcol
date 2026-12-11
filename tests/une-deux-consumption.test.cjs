@@ -31,3 +31,39 @@ test('in a multi-shot attack, only one projectile benefits and the description s
  assert.equal(run('volley.shots.length'),3);assert(run('volley.shots[0].damage>volley.shots[1].damage'));assert.equal(run('volley.shots[1].damage'),run('volley.shots[2].damage'));
  assert(run("CHARACTER_SKILL_BY_ID.une_deux.description.includes('攻撃を1回受けると解除')"));
 });
+
+test('Flugel COM preserves the weaker opening when a normal hit can finish, but follows up when useful',()=>{
+ const {run}=harness();
+ run(`selectedCharacter='kaito';startSelectedCharacter();matchClock.section=3;matchClock.competitive=true;matchClock.sectionEndsAt=1000000;
+ matchClock.blocked=[];matchClock.nextBlocked=[];
+ var n=1000, actor=comActors[0],target=comActors[1];
+ actor.character='flugel';target.character='kaito';actor.place=target.place='山岳区画';
+ actor.hp=actorMax(actor,'hp');actor.st=actorMax(actor,'stamina');actor.equipment={};target.equipment={};
+ actor.characterSkillReadyAt=0;actor.combatReadyAt=0;target.hp=19;
+ attackRoll=()=>0;combatDamage=()=>20;Math.random=()=>.5;
+ observeOpponent(actor,target,n);`);
+ assert.equal(run("comCharacterSkill(actor,n,target,'player')"),null);
+ assert.equal(run("playerCombatRound(actor,target,n,false,comCharacterSkill(actor,n,target,'player')).first.dealt"),19);
+ assert.equal(run('target.hp'),0);assert.equal(run('actor.characterSkillReadyAt'),0);
+ run('target.hp=46;actor.combatReadyAt=0;observeOpponent(actor,target,n+1000)');
+ assert.equal(run("comCharacterSkill(actor,n+1000,target,'player')"),'une_deux');
+ const opening=run("playerCombatRound(actor,target,n+1000,false,comCharacterSkill(actor,n+1000,target,'player')).first");
+ assert.equal(opening.dealt,15);assert.equal(run('postureBonus(actor,target,n+2001)'),true);
+ run('observeOpponent(actor,target,n+4200)');
+ assert.equal(run("playerCombatRound(actor,target,n+4200,false,comCharacterSkill(actor,n+4200,target,'player')).first.dealt"),31);
+ assert.equal(run('target.hp'),0);
+});
+test('COM keeps the opener when too little time or stamina remains or another mark is active',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=3;matchClock.competitive=true;matchClock.sectionEndsAt=5000;
+ var n=1000,actor=comActors[0],target=comActors[1];
+ actor.character='flugel';actor.place=target.place='山岳区画';actor.equipment={};target.equipment={};actor.characterSkillReadyAt=0;
+ actor.hp=actorMax(actor,'hp');actor.st=80;target.hp=40;combatDamage=()=>20;
+ observeOpponent(actor,target,n);`);
+ const pick=()=>run("comCharacterSkill(actor,n,target,'player')");
+ assert.equal(pick(),'une_deux');
+ run('actor.st=0');assert.equal(pick(),null);run('actor.st=80;matchClock.nextBlocked=[actor.place];matchClock.sectionEndsAt=2500');assert.equal(pick(),null);
+ run('matchClock.sectionEndsAt=10000;target.postureBreaks={[actor.id]:n+2000}');assert.equal(pick(),null);
+ run('target.postureBreaks={};actor.opponent=null');assert.equal(pick(),null);
+ assert.equal(run("comCharacterSkill(actor,n,drones.bird,'drone')"),'une_deux');
+});
