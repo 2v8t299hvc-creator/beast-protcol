@@ -89,3 +89,31 @@ console.log('PASS: after retaliation Bjorn retreats instead of pressing, but saf
  assert.equal(r('hpBefore-c.hp'),r('Math.floor(hpBefore*.4)'));
  console.log('PASS: Kankan saves HP when a normal hit suffices or healing is frozen; full active effects return on thaw.');
 }
+
+// Same RNG, same visible encounter: a silver bracelet can keep the active hit
+// above the injury line, so a healthy Bjorn waits one attack before spending it.
+{
+ const r=harness();
+ r(`var a=target;
+  Object.assign(a,{character:'bjorn',level:15,equipment:{weapon:'super_drying_pole'},equipmentEffects:{},masteryAttacks:{hammer:85},bodyInjuries:{},characterSkillReadyAt:0});
+  a.hp=actorMax(a,'hp');a.st=100;
+  Object.assign(S,{character:'raku',level:15,equipment:{arm:'silver_bracelet'},equipmentEffects:{},bodyInjuries:{}});
+  var now=1000000, attackerBase=evaluateCombat(a,S,now).perHit, half=Math.floor(actorMax(S,'hp')/2);
+  var oldActive=Math.floor(attackerBase*1.1),start=half+oldActive;
+  Math.random=()=>.5;S.hp=start;
+ `);
+ assert(r('attackerBase>1&&start<actorMax(S,"hp")&&evaluateCombat(a,S,now).action==="attack"'));
+ const choice=r('comCharacterSkill(a,now,S)');
+ assert.equal(choice,null,'armor keeps the strike outside the injury window');
+ r(`var wasted=actorAttack(a,S,now,false,'physics_blow')`);
+ assert.equal(r('!!wasted.bodyInjury'),false);
+ assert(r('S.hp>half&&a.characterSkillReadyAt>now'));
+ r(`a.characterSkillReadyAt=0;S.hp=start;S.bodyInjuries={};
+ var basic=actorAttack(a,S,now,false,null)`);
+ assert.equal(r('a.characterSkillReadyAt'),0);
+ assert(r('basic.dealt>wasted.dealt&&S.hp>0'));
+ assert.equal(r('comCharacterSkill(a,now+3001,S)'), 'physics_blow');
+ r(`var payoff=actorAttack(a,S,now+3001,false,comCharacterSkill(a,now+3001,S))`);
+ assert(r('!!payoff.bodyInjury&&S.hp>0&&a.characterSkillReadyAt>now+3001'));
+ console.log('PASS: silver bracelet delays Bjorn’s injury strike by one ordinary hit; its exact same-seed follow-up lands a real injury.');
+}
