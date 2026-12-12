@@ -199,3 +199,28 @@ test('immediate and after-reload power preview match real equipment changes, inc
  assert.equal(run('infinite.reload'),null);
  assert.notEqual(run('infinite.immediate.type'),'fist');
 });
+
+test('compare keeping a final shot, a loaded backup, and a melee backup without spending anything',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+ matchClock.sectionEndsAt=gameNow()+90000;S.place='山岳区画';S.enemy=true;S.enemyKind='bird';S.ehp=50;
+ S.masteryAttacks={fist:200,bow:0,gun:130};S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=1;
+ S.equipmentEffects??={};S.equipmentEffects.weapon={id:'practice_gun',durability:3,wearAttacks:16};
+ S.bag=[{id:'practice_bow',count:1,ammo:2},{id:'practice_gauntlet',count:1},{id:'practice_bow',count:1,ammo:0},{id:'arrows',count:3}];
+ syncInventory();var before=JSON.stringify([S.bag,S.equipment,S.equipmentAmmo,S.equipmentEffects,S.hp,S.st,S.ehp]);showCombatFallback();`);
+ const text=run("$('modalBody').innerHTML");
+ assert.equal(run("JSON.stringify([S.bag,S.equipment,S.equipmentAmmo,S.equipmentEffects,S.hp,S.st,S.ehp])"),run('before'));
+ const weapon=run("weaponReadiness(S,S.equipment.weapon,1,S.equipmentEffects.weapon).immediate.attack");
+ const candidate=run("weaponReadiness(S,'practice_bow',2).immediate.attack");
+ const close=run("weaponReadiness(S,'practice_gauntlet').immediate.attack");
+ assert.match(text,new RegExp('今の装備で攻撃：銃・攻撃力 '+weapon));
+ assert(candidate<close);
+ assert.deepEqual([...text.matchAll(/直後の攻撃力 (\d+)（[＋−±]\d+）/g)].map(m=>Number(m[1])),[candidate,close]);
+ assert.equal([...text.matchAll(/data-combat-fallback/g)].length,2);
+ run("equipCombatFallback(1,'practice_gauntlet')");
+ assert.equal(run("Math.floor(attackStatForType(S,actorWeaponType(S)))"),close);
+ assert.equal(run("S.bag.find(e=>e.id==='practice_gun').ammo"),1);
+ assert.equal(run('S.enemy&&S.ehp===50'),true);
+ run("S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=0;showCombatFallback()");
+ assert.match(run("$('modalBody').innerHTML"),/今の装備で攻撃：素手・攻撃力 \d+/);
+});
