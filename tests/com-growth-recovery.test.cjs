@@ -38,3 +38,28 @@ test('an empty or broken reserve is not protected; loaded or restockable backup 
  assert.equal(run('comBagReserve(a)===a.bag[0]'),true);
  run('a.equipmentAmmo.weapon=6');assert.equal(run('comBagReserve(a)'),null);
 });
+
+test('COM does not spend ten seconds starting injury care that will be interrupted by evacuation',()=>{
+ const run=setup();
+ run(`a.bodyInjuries={head:{at:now-10000}};matchClock.nextBlocked=[a.place];matchClock.sectionEndsAt=now+15000;
+ receive('ration',10,null,a);receive('cloth',1,null,a);comCurrentPlan=()=>comPlan(a,'drying_pole');
+ var originalPlace=a.place;stepCom(a,now)`);
+ assert.equal(run('!!a.bodyTreatment'),false);assert.equal(run('a.matchStats.searches'),1);
+ run('stepCom(a,now+5000)');
+ assert(run('a.place!==originalPlace'));assert.equal(run('hasBodyInjury(a,"head")'),true);
+ run('stepCom(a,now+6000);stepCom(a,now+16000)');
+ assert.equal(run('hasBodyInjury(a,"head")'),false);
+});
+
+test('COM uses the actual equipment-adjusted heal duration and next evacuation threshold',()=>{
+ const run=setup();
+ run(`a.bodyInjuries={hand:{at:now-10000}};matchClock.nextBlocked=[a.place];matchClock.sectionEndsAt=now+20000;`);
+ assert.equal(run('comInjuryTreatmentFits(a,now)'),false);
+ assert.equal(run('comInjuryTreatmentFits(a,now-1)'),true);
+ run(`a.equipment.body=Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(id=>EQUIPMENT_SPECIAL_EFFECTS[id].injuryTreatmentReduction===9000);
+ matchClock.sectionEndsAt=now+13000;stepCom(a,now)`);
+ assert.equal(run('a.bodyTreatment.dueAt'),run('now+1000'));
+ run('stepCom(a,now+1000)');assert.equal(run('hasBodyInjury(a,"hand")'),false);
+ run('matchClock.nextBlocked=["山岳区画"];matchClock.sectionEndsAt=now+1000');
+ assert.equal(run('comInjuryTreatmentFits(a,now)'),true);
+});
