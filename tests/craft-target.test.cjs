@@ -116,3 +116,20 @@ run(`matchClock.blocked=[];matchClock.nextBlocked=[];showMap(false);chooseMapMat
 assert(run(`!$('modalBody').innerHTML.includes('id="mapCraftBatch"')&&$('modalBody').innerHTML.includes('source-match')`));
 run(`receive('kit',1);chooseMapMaterial('');`);assert(run(`!$('modalBody').innerHTML.includes('id="mapCraftBatch"')`));
 console.log('PASS: batch route coverage ignores mutually exclusive intermediates, closed areas, global stock and already acquired inputs.');
+
+// A known-depleted source remains visible and legal to move to, but no longer guides crafting.
+fresh();run(`setCraftTarget('medical_stone');showMap(false);var places=craftTargetSources('cell').areas;
+ var dry=places[0],safe=places[1];
+ matchClock.nextBlocked=places.slice(2);S.place=dry;var before=JSON.stringify([S.bag,S.hp,S.st,S.place]);
+ noteDrySearch();chooseMapMaterial('cell');var map=$('modalBody').innerHTML;`);
+assert(run(`map.includes('次も開く探索候補：'+safe+' ／ 素材切れを確認済み 1区画')&&map.includes('source-match source-spent')&&map.includes('通常配置：エネルギーセル')`));
+eq(`(map.match(/onclick="move/g)||[]).length`,18);
+run(`S.place=safe;showMap(false);map=$('modalBody').innerHTML`);
+assert(run(`map.includes('探索候補：'+safe+'（現在地）')`));
+run(`noteDrySearch();showMap(false);map=$('modalBody').innerHTML`);
+assert(run(`map.includes('次も開く探索候補なし。次に封鎖：'+places[2])&&map.includes('素材切れを確認済み 2区画')`));
+run(`matchClock.blocked=places.slice(2);matchClock.nextBlocked=[];S.place=dry;showMap(false);map=$('modalBody').innerHTML;`);
+assert(run(`map.includes('探索候補なし。製作目標で別の入手方法を確認')`));eq('JSON.stringify([S.bag,S.hp,S.st,S.place])',run('before'));
+run(`for(const o of Object.values(regionObjects).flat())o.taken=true;showMap(false)`);
+eq(`$('modalBody').innerHTML`,run('map'));
+console.log('PASS: focused scouting excludes personally confirmed dry areas from suggestions only, keeps other movement paths, and names imminent/alternate sources without reading live stock.');
