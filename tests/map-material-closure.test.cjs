@@ -61,3 +61,25 @@ test('a pinned missing material opens a focused map without moving or exposing r
  r("showCraftTarget();receive('cell',1);");
  assert.equal(r("openCraftMaterialMap('cell','medical_stone')"),false);
 });
+
+test('reveal button brings a closing last-source card back without moving or changing the material',()=>{
+ const r=setup();
+ r(`showMap(false);chooseMapMaterial('cell');var target=Object.keys(regionStock).indexOf(sources.at(-1));
+  var card='data-map-index="'+target+'"', has=()=>$( 'modalBody').innerHTML.includes(card);
+  var snapshot=()=>JSON.stringify([S.place,S.hp,S.st,S.bag,mapFocusedMaterial,S.craftTarget]);var before=snapshot();
+  toggleMapNextOpen();`);
+ assert(r(`!has()&&$('modalBody').innerHTML.includes('id="mapRevealClosingMaterial"')&&snapshot()===before`));
+ assert.equal(r(`revealClosingMaterialAreas()`),true);
+ assert(r(`has()&&!$('modalBody').innerHTML.includes('id="mapRevealClosingMaterial"')&&snapshot()===before`));
+ assert.equal(r(`revealClosingMaterialAreas()`),false);
+ r(`toggleMapNextOpen();observedDryAreas.add(sources.at(-1));showMap(false);`);
+ assert(r(`!$('modalBody').innerHTML.includes('id="mapRevealClosingMaterial"')`));
+ assert.equal(r(`revealClosingMaterialAreas()`),false);
+});
+test('a closing source cannot be revealed from a different modal or after the match',()=>{
+ const r=setup();
+ r(`showMap(false);chooseMapMaterial('cell');toggleMapNextOpen();matchClock.ended=true;`);
+ assert.equal(r(`revealClosingMaterialAreas()`),false);
+ r(`matchClock.ended=false;closeModal();`);
+ assert.equal(r(`revealClosingMaterialAreas()`),false);
+});
