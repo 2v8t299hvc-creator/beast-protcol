@@ -69,3 +69,31 @@ test('COM corpse discovery consumes its own single boost without consuming playe
  const {run}=setup('raz');run(`var a=comActors[0];a.character='raz';a.characterFieldReadyAt=0;var c=createCorpse('player','死体',a.place,[],now);SKILL_BEHAVIORS.death_scent.execute(a,now);SKILL_BEHAVIORS.death_scent.execute(S,now);discoverCorpseFor(a,c,now)`);
  assert.equal(run('a.scentDiscoveryBoost'),false);assert.equal(run('S.scentDiscoveryBoost'),true);assert.equal(run('a.scavengerStacks'),1);
 });
+
+test('Raz does not leave the local mark for a fake scent route after the one-time discovery bonus',()=>{
+ const {run}=setup('kaito');
+ run(`initializeComActors(PLAYABLE_CHARACTERS.length-1);matchClock.section=4;matchClock.sectionEndsAt=now+60000;
+ matchClock.blocked=[];matchClock.nextBlocked=[];
+ var a=comActors.find(x=>x.character==='raz');a.place='山岳区画';a.hp=actorMax(a,'hp');a.st=100;a.equipment.weapon='practice_sword';
+ var c=createCorpse('player','地元の印',a.place,[],now),far=createCorpse('player','遠い印','森林区画',[],now);
+ SKILL_BEHAVIORS.death_scent.execute(a,now);
+ a.scentDiscoveryBoost=false;Math.random=()=>.1;
+ stepCom(a,now+100)`);
+ assert.equal(run('a.history.some(x=>x.text.includes("死臭の印を追って移動"))'),false);
+ assert.equal(run('a.scentCorpseIds.includes(c.id)'),true);
+});
+
+test('a scent detour skips a closing or dangerous mark; emergency retreat never chases scent',()=>{
+ const {run}=setup('kaito');
+ run(`initializeComActors(PLAYABLE_CHARACTERS.length-1);matchClock.section=4;matchClock.sectionEndsAt=now+60000;
+ var a=comActors.find(x=>x.character==='raz');a.place='山岳区画';a.hp=actorMax(a,'hp');a.st=100;
+ var danger='森林区画',safe='海岸区画';matchClock.blocked=Object.keys(regionStock).filter(x=>![a.place,danger,safe].includes(x));matchClock.nextBlocked=[];
+ createCorpse('player','遠い印',danger,[],now);SKILL_BEHAVIORS.death_scent.execute(a,now);
+ var route={id:null,missing:{},needed:{},scentOnly:true},ordinary={id:null,missing:{},needed:{}};
+ Math.random=()=>.1;a.visited[danger]=10;
+ `);
+ assert.equal(run('matchClock.nextBlocked=[danger];comMove(a,now,"印",route)'),false);
+ assert.equal(run('matchClock.nextBlocked=[];a.dangerAreas={[danger]:now+10000};comMove(a,now,"印",route)'),false);
+ assert.equal(run('delete a.dangerAreas[danger];comMove(a,now,"退避",ordinary,true)'),true);
+ assert.equal(run('a.place'),run('safe'));
+});
