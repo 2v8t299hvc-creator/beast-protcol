@@ -10,3 +10,44 @@ test('moving clears stale missed-search history',()=>{const run=setup();run(`a.e
 test('completed build defers armor refinements while reserves are thin; reserve changes invalidate cache',()=>{const run=setup();run(`a.equipment={weapon:'super_wild_hammer',head:'fur_hat',arm:'iron_armguard',body:'navy_suit',legs:'automation_boots',accessory:'telescope'};a.hp=actorMax(a,'hp');var ready=comBuildReady(a);var first=comAdaptivePlan(a,now);var cacheBefore=a.adaptivePlanCache.key;receive('heaven_pot',5,null,a);var second=comAdaptivePlan(a,now)`);assert.equal(run('ready'),true);assert.equal(run(`!first.id||equipmentDef(first.id).slot==='weapon'`),true);assert.notEqual(run('a.adaptivePlanCache.key'),run('cacheBefore'));});
 
 test('repeated misses reconsider an area through paid movement without granting enemy sight',()=>{const run=setup();run(`a.hp=actorMax(a,'hp')*.8;a.st=0;a.emptyPvpSearches=6;a.moveDecisionReadyAt=0;var before=a.hp,oldArea=a.place;comFinalSearch(a,now)`);assert.notEqual(run('a.place'),run('oldArea'));assert.equal(run('a.hp'),run('before-5'));assert.equal(run('a.opponent'),null);assert.equal(run('a.emptyPvpSearches'),0);});
+
+test('final-zone HP and stamina recovery each spend one action before any search',()=>{
+ const r=setup();
+ r(`matchClock.section=9;a.hp=40;a.st=0;receive('fried_garlic',1,null,a);receive('stamina_soup',1,null,a);var origin=a.place;comFinalSearch(a,now)`);
+ assert.equal(r('a.inventory.fried_garlic||0'),0);
+ assert.equal(r('a.inventory.stamina_soup'),1);
+ assert.equal(r('a.matchStats.recoveryItems'),1);
+ assert.equal(r('a.matchStats.searches||0'),0);
+ assert.equal(r('a.place'),r('origin'));
+ r('comFinalSearch(a,now+1000)');
+ assert.equal(r('a.inventory.stamina_soup||0'),0);
+ assert.equal(r('a.matchStats.recoveryItems'),2);
+ assert.equal(r('a.matchStats.searches||0'),0);
+ r('comFinalSearch(a,now+2000)');
+ assert.equal(r('a.matchStats.searches'),1);
+});
+
+test('an under-fire COM consumes a recovery item before moving on a later tick',()=>{
+ const r=setup();
+ r(`a.hp=actorMax(a,'hp')*.2;a.st=0;receive('fried_garlic',1,null,a);receive('stamina_soup',1,null,a);a.damageNotice={area:a.place,at:now};var origin=a.place;var plan={id:null,missing:{},needed:{},crafts:[]};comLeaveUnderFire(a,plan,now)`);
+ assert.equal(r('a.inventory.fried_garlic||0'),0);
+ assert.equal(r('a.inventory.stamina_soup'),1);
+ assert.equal(r('a.place'),r('origin'));
+ assert.equal(r('a.matchStats.retreats||0'),0);
+ r('comLeaveUnderFire(a,plan,now+1000)');
+ assert.equal(r('a.inventory.stamina_soup||0'),0);
+ assert.equal(r('a.place'),r('origin'));
+ r('comLeaveUnderFire(a,plan,now+2000)');
+ assert.notEqual(r('a.place'),r('origin'));
+ assert.equal(r('a.matchStats.retreats'),1);
+});
+
+test('using recovery in a drone encounter does not attack or discard the active encounter',()=>{
+ const r=setup();
+ r(`a.hp=actorMax(a,'hp')*.5;receive('fried_garlic',1,null,a);Object.assign(drones.dog,{spawned:true,hp:120,area:a.place,generation:7});a.enemy={kind:'dog',generation:7};comFight(a,now)`);
+ assert.equal(r('a.inventory.fried_garlic||0'),0);
+ assert.equal(r('a.matchStats.recoveryItems'),1);
+ assert.equal(r('drones.dog.hp'),120);
+ assert.equal(r('a.matchStats.droneAttacks||0'),0);
+ assert.equal(r('a.enemy.generation'),7);
+});

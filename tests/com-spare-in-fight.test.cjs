@@ -111,7 +111,15 @@ test('retains original healing for pressure, poisoning, deadly balance and unava
   'a.equipment={weapon:"practice_gun"};a.equipmentAmmo={weapon:0}','a.opponent=null']){
   const r=finishing();r(change);assert.equal(r('comSafePvpFinish(a,S,now)'),false,change);
  }
- const r=finishing();r('a.damageNotice={area:a.place,at:now};comFightOpponent(a,now)');assert.equal(r('a.inventory.ration'),r('n-1'));
+ const r=finishing();r('a.damageNotice={area:a.place,at:now};var origin=a.place;comFightOpponent(a,now)');
+ assert.equal(r('a.inventory.ration'),r('n-1'));
+ assert.equal(r('a.matchStats.recoveryItems'),1);
+ assert.equal(r('a.matchStats.pvpAttacks||0'),0);
+ assert.equal(r('S.hp'),1);
+ assert.equal(r('a.place'),r('origin'));
+ assert.equal(r('a.characterSkillReadyAt'),r('oldSkill'));
+ r('comFightOpponent(a,now+1000);comFightOpponent(a,now+2000)');
+ assert(r('a.matchStats.pvpAttacks>0'));
 });
 
 test('an observed thorn suit can justify a safe non-fist backup, not switching into another counter',()=>{

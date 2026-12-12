@@ -35,13 +35,13 @@ test('counters distinguish frozen time and the group cooldown, and only warn dur
  assert.equal(run("recoverActor(S,'ration',now+1000)"),true);
  assert.equal(run('S.bodyTreatment'),null);assert.equal(run('S.inventory.ration'),1);
 });
-test('battle recovery is an optional selection; frozen, stale, or lost encounters cannot spend items',()=>{
+test('battle recovery takes one action; frozen, stale, or lost encounters cannot spend items',()=>{
  const {run}=harness();
  run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
  S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];syncInventory();
  receive('ration',2);receive('drink',2);
  S.enemy=true;S.enemyKind='bird';S.enemyPlayerId=null;S.hp=maxHp()-8;S.st=maxSt()-10;
- var before=S.hp;syncMatchClock=()=>{};`);
+ var before=S.hp,turnTimers=[];syncMatchClock=()=>{};gameSetTimeout=(fn,delay)=>turnTimers.push({fn,delay});`);
  assert.equal(run('rest()'),true);
  assert.equal(run('S.inventory.ration'),2);
  assert.match(run("$('modalBody').innerHTML"),/HP回復.*ラ?ーション ×2 HP＋8/);
@@ -57,8 +57,16 @@ test('battle recovery is an optional selection; frozen, stale, or lost encounter
  assert.equal(run('S.hp-before'),8);
  assert.equal(run('S.inventory.ration'),1);
  assert.equal(run('S.enemy'),true);
+ assert.equal(run('S.busy'),true);
+ assert.equal(run("useItem('drink')"),false);
+ assert.equal(run('S.inventory.drink'),2);
  assert.equal(run("useCombatRecovery('ration')"),false);
- run("S.enemy=false;S.recoveryMode=null;");
+ assert.equal(run('turnTimers[0].delay'),1000);assert.equal(run('S.busy'),true);
+ run('turnTimers.shift().fn()');assert.equal(run('S.busy'),false);assert.equal(run('S.enemy'),true);
+ assert.equal(run("useItem('drink')"),true);
+ assert.equal(run('S.inventory.drink'),1);
+ run('turnTimers.shift().fn()');
+ run("S.enemy=false;S.recoveryMode=null;S.st=maxSt()-2;");
  assert.equal(run('canOpenCombatRecovery()'),false);
  run('rest();');assert.equal(run("S.recoveryMode"),'stamina');
 });

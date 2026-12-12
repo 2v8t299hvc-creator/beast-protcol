@@ -57,7 +57,8 @@ function rationFixture(){
  run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;matchClock.blocked=[];
  S.place='森林区画';S.st=0;S.hp=2;S.starterWeapon='practice_gauntlet';var enemy=comActors[0];enemy.place=S.place;enemy.nextActionAt=gameNow()+50000;
  matchClock.nextBlocked=[S.place];discoverOpponent(enemy);S.bag=[];syncInventory();receive('garlic',1);receive('stamina_soup',1);
- confirmClosureRetreat('山岳区画');var prompt=moveRecoveryPrompt;var i=prompt.choices.findIndex(x=>x.id==='stamina_soup');`);
+ var recoveryTurnTimers=[];gameSetTimeout=(fn,delay)=>recoveryTurnTimers.push({fn,delay});
+  confirmClosureRetreat('山岳区画');var prompt=moveRecoveryPrompt;var i=prompt.choices.findIndex(x=>x.id==='stamina_soup');`);
  return run;
 }
 test('fatal closure retreat offers ordinary recovery without committing the movement',()=>{
@@ -70,6 +71,8 @@ test('fatal closure retreat offers ordinary recovery without committing the move
  eq('S.place','森林区画');eq('matchStats(S).moves||0',0);
  run('useMoveRecovery(prompt.token,i)');eq('matchStats(S).recoveryItems',1);
  run("confirmClosureRetreat('山岳区画');move('山岳区画',false,closureRetreatContact())");
+ eq('S.place','森林区画');eq('recoveryTurnTimers[0].delay',1000);
+ run("recoveryTurnTimers.shift().fn();confirmClosureRetreat('山岳区画');move('山岳区画',false,closureRetreatContact())");
  eq('S.place','山岳区画');eq('S.enemy',false);eq('matchStats(S).retreats',1);
 });
 test('shortage, cooldown, freeze, closed or changed contact cannot spend retreat rations',()=>{
