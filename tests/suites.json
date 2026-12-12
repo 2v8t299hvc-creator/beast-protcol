@@ -30,6 +30,7 @@
       "com-endgame-decisions.test.cjs",
       "com-spare-in-fight.test.cjs",
       "com-quiet-retreat.test.cjs",
+      "com-kaito-drone-finish.test.cjs",
       "com-recovery-stacks-regression.test.cjs",
       "com-search-build.test.cjs",
       "com-weapon-upgrades.test.cjs",

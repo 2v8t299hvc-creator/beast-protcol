@@ -18,3 +18,7 @@ kaito-skills.test.cjsでスタック・対象リセット・世代区別・武�
 
 ## Compact skill icons
 The log ends at 62% of screen width; the skill dock occupies 63.5–75%, outside the right controls (76.5% onward). Inline SVG beast eyes show the passive stack badge (0/3 to 3/3). The foot-impact SVG is the active button, with a cooldown badge and accessible name. Icons stay mounted during refresh; only badges and button state change.
+
+## COMのステップブレイク温存（v1.61）
+- COMカイトは自分で発見したドローンを、ガードされた最小ダメージでも確実に倒せるときだけ、通常攻撃で仕留めます。残る相手への減速にスキルを使えます。
+- 対人戦でのCOM判断、プレイヤーの手動発動、スキルの効果と再使用時間は変更しません。
