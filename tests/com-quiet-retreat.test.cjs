@@ -25,3 +25,29 @@ test('stale, future and the sole remaining exit never keep COM in the danger zon
  }
  const r=setup();r('emit();matchClock.nextBlocked=[loud]');assert(r('retreat()'));assert.equal(r('a.place'),r('quiet'));
 });
+
+function encounter(weapon='strong_bow',ammo='arrows',reserve=2,wait=true){
+ const r=setup();r(`a.equipment={weapon:'${weapon}'};a.equipmentAmmo={weapon:0};a.hp=actorMax(a,'hp');a.bag=[];syncInventory(a);
+ S.place=a.place;S.hp=160;S.equipment={weapon:'practice_gauntlet'};a.moveDecisionReadyAt=now+${wait?500:0};
+ ${reserve?`receive('${ammo}',${reserve},null,a);`:''}
+ observeOpponent(a,S,now);var from=a.place,target=a.opponent.id;
+ var before=evaluateCombat(a,S,now,'player'),change=handleComCombatDecision(a,S,now,'player');`);
+ return r;
+}
+test('an open route on movement cooldown does not skip reload or erase a visible target',()=>{
+ for(const [weapon,ammo,label] of [['strong_bow','arrows',/矢を装填/],['practice_gun','bullets',/銃弾を装填/]]){
+  const r=encounter(weapon,ammo);
+  assert.equal(r('before.action'),'retreat');assert.equal(r('before.ammoShort'),true);
+  assert.equal(r('change'),true);assert.equal(r('a.equipmentAmmo.weapon'),2);assert.equal(r('a.inventory["'+ammo+'"]||0'),0);
+  assert.equal(r('a.place===from&&a.opponent.id===target'),true);assert.equal(r('a.matchStats.retreats||0'),0);
+  assert.equal(r('a.matchStats.reloads'),1);assert.equal(r('a.dangerAreas[from]||0'),0);
+  assert.match(r('a.history.at(-1).text'),label);
+ }
+});
+test('an available retreat takes priority; without supplies an unavailable retreat still allows fighting',()=>{
+ const r=encounter('strong_bow','arrows',2,false);
+ assert.equal(r('before.action'),'retreat');assert.equal(r('change'),true);assert(r('a.place!==from'));
+ assert.equal(r('a.matchStats.retreats'),1);assert.equal(r('a.matchStats.reloads||0'),0);assert(r('a.dangerAreas[from]>now'));
+ const n=encounter('strong_bow','arrows',0);
+ assert.equal(n('change'),false);assert.equal(n('a.equipmentAmmo.weapon'),0);assert.equal(n('a.place===from&&a.opponent.id===target'),true);
+});
