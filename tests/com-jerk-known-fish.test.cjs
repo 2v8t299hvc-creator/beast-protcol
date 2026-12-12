@@ -1,0 +1,47 @@
+const assert=require('node:assert/strict'),{test}=require('node:test');
+const {harness}=require('./helpers/game-harness.cjs');
+function scene(){
+ const {run}=harness();run(`Math.random=()=>.5;selectedCharacter='kaito';startSelectedCharacter();initializeComActors(PLAYABLE_CHARACTERS.length-1);
+ matchClock.section=3;matchClock.sectionEndsAt=gameNow()+900000;matchClock.blocked=[];matchClock.nextBlocked=[];
+ var a=comActors.find(x=>x.character==='jerk'),d=drones.fish,now=gameNow();
+ a.place='海岸区画';a.level=15;a.hp=20;a.st=actorMax(a,'stamina');a.bag=[{id:'ration',count:1}];a.masteryAttacks={thrust:10};
+ a.equipment={weapon:'iron_spear'};a.equipmentAmmo={};a.equipmentEffects={};a.characterSkillReadyAt=0;syncInventory(a);
+ Object.assign(d,{area:a.place,hp:1,spawned:true,generation:1});a.enemy={kind:'fish',generation:1};
+ attackRoll=()=>-1;Math.random=()=>.999;
+ var type=actorWeaponType(a),base=damageToDrone(DRONE_DEFS.fish,type,attackStatForType(a,type,now)-1,0,a),normal=guardDamage(base),bite=guardDamage(Math.floor(base*1.3));`);
+ return run;
+}
+test('normal guarded fish finish preserves both food and Bite even when low HP',()=>{
+ const run=scene();
+ run('d.hp=normal;stepCom(a,now)');
+ assert.equal(run('d.spawned'),false);assert.equal(run('a.hp'),170);
+ assert.equal(run('a.inventory.ration'),1);assert.equal(run('a.characterSkillReadyAt'),0);
+});
+test('Bite covers the next HP boundary and saves food without promoting the hunt',()=>{
+ const run=scene();assert(run('bite>normal'));
+ run('d.hp=bite;stepCom(a,now)');
+ assert.equal(run('d.spawned'),false);assert.equal(run('a.hp'),170);
+ assert.equal(run('a.inventory.ration'),1);assert.equal(run('a.characterSkillReadyAt'),run('now+90000'));
+});
+test('fish priority uses known present target and safe recovery, not unknown hunt state',()=>{
+ const run=scene();
+ for(const setup of [
+  'a.enemy=null','a.enemy.generation++','d.area="港湾区画"','d.spawned=false','a.hp=actorMax(a,"hp")',
+  'a.damageNotice={at:now,area:a.place}','a.statusEffects={purplePoison:{stacks:1}}','a.frozenUntil=now+1',
+  'd.hp=bite+1','d.hp=bite;a.characterSkillReadyAt=now+1','d.hp=bite;d.diamondMantle=true',
+  'a.equipment.weapon="practice_bow";a.equipmentAmmo.weapon=0',
+  'd.equipment={accessory:Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(id=>EQUIPMENT_SPECIAL_EFFECTS[id].deadlyBalance)}',
+ ]){
+  const identity=scene();identity(setup);assert.equal(identity('comKnownFishFinish(a,d,now)'),null,setup);
+ }
+ assert.equal(run('comKnownFishFinish(a,d,now).skill'),null);
+});
+test('does not outrank a bigger carried heal or affect manual and ordinary enemies',()=>{
+ const run=scene();
+ run('var big=Object.keys(RECOVERY_ITEMS).find(id=>RECOVERY_ITEMS[id].group==="hp"&&RECOVERY_ITEMS[id].amount>150);a.bag=[{id:big,count:1}];syncInventory(a)');
+ assert(run('usableCombatRecovery(a,now).heal>150'));
+ assert.equal(run('comKnownFishFinish(a,d,now)'),null);
+ assert.equal(run("comCharacterSkill(a,now,drones.dog,'drone')"),'outlaw_bite');
+ run("S.character='jerk';S.place=a.place;S.level=15;S.hp=30;S.characterSkillReadyAt=0;var manual=strikeDrone(S,d,now,'outlaw_bite')");
+ assert.equal(run('manual.marineHealing'),150);assert.equal(run('S.characterSkillReadyAt'),run('now+90000'));
+});
