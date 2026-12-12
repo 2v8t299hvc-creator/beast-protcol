@@ -38,3 +38,42 @@ test('full stock discloses the ordinary oldest-item eviction before a choice',()
  const run=fixture();run("S.found=Array.from({length:FIND_QUEUE_MAX},(_,i)=>({id:'wood',uid:'stock-'+i,count:1}));openCraftSpace(r.id);");
  assert.match(run("$('modalBody').innerHTML"),/古い品の表示が押し出されます/);
 });
+
+function wornFixture(){
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=1;matchClock.sectionEndsAt=gameNow()+900000;matchClock.competitive=false;matchClock.nextBlocked=[];
+ S.place='工業区画';comActors.length=0;S.bag=[{id:'steel',count:1}];syncInventory();
+ S.equipment.weapon='wood_hammer';S.equipmentEffects={weapon:equipmentInstanceEffects('wood_hammer',{wearAttacks:8,durability:3})};
+ var r=recipes.find(x=>x.id==='steel_hammer');showCraft('weapon','hammer');`);return run;
+}
+test('a craft from equipped gear previews actual inputs and can cancel before any resources move',()=>{
+ const run=wornFixture();
+ assert.match(run('craftRecipeHTML(r)'),/data-craft-worn>素材にする装備中の品：.*自動で装備しません/);
+ run('requestCraft(r.id);var t=craftWornChoice.ticket;');
+ assert.match(run('$("modalBody").innerHTML'),/data-craft-worn-confirm/);
+ assert.equal(run('S.equipment.weapon'),'wood_hammer');assert.equal(run('S.inventory.steel'),1);
+ run('finishCraftWorn(t,false);finishCraftWorn(t,true)');
+ assert.equal(run('S.equipment.weapon'),'wood_hammer');assert.equal(run('S.inventory.steel'),1);
+ run('requestCraft(r.id);t=craftWornChoice.ticket;finishCraftWorn(t,true);finishCraftWorn(t,true)');
+ assert.equal(run('S.equipment.weapon'),null);assert.equal(run('S.inventory.steel_hammer'),1);
+ assert.equal(run('S.inventory.steel||0'),0);
+});
+test('a bag copy is used without warning; changes to worn gear state never confirm unexpectedly',()=>{
+ const run=wornFixture();
+ run('requestCraft(r.id);var t=craftWornChoice.ticket;S.equipmentEffects.weapon=equipmentInstanceEffects("wood_hammer");finishCraftWorn(t,true)');
+ assert.equal(run('S.inventory.steel'),1);assert.equal(run('S.equipment.weapon'),'wood_hammer');
+ run('finishCraftWorn(t,false);receive("wood_hammer",1);');
+ assert.doesNotMatch(run('craftRecipeHTML(r)'),/data-craft-worn/);
+ run('requestCraft(r.id)');
+ assert.equal(run('S.equipment.weapon'),'wood_hammer');assert.equal(run('S.inventory.steel_hammer'),1);
+});
+test('the free-one-space confirmation also names worn gear before the combined action',()=>{
+ const run=wornFixture();
+ run('S.bag=[{id:"steel",count:2},...["water","wood","cloth","stone","fur"].map(id=>({id,count:1}))];syncInventory();');
+ assert.equal(run('craftReadiness(r)'),'capacity');
+ run('openCraftSpace(r.id);var t=craftSpaceChoice.ticket;');
+ assert.match(run('$("modalBody").innerHTML'),/data-craft-worn/);
+ run('confirmCraftSpace(t,1)');
+ assert.equal(run('S.equipment.weapon'),null);assert.equal(run('S.inventory.steel_hammer'),1);
+ assert.equal(run('S.found[0].id'),'water');
+});
