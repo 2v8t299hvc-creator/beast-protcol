@@ -46,26 +46,28 @@ function wornFixture(){
  S.equipment.weapon='wood_hammer';S.equipmentEffects={weapon:equipmentInstanceEffects('wood_hammer',{wearAttacks:8,durability:3})};
  var r=recipes.find(x=>x.id==='steel_hammer');showCraft('weapon','hammer');`);return run;
 }
-test('a craft from equipped gear previews actual inputs and can cancel before any resources move',()=>{
+test('a named button crafts directly from equipped gear and rechecks live availability',()=>{
  const run=wornFixture();
- assert.match(run('craftRecipeHTML(r)'),/data-craft-worn>素材にする装備中の品：.*自動で装備しません/);
- run('requestCraft(r.id);var t=craftWornChoice.ticket;');
- assert.match(run('$("modalBody").innerHTML'),/data-craft-worn-confirm/);
+ run('showEquipment();');assert.match(run('$("modalBody").innerHTML'),/派生装備/);
+ run("showRecipesFor('wood_hammer',true)");
+ const html=run('$("modalBody").innerHTML');
+ assert.match(html,/data-request-craft="steel_hammer" onclick="requestCraft\('steel_hammer','wood_hammer'\)">🔧 装備中の.*を使って製作/);
+ run("S.busy=true;requestCraft('steel_hammer','wood_hammer');S.busy=false");
  assert.equal(run('S.equipment.weapon'),'wood_hammer');assert.equal(run('S.inventory.steel'),1);
- run('finishCraftWorn(t,false);finishCraftWorn(t,true)');
- assert.equal(run('S.equipment.weapon'),'wood_hammer');assert.equal(run('S.inventory.steel'),1);
- run('requestCraft(r.id);t=craftWornChoice.ticket;finishCraftWorn(t,true);finishCraftWorn(t,true)');
+ run("requestCraft('steel_hammer','wood_hammer');requestCraft('steel_hammer','wood_hammer')");
+ assert.match(run('$("modalTitle").textContent'),/ウッドハンマー.*製作/);
  assert.equal(run('S.equipment.weapon'),null);assert.equal(run('S.inventory.steel_hammer'),1);
  assert.equal(run('S.inventory.steel||0'),0);
 });
-test('a bag copy is used without warning; changes to worn gear state never confirm unexpectedly',()=>{
+test('a bag copy goes first, and a stale button cannot newly consume equipped gear',()=>{
  const run=wornFixture();
- run('requestCraft(r.id);var t=craftWornChoice.ticket;S.equipmentEffects.weapon=equipmentInstanceEffects("wood_hammer");finishCraftWorn(t,true)');
+ run('receive("wood_hammer",1)');
+ assert.doesNotMatch(run('craftRecipeHTML(r)'),/装備中の.*を使って製作/);
+ run("S.bag=S.bag.filter(x=>x.id!=='wood_hammer');syncInventory();requestCraft(r.id,'')");
  assert.equal(run('S.inventory.steel'),1);assert.equal(run('S.equipment.weapon'),'wood_hammer');
- run('finishCraftWorn(t,false);receive("wood_hammer",1);');
- assert.doesNotMatch(run('craftRecipeHTML(r)'),/data-craft-worn/);
- run('requestCraft(r.id)');
- assert.equal(run('S.equipment.weapon'),'wood_hammer');assert.equal(run('S.inventory.steel_hammer'),1);
+ run('receive("wood_hammer",1);requestCraft(r.id,"")');
+ assert.equal(run('S.equipment.weapon'),'wood_hammer');
+ assert.equal(run('S.inventory.steel_hammer'),1);
 });
 test('the free-one-space confirmation also names worn gear before the combined action',()=>{
  const run=wornFixture();
