@@ -63,3 +63,22 @@ test('moved corpse slot, changed bag stack, and expired visit cannot drop a stac
   assert.equal(r('S.bag.length'),6,change);assert.equal(r('S.found.length'),0,change);
  }
 });
+
+test('corpse gear can be taken in one press with the existing wear and ammo',()=>{
+ const r=open(); const html=r('$("modalBody").innerHTML');
+ assert.match(html,/data-loot-quick="1".*quickTakeCorpse\(1,\d+,true\)/);
+ assert.match(html,/data-loot-compare="1"/);
+ r('quickTakeCorpse(1,token,true);quickTakeCorpse(1,token,true)');
+ assert.equal(r('body.items.length'),2);
+ assert.equal(r('S.bag[0].ammo'),3);assert.equal(r('S.bag[0].effects.durability'),7);
+ assert.equal(r('S.equipment.weapon'),'practice_bow');
+});
+test('a direct loot tap never silently changes the destination or claims a shifted slot',()=>{
+ const r=open();
+ r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);quickTakeCorpse(1,token,true)`);
+ assert.equal(r('body.items.length'),3);assert.equal(r('S.found.length'),0);
+ assert.match(r('$("modalBody").innerHTML'),/data-loot-quick="1"[^>]+ストックへ[^>]+false/);
+ r('body.items.splice(0,1);quickTakeCorpse(1,token,false)');assert.equal(r('body.items.length'),2);
+ r('quickTakeCorpse(0,token,false)');assert.equal(r('body.items.length'),1);
+ assert.equal(r("S.found.find(x=>x.id==='handgun')?.ammo"),3);
+});
