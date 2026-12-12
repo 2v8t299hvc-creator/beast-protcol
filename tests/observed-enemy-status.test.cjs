@@ -66,3 +66,22 @@ test('recontact shows actual outgoing and incoming damage only for the same oppo
  run('invalidateLocationSight(S)');
  assert.equal(run('observedOwnHit(enemy,n+1)'), '');
 });
+
+test('an open inspection expires observations and clears on loss of contact, without exposing later hidden injuries',()=>{
+ const {run,context}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';S.hp=120;S.busy=false;var enemy=comActors[0];enemy.place=S.place;
+ var n=gameNow();enemy.frozenUntil=n+2000;enemy.bodyInjuries={hand:{at:n}};
+ discoverOpponent(enemy);showEnemyStatus();`);
+ context.document.querySelector=s=>s==='#modalBody #observedCombatDetails'?panel:null;
+ const panel={innerHTML:''};
+ run(`enemy.bodyInjuries={leg:{at:n}};S.receivedHits={[enemy.id]:{area:S.place,visit:S.locationVersion||0,at:n,damage:30}};refreshEnemyStatus(n+1000);`);
+ assert.match(panel.innerHTML,/凍結.*1秒/);assert.match(panel.innerHTML,/手の怪我/);
+ assert.doesNotMatch(panel.innerHTML,/足の怪我/);assert.match(panel.innerHTML,/HP −30/);
+ run('S.hp=30;refreshEnemyStatus(n+2000)');
+ assert.match(panel.innerHTML,/同じダメージを受けると脱落/);assert.doesNotMatch(panel.innerHTML,/凍結/);
+ run('refreshEnemyStatus(n+20000)');
+ assert.doesNotMatch(panel.innerHTML,/直近に受けた攻撃/);
+ run('clearPlayerEncounter();refreshEnemyStatus(n+20001);');
+ assert.match(panel.innerHTML,/接敵が切れました/);assert.doesNotMatch(panel.innerHTML,/手の怪我/);
+});
