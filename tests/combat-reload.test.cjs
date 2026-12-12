@@ -107,7 +107,7 @@ test('the last loaded shot is an optional save-or-spend decision, even in a full
  assert.equal(run('S.equipmentAmmo.weapon'),1);
  run("S.equipmentAmmo.weapon=2;equipCombatFallback(0,'practice_bow')");
  assert.equal(run('S.equipment.weapon'),'practice_gun');
- run("S.equipmentAmmo.weapon=1;equipCombatFallback(0,'practice_bow')");
+ run("S.equipmentAmmo.weapon=1;showCombatFallback();equipCombatFallback(0,'practice_bow')");
  assert.equal(run('S.equipment.weapon'),'practice_bow');
  assert.equal(run('S.equipmentAmmo.weapon'),4);
  assert.equal(run("S.bag.find(e=>e.id==='practice_gun').ammo"),1);
@@ -130,7 +130,7 @@ test('low durability offers a manual save-or-spend decision without changing the
  assert.deepEqual([...run("$('modalBody').innerHTML").matchAll(/data-combat-fallback="(\d+)"/g)].map(m=>m[1]),['2']);
  run("closeModal();equipCombatFallback(0,'wood_sword')");
  eq("S.equipment.weapon",'practice_sword');eq('S.equipmentEffects.weapon.durability',1);
- run("equipCombatFallback(2,'practice_gauntlet')");
+ run("showCombatFallback();equipCombatFallback(2,'practice_gauntlet')");
  eq("S.equipment.weapon",'practice_gauntlet');eq("S.enemy",true);eq('S.bag.length',6);
  eq("S.bag.find(e=>e.id==='practice_sword').effects.wearAttacks",36);
  eq("S.bag.find(e=>e.id==='practice_sword').effects.durability",1);
