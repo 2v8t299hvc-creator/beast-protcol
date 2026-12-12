@@ -65,3 +65,34 @@ test('optional late-map filter keeps current location and only future-open desti
  run("toggleMapNextOpen();matchClock.result='eliminated';showMap(false)");
  assert.equal(cards().length,18);assert.doesNotMatch(html(),/mapNextOpen/);
 });
+
+function recoveryMoveScene(){
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='山岳区画'; S.hp=4;S.st=1;S.equipment={};S.bag=[];S.found=[];syncInventory();
+ receive('ration',2);receive('drink',2);move('海岸区画');`);
+ return run;
+}
+test('on a lethal move, stamina or HP recovery are explicit alternatives, and using either does not move',()=>{
+ for(const [index,id] of [[0,'drink'],[1,'ration']]){
+  const run=recoveryMoveScene(),html=run("$('modalBody').innerHTML");
+  assert.match(html,/data-move-recovery="stamina"[\s\S]*?スタミナ −5・HP消費なし/);
+  assert.match(html,/data-move-recovery="hp"[\s\S]*?スタミナ −1・HP −4/);
+  assert.equal(run('S.hp===4&&S.st===1&&S.inventory.drink===2&&S.inventory.ration===2'),true);
+  run(`var key=moveRecoveryPrompt.token;useMoveRecovery(key,${index});useMoveRecovery(key,${index});`);
+  assert.equal(run(`S.inventory.${id}`),1);
+  assert.equal(run("S.place==='山岳区画'&&$('modalTitle').textContent.includes('エリア選択')"),true);
+  run("move('海岸区画')");assert.equal(run("S.place==='海岸区画'&&S.hp>0"),true);
+ }
+});
+test('stale, chilled, ongoing-cooldown, or no-longer-lethal choices cannot spend food',()=>{
+ for(const change of ["matchClock.blocked.push('海岸区画')","S.hp=8","S.frozenUntil=gameNow()+2500","S.recoveryReadyAt.stamina=gameNow()+5000","S.enemy=true","S.actionToken++","showMap(false)"]){
+  const run=recoveryMoveScene();
+  run("var key=moveRecoveryPrompt.token;"+change+";useMoveRecovery(key,0)");
+  assert.equal(run("S.inventory.drink===2&&S.inventory.ration===2&&S.place==='山岳区画'"),true,change);
+ }
+ const run=recoveryMoveScene();
+ run("S.recoveryReadyAt.stamina=gameNow()+60000;move('海岸区画');");
+ assert.match(run("$('modalBody').innerHTML"),/data-move-recovery="hp"/);
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-move-recovery="stamina"/);
+});
