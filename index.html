@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>BEAST PROTOCOL | 試作 v1.54</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>BEAST PROTOCOL | 試作 v1.55</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -7075,8 +7075,8 @@ function recoverActor(actor,id,now=gameNow()){
  if(actor[key]>=limit||!takeFromBag(id,1,actor))return false;
  updateBodyTreatment(actor,now);cancelBodyTreatment(actor);actor[key]=Math.min(limit,actor[key]+recoveryAmount(actor,id));actor.recoveryReadyAt[item.group]=now+RECOVERY_COOLDOWN_MS;recoverOnAction(actor,now);bumpMatchStat(actor,'recoveryItems');recordMatchEvent(actor,'recovery',names[id]+'を使用',now);return true;
 }
-function useItem(id){
- if(!allowMatchAction())return;
+function useItem(id,stillValid=null){
+ if(!allowMatchAction()||(stillValid&&!stillValid()))return;
  if(AMMO_LIMITS[id])return reloadWeapon(id);
  const item=RECOVERY_ITEMS[id];
  if(!item||!S.inventory[id])return toast('アイテムがありません');
@@ -7677,7 +7677,7 @@ function confirmClosureRetreat(area){
  const now=gameNow(),id=closureRetreatContact(now);
  if(!canClosureRetreatTo(area,id,now))return toast('いまはその区画へ撤退できません');
  const cost=movementCostBreakdown(S,now);
- if(cost.hpCost>0&&cost.hpCost>=S.hp)return toast('移動に必要なHPが足りません。接敵は続いています');
+ if(cost.hpCost>0&&cost.hpCost>=S.hp)return showLethalMove(area,cost.hpCost,id);
  modal('接敵を切って撤退', '<p>'+escapeCorpseText(area)+'へ。次の封鎖でも開いている区画です。</p>'+
   '<p>スタミナ −'+cost.staminaCost+(cost.hpCost?' ／ HP −'+cost.hpCost:'')+'。攻撃せず今の相手から離脱し、発見履歴を破棄します。</p>'+
   `<div class="bp-pvp-retreat-choices"><button onclick="showMap()">エリア選択に戻る</button> <button id="confirmClosureRetreat" onclick="move('${area}',false,'${id}')">撤退して移動する</button></div>`);
@@ -7730,9 +7730,9 @@ function showMap(updateClock=true){
 }
 const LETHAL_MOVE_TITLE='⚠ 移動すると脱落';
 let moveRecoverySerial=0,moveRecoveryPrompt=null;
-function moveRecoveryOptions(now=gameNow()){
+function moveRecoveryOptions(now=gameNow(),retreat=null){
  const before=movementCostBreakdown(S,now);
- if(!matchClock?.section||matchClock.ended||matchClock.result||before.hpCost<S.hp||S.hp<=0||S.enemy||S.busy||S.pendingFound||S.corpseVisit||isMovementLocked(S,now))return [];
+ if(!matchClock?.section||matchClock.ended||matchClock.result||before.hpCost<S.hp||S.hp<=0||(S.enemy&&(!retreat||retreat!==closureRetreatContact(now)))||S.busy||S.pendingFound||S.corpseVisit||isMovementLocked(S,now))return [];
  const groups=['stamina','hp'];
  return groups.flatMap(group=>{
   if(recoveryWait(group,now))return [];
@@ -7749,26 +7749,29 @@ function moveRecoveryOptions(now=gameNow()){
   return items.slice(0,1);
  });
 }
-function showLethalMove(area,hpCost){
- const choices=moveRecoveryOptions(),token=++moveRecoverySerial;
- moveRecoveryPrompt={token,area,place:S.place,actionToken:S.actionToken,choices};
- const alternatives=choices.length?'<div class="bp-loot-compare" id="mapMoveRecovery"><p>手持ちの回復を使えば移動できます。使用後は地図に戻り、移動先を選び直します。</p>'+
+function showLethalMove(area,hpCost,retreat=null){
+ const choices=moveRecoveryOptions(gameNow(),retreat),token=++moveRecoverySerial;
+ moveRecoveryPrompt={token,area,place:S.place,actionToken:S.actionToken,choices,retreat};
+ const alternatives=choices.length?'<div class="bp-loot-compare" id="mapMoveRecovery"><p>'+(retreat?'先に回復すれば撤退できます。回復しても接敵は続くので、地図からあらためて撤退を選んでください。':'手持ちの回復を使えば移動できます。使用後は地図に戻り、移動先を選び直します。')+'</p>'+
   recoveryContextNoticeHTML()+'<div class="bp-loot-controls">'+choices.map((r,i)=>
    `<button data-move-recovery="${r.group}" onclick="useMoveRecovery(${token},${i})">${escapeCorpseText(names[r.id])} ×1を使う<small>${r.name} ＋${r.gain} ／ 移動時：スタミナ −${r.staminaCost}${r.hpCost?'・HP −'+r.hpCost:'・HP消費なし'}</small></button>`).join('')+'</div></div>':'';
  modal(LETHAL_MOVE_TITLE,`<p>${area}への移動には、残りHP ${S.hp} に対して HP ${hpCost} が必要です。</p>
-   ${alternatives||'<p>区画がまだ開いていれば、スタミナ回復や休憩で移動できることがあります。</p>'}
-   <button onclick="showMap()">地図に戻る</button> <button onclick="move('${area}',true)">移動して脱落する</button>`);
+   ${alternatives||(retreat?recoveryContextNoticeHTML()+'<p>今すぐ使える、撤退に足りる回復がありません。接敵は続いています。</p>':'<p>区画がまだ開いていれば、スタミナ回復や休憩で移動できることがあります。</p>')}
+   <button onclick="showMap()">地図に戻る</button>${retreat?'':` <button onclick="move('${area}',true)">移動して脱落する</button>`}`);
 }
 function useMoveRecovery(token,index){
  if(!allowMatchAction()||!$('back').classList.contains('on')||$('modalTitle').textContent!==LETHAL_MOVE_TITLE)return;
  const current=moveRecoveryPrompt,row=current?.choices[index],cost=movementCostBreakdown(S);
  if(!row||current.token!==token||S.place!==current.place||S.actionToken!==current.actionToken)return;
- if(cost.hpCost<S.hp||isBlocked(current.area)){moveRecoveryPrompt=null;showMap();return toast('状況が変わりました。地図で移動先を確認してください');}
- if(!moveRecoveryOptions().some(x=>x.id===row.id)){
-  showLethalMove(current.area,cost.hpCost);return toast('回復できる品が変わりました');
+ const valid=()=>S.place===current.place&&S.actionToken===current.actionToken&&!isBlocked(current.area)&&
+  (!current.retreat||canClosureRetreatTo(current.area,current.retreat));
+ if(cost.hpCost<S.hp||!valid()){moveRecoveryPrompt=null;showMap();return toast('状況が変わりました。地図で移動先を確認してください');}
+ const canUse=()=>valid()&&moveRecoveryOptions(gameNow(),current.retreat).some(x=>x.id===row.id);
+ if(!canUse()){
+  showLethalMove(current.area,cost.hpCost,current.retreat);return toast('回復できる品が変わりました');
  }
  moveRecoveryPrompt=null;
- if(useItem(row.id))showMap();
+ useItem(row.id,canUse);if(S.hp>0&&!matchClock?.ended&&!matchClock?.result)showMap();
 }
 function move(p,confirmHpLoss=false,retreatContact=null){
  if(!allowMatchAction(true))return;
@@ -7781,7 +7784,7 @@ function move(p,confirmHpLoss=false,retreatContact=null){
  if(p===S.place)return;
  if(isMovementLocked(S,gameNow()))return toast('喰らいつき：あと'+Math.ceil((S.biteUntil-gameNow())/1000)+'秒は区画移動できません');
  const hpCostNow=movementCostBreakdown(S).hpCost;
- if(retreatContact&&hpCostNow>0&&hpCostNow>=S.hp)return toast('移動に必要なHPが足りません。接敵は続いています');
+ if(retreatContact&&hpCostNow>0&&hpCostNow>=S.hp)return showLethalMove(p,hpCostNow,retreatContact);
  if(hpCostNow>0&&hpCostNow>=S.hp&&!confirmHpLoss){
   showLethalMove(p,hpCostNow);
   return;

@@ -52,3 +52,32 @@ test('stale contact, unsafe area, remaining HP and movement lock are rechecked b
  eq('id',null);assert.doesNotMatch(run("$('modalBody').innerHTML"),/id="mapClosureRetreat"/);
  eq('matchStats(S).retreats||0',0);eq("S.place",'森林区画');
 });
+function rationFixture(){
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;matchClock.blocked=[];
+ S.place='森林区画';S.st=0;S.hp=2;S.starterWeapon='practice_gauntlet';var enemy=comActors[0];enemy.place=S.place;enemy.nextActionAt=gameNow()+50000;
+ matchClock.nextBlocked=[S.place];discoverOpponent(enemy);S.bag=[];syncInventory();receive('garlic',1);receive('stamina_soup',1);
+ confirmClosureRetreat('山岳区画');var prompt=moveRecoveryPrompt;var i=prompt.choices.findIndex(x=>x.id==='stamina_soup');`);
+ return run;
+}
+test('fatal closure retreat offers ordinary recovery without committing the movement',()=>{
+ const run=rationFixture(),eq=(a,b)=>assert.equal(run(a),b,a);
+ assert.match(run("$('modalBody').innerHTML"),/id="mapMoveRecovery"/);
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/移動して脱落/);
+ eq("prompt.choices.map(x=>x.id).join(',')",'stamina_soup,garlic');eq('moveRecoveryOptions().length',0);
+ run('useMoveRecovery(prompt.token,i)');
+ eq('S.inventory.stamina_soup||0',0);eq('S.inventory.garlic',1);eq('S.enemyPlayerId===enemy.id',true);
+ eq('S.place','森林区画');eq('matchStats(S).moves||0',0);
+ run('useMoveRecovery(prompt.token,i)');eq('matchStats(S).recoveryItems',1);
+ run("confirmClosureRetreat('山岳区画');move('山岳区画',false,closureRetreatContact())");
+ eq('S.place','山岳区画');eq('S.enemy',false);eq('matchStats(S).retreats',1);
+});
+test('shortage, cooldown, freeze, closed or changed contact cannot spend retreat rations',()=>{
+ for(const changed of ["takeFromBag('stamina_soup',1)","S.recoveryReadyAt.stamina=gameNow()+10000","S.frozenUntil=gameNow()+10000","matchClock.nextBlocked.push('山岳区画')","S.actionToken++","S.biteUntil=gameNow()+10000","enemy.place='海岸区画'"]){
+  const run=rationFixture();
+  run(changed);const count=run('S.inventory.stamina_soup||0');
+  run('useMoveRecovery(prompt.token,i)');
+  assert.equal(run('S.inventory.stamina_soup||0'),count,changed);
+  assert.equal(run('matchStats(S).moves||0'),0,changed);
+ }
+});
