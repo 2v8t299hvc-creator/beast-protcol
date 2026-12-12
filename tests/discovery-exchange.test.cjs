@@ -37,3 +37,32 @@ test('exchanging is unavailable if removing one item still cannot fit the stack'
  openDiscoveryExchange(discoveryChoiceToken(S.pendingFound));`);
  eq('discoveryExchange',null);eq("S.bag.length",6);assert.doesNotMatch(run("$('modalBody').innerHTML"),/持ち物と入れ替える/);
 });
+
+test('pinned craft preview distinguishes preserving cloth from trading it for missing scrap',()=>{
+ const {run,eq}=fixture();
+ run(`var obj={id:'scrap',count:1,area:S.place,uid:null};S.pendingFound=obj;S.discoveryQueue=[];
+ S.craftTarget='simple_armguard';showDiscovery();var token=discoveryChoiceToken(obj),snap=JSON.stringify([S.bag,S.inventory,S.found,S.st,S.ticks]);
+ openDiscoveryExchange(token);`);
+ eq('JSON.stringify([S.bag,S.inventory,S.found,S.st,S.ticks])',run('snap'));
+ const html=run("$('modalBody').innerHTML");
+ assert.match(html,/製作目標：簡易アームガード/);
+ assert.match(html,/水.*?不足減：ガラクタ −1.*?基礎素材が揃う/s);
+ const cloth=[...html.matchAll(/<button[^>]+data-discovery-swap="2".*?<\/button>/gs)][0][0];
+ assert.match(cloth,/不足減：ガラクタ −1.*不足増：布 ＋1/);
+ assert.doesNotMatch(cloth,/基礎素材が揃う/);
+ run('confirmDiscoveryExchange(discoveryExchange.ticket,1)');
+ eq('S.inventory.cloth',1);eq('S.inventory.scrap',1);eq('S.craftTarget','simple_armguard');eq('canCraft(craftTargetPlan().recipe)',true);
+ eq('S.inventory.simple_armguard||0',0);
+});
+
+test('equipped ingredients count and the preview distinguishes a completed goal from later fabrication',()=>{
+ const {run,eq}=fixture();
+ run(`a={id:'scrap',count:1};S.craftTarget='steel_armguard';S.equipment.arm='iron_armguard';
+ S.bag[0]={id:'steel',count:1};syncInventory();var base=craftTargetPlan();`);
+ eq("exchangeCraftPreview(a,1,base)",'');
+ assert.match(run('exchangeCraftPreview(a,0,base)'),/不足増/);
+ run(`a={id:'simple_armguard',count:1};S.craftTarget='simple_armguard';S.equipment.arm=null;syncInventory();base=craftTargetPlan();`);
+ assert.equal(run('exchangeCraftPreview(a,1,base)'),'所持できる：簡易アームガード');
+ run(`S.bag[0]={id:'simple_armguard',count:1};a={id:'egg',count:1};syncInventory();base=craftTargetPlan();`);
+ assert.equal(run('exchangeCraftPreview(a,0,base)'),'製作目標そのものを手放します');
+});
