@@ -95,3 +95,18 @@ test('closure preparation conserves items without a reachable safe route or time
   assert.equal(r('tried'),false,blocked);assert.equal(r('a.inventory.stamina_soup'),1);assert.equal(r('a.place'),r('room'));
  }
 });
+
+test('closing-zone and drone retreats prefer a quiet safe exit without blocking the only route',()=>{
+ for(const kind of ['closure','drone'])for(const reason of ['fresh','stale','only','knownDanger','normal']){
+  const r=setup();
+  r(`var initial=a.st; ${reason!=='normal'?'emit();':''}
+   ${reason==='stale'?'now+=12000;':reason==='only'?'closeExcept(loud);':reason==='knownDanger'?'a.dangerAreas[quiet]=now+12000;':''}
+   var cost=movementStaminaCost(a,now);`);
+  if(kind==='closure')r("matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+9000;stepCom(a,now)");
+  else r('a.leaveDanger=true;comContinueDroneRetreat(a,plan,now)');
+  assert.equal(r('a.place'),r(reason==='fresh'?'quiet':'loud'),kind+': '+reason);
+  assert.equal(r('initial-a.st'),r('cost'));
+  assert.equal(r('a.opponent'),null);
+  assert.equal(r('a.history.at(-1).text.includes("直前に音を聞いた区画は避けた")'),reason==='fresh');
+ }
+});
