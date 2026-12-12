@@ -118,7 +118,7 @@ console.log('PASS: after retaliation Bjorn retreats instead of pressing, but saf
  console.log('PASS: silver bracelet delays Bjorn’s injury strike by one ordinary hit; its exact same-seed follow-up lands a real injury.');
 }
 
-// A missed paid pursuit consumes this opening, not Bjorn's normal ability to search.
+// A paid pursuit consumes this opening, not Bjorn's normal ability to search.
 {
  const r=harness();
  r(`var a=target, at=1000000;Object.assign(a,{character:'bjorn',level:15,place:'山岳区画',st:100,
@@ -134,11 +134,12 @@ console.log('PASS: after retaliation Bjorn retreats instead of pressing, but saf
  r("comFinalSearch(a,at+1)");
  assert.equal(r('(a.matchStats.searches||0)-searchBase'),2,'normal endgame search still works');
  r("SKILL_BEHAVIORS.physics_blow.onInflictedInjury(a,S,at+2)");
- assert.equal(r('!!a.injuryPressure.missed'),false);
+ assert.equal(r('!!a.injuryPressure.searched'),false);
  r(`a.injuryPressure.incoming=1;chooseLocalOpponent=()=>S;Math.random=()=>0;S.place=a.place;`);
  assert.equal(r('comShouldPressInjury(a,at+2)'),true);
  r("comFinalSearch(a,at+2,'怪我を付けた直後')");
  assert.equal(r('a.opponent?.id'),r('S.id'));
- assert.equal(r('!!a.injuryPressure.missed'),false);
- console.log('PASS: only a paid blind miss ends a Bjorn pursuit bonus; fresh injury and ordinary search unchanged.');
+ assert.equal(r('!!a.injuryPressure.searched'),true);
+ assert.equal(r('comShouldPressInjury(a,at+3)'),false,'a successful paid search also consumes the opening');
+ console.log('PASS: a successful or missed paid search ends a Bjorn pursuit bonus; fresh injury and ordinary search unchanged.');
 }
