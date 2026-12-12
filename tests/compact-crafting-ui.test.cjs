@@ -19,3 +19,15 @@ test('inventory puts equip controls first and equipment explanations start colla
  assert(!unfolded(equipment).includes('武器は最初の10回'));assert(equipment.includes('耐久値の仕組み'));
  run("showEncyclopedia();encyclopediaSelectItem('dragon_buster')");assert(run("$('encyclopediaDetail').innerHTML.includes('ドローンに与えるダメージが200%')"));
 });
+
+test('compact bag exposes direct equip, compare, and area-specific drop for each individual stack',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;matchClock.blocked=[];S.place='山岳区画';S.bag=[{id:'practice_bow',count:1,ammo:2},{id:'practice_bow',count:1,ammo:4},{id:'ration',count:1}];syncInventory();showBag();`);
+ const body=run('$("modalBody").innerHTML');
+ assert.match(body,/data-bag-stack="0".*?data-bag-equip.*?data-weapon-compare.*?足元に置く/s);
+ assert.match(body,/data-bag-stack="1".*?〔4\/20〕.*?equip\('practice_bow',1\)/s);
+ assert.match(body,/data-bag-stack="2".*?data-recovery-item="ration"/s);
+ assert.equal((body.match(/空き枠/g)||[]).length,3);
+ run("equip('practice_bow',1)");assert.equal(run('S.equipmentAmmo.weapon'),4);
+ run("S.place='待機所';showBag()");assert.match(run('$("modalBody").innerHTML'),/aria-label="[^"]+を廃棄"/);
+});
