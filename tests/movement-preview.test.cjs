@@ -96,3 +96,36 @@ test('stale, chilled, ongoing-cooldown, or no-longer-lethal choices cannot spend
  assert.match(run("$('modalBody').innerHTML"),/data-move-recovery="hp"/);
  assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-move-recovery="stamina"/);
 });
+
+test('lethal move offers rest without using items and keeps the eventual move manual',()=>{
+ const run=recoveryMoveScene();
+ run("S.bag=[];syncInventory();showLethalMove('海岸区画',4);var key=moveRecoveryPrompt.token;var from=S.place;var st=S.st;");
+ const body=()=>run("$('modalBody').innerHTML");
+ assert.match(body(),/約1秒の休憩.*時間は止まりません/);
+ assert.match(body(),/ここで休憩して地図へ/);
+ run('startMoveRest(key);startMoveRest(key);');
+ assert.equal(run("S.place===from&&S.recoveryMode==='stamina'&&S.st===st&&S.bag.length===0"),true);
+ assert.match(run("$('modalTitle').textContent"),/エリア選択/);
+ assert.match(run('movementGuide()'),/休憩中（移動で終了）/);
+ run("var first=S.recoveryTickAt;move('海岸区画');var token=moveRecoveryPrompt.token;");
+ assert.match(body(),/休憩を続けて地図へ/);
+ run("startMoveRest(token);");
+ assert.equal(run('first===S.recoveryTickAt'),true);
+ run("updateRecoveryMode(first+1000);");
+ assert.doesNotMatch(run('movementGuide()'),/この移動で脱落/);
+ assert.equal(run('S.place===from&&S.st>st&&S.hp===4'),true);
+ run("move('海岸区画');");assert.equal(run("S.place==='海岸区画'&&S.hp===4&&!S.recoveryMode"),true);
+});
+test('rest offer rechecks at click and is unavailable during encounters, treatment or a too-tight closure',()=>{
+ for(const bad of [
+  "S.enemy=true","S.actionToken++","matchClock.blocked.push('海岸区画')",
+  "S.recoveryMode='hp'","S.bodyTreatment={part:'leg',dueAt:gameNow()+2000}",
+  "matchClock.nextBlocked=['山岳区画'];matchClock.sectionEndsAt=gameNow()+850"
+ ]){
+  const run=recoveryMoveScene();run("var key=moveRecoveryPrompt.token;"+bad+";startMoveRest(key);");
+  assert.equal(run("S.place==='山岳区画'&&S.recoveryMode!=='stamina'&&S.inventory.drink===2"),true,bad);
+ }
+ const run=recoveryMoveScene();
+ run("matchClock.nextBlocked=['海岸区画'];matchClock.sectionEndsAt=gameNow()+950;showLethalMove('海岸区画',4);");
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/id="mapMoveRest"/);
+});
