@@ -127,3 +127,27 @@ test('an observed thorn suit can justify a safe non-fist backup, not switching i
   assert.equal(s('a.equipment.weapon'),'practice_gauntlet',extra);
  }
 });
+
+test('Bjorn replaces a broken hammer while the observed opponent is still in contact',()=>{
+ const r=scene();
+ r(`a.character='bjorn';a.preferredWeaponType='hammer';a.equipment.weapon='steel_hammer';
+ a.bag[1].effects.durability=7;breakEquippedWeapon(a,now);var plan=evaluateCombat(a,S,now),hp=S.hp,own=a.hp;`);
+ assert.equal(r('a.equipment.weapon'),null);
+ assert.equal(r('handleComCombatDecision(a,S,now,"player")'),true);
+ assert.equal(r('a.equipment.weapon'),'super_wild_hammer');
+ assert.equal(r('a.equipmentEffects.weapon.durability'),7);
+ assert.equal(r('a.preferredWeaponType'),'hammer');
+ assert.equal(r('S.hp'),r('hp'));
+ assert.equal(r('a.hp'),r('own'));
+ assert.equal(r('a.lastDecision.action'),'swap');
+ assert.match(r('a.lastDecision.reason'),/武器なし/);
+ r('var follow=playerCombatRound(a,S,now+3000,true)');
+ assert(r('follow&&S.hp<hp'));
+});
+test('unarmed COM does not trade a safe one-hit finish, unseen contact, or an unsafe equip turn for a swap',()=>{
+ for(const setup of ['S.hp=1','a.opponent=null','a.hp=8','a.bag.pop()']){
+  const r=scene();
+  r('breakEquippedWeapon(a,now);'+setup+';syncInventory(a);handleComCombatDecision(a,S,now,"player")');
+  assert.equal(r('a.equipment.weapon'),null,setup);
+ }
+});
