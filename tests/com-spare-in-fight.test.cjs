@@ -113,3 +113,17 @@ test('retains original healing for pressure, poisoning, deadly balance and unava
  }
  const r=finishing();r('a.damageNotice={area:a.place,at:now};comFightOpponent(a,now)');assert.equal(r('a.inventory.ration'),r('n-1'));
 });
+
+test('an observed thorn suit can justify a safe non-fist backup, not switching into another counter',()=>{
+ const r=scene();r("a.equipment={weapon:'practice_gauntlet'};a.equipmentAmmo={};a.equipmentEffects={};a.preferredWeaponType='fist';a.masteryAttacks.fist=1;a.masteryAttacks.hammer=220;S.equipment={body:'stinger_suit'};S.hp=125;a.hp=110;var before=evaluateCombat(a,S,now,'player');");
+ assert.equal(r('before.action'),'retreat');
+ const start=r('a.hp'),enemy=r('S.hp');assert(r("handleComCombatDecision(a,S,now,'player')"));
+ assert.equal(r('a.equipment.weapon'),'super_wild_hammer');
+ assert.match(r('a.lastDecision.reason'),/トゲ/);
+ assert.equal(r('a.preferredWeaponType'),'fist');
+ assert.equal(r('a.hp'),start);assert.equal(r('S.hp'),enemy);
+ for(const extra of ["a.hp=8","a.bag=[{id:'practice_gauntlet',count:1}];syncInventory(a)","a.opponent=null","S.equipment={}","S.hp=1"]){
+  const s=scene();s("a.equipment={weapon:'practice_gauntlet'};a.equipmentAmmo={};a.equipmentEffects={};a.masteryAttacks.fist=1;S.equipment={body:'stinger_suit'};"+extra+";handleComCombatDecision(a,S,now,'player')");
+  assert.equal(s('a.equipment.weapon'),'practice_gauntlet',extra);
+ }
+});
