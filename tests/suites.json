@@ -25,6 +25,7 @@
     "com": [
       "bjorn-tactics.test.cjs",
       "com-hayate-breeze.test.cjs",
+      "com-nox-last-shot.test.cjs",
       "com-endgame-decisions.test.cjs",
       "com-spare-in-fight.test.cjs",
       "com-quiet-retreat.test.cjs",
