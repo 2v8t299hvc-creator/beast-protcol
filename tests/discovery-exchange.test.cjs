@@ -66,3 +66,35 @@ test('equipped ingredients count and the preview distinguishes a completed goal 
  run(`S.bag[0]={id:'simple_armguard',count:1};a={id:'egg',count:1};syncInventory();base=craftTargetPlan();`);
  assert.equal(run('exchangeCraftPreview(a,0,base)'),'製作目標そのものを手放します');
 });
+
+function foundGear(){
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.section=3;matchClock.competitive=false;matchClock.sectionEndsAt=gameNow()+50000;
+  S.place='森林区画';S.equipment={weapon:'practice_bow'};S.equipmentAmmo={weapon:0};S.equipmentEffects={};
+  S.bag=[];syncInventory();S.busy=false;
+  var bow={id:'strong_bow',count:1,ammo:3,area:S.place,effects:{durability:7}}, stone={id:'stone',count:1,area:S.place};
+  S.discoveryQueue=[stone];addFound(bow);var tok=discoveryChoiceToken(bow),stock=()=>JSON.stringify(S.found);
+  var snap=()=>JSON.stringify([S.place,S.hp,S.st,S.bag,S.equipment,S.equipmentAmmo,stock()]);`);
+ return r;
+}
+test('compare discovered weapon before pickup, then acquire exact ammo and wear without equipping',()=>{
+ const r=foundGear();
+ assert(r(`$('modalBody').innerHTML.includes('data-discovery-compare="'+tok+'"')`));
+ const before=r('snap()');assert(r('openDiscoveryCompare(tok)'));assert.equal(r('snap()'),before);
+ assert.match(r("$('modalBody').innerHTML"),/武器比較.*装填 3\//s);
+ r('var t=discoveryCompare.ticket;finishDiscoveryCompare(t,false)');
+ assert.equal(r('snap()'),before);assert.equal(r('discoveryChoices().length'),2);
+ assert(r('openDiscoveryCompare(tok)'));assert.equal(r('finishDiscoveryCompare(t,true)'),false);
+ assert(r('finishDiscoveryCompare(discoveryCompare.ticket,true)'));
+ assert.equal(r('S.equipment.weapon'),'practice_bow');
+ assert.equal(r('S.bag[0].id'),'strong_bow');assert.equal(r('S.bag[0].ammo'),3);assert.equal(r('S.bag[0].effects.durability'),7);
+ assert.equal(r('S.pendingFound===stone'),true);assert.equal(r('finishDiscoveryCompare(t,true)'),false);
+});
+test('comparison for a full bag stays read-only and never reuses old choices',()=>{
+ const r=foundGear();r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);showDiscovery()`);
+ assert(r('openDiscoveryCompare(tok)'));assert(r(`!$('modalBody').innerHTML.includes('data-discovery-compare-take')`));
+ assert.equal(r('finishDiscoveryCompare(discoveryCompare.ticket,true)'),false);
+ assert.equal(r('S.pendingFound===bow&&S.bag.length===6'),true);
+ r(`openDiscoveryCompare(tok);var t=discoveryCompare.ticket;S.pendingFound=stone;S.discoveryQueue=[];`);
+ assert.equal(r('finishDiscoveryCompare(t,true)'),false);assert.equal(r('S.bag.length'),6);
+});
