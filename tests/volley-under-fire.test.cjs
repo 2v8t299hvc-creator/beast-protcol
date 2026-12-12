@@ -41,3 +41,12 @@ fresh();run(`var a=target;a.hp=25;a.st=100;a.damageNotice={at:1000000,area:a.pla
 // Lack of enough combined HP/ST for a move uses one stamina recovery tick, never a lethal retreat.
 fresh();run(`var a=target;a.hp=2;a.st=0;a.bag=[];syncInventory(a);a.damageNotice={at:1000000,area:a.place};var oldPlace=a.place;stepCom(a,1001000)`);eq('a.hp',2);eq('a.place',run('oldPlace'));assert(run('a.st>0'));run('stepCom(a,1002000)');assert(run('a.place!==oldPlace'));assert(run('a.hp>0'));
 console.log('PASS: one mastery/post-SS action per real volley across day/night, player/COM, gun/bow and PvP/drone; separate kill mastery; no-ammo/cooldown failures; damage-aware retreat without discovery tokens, repeat-move delay, stale notice, final-zone search and lethal-cost avoidance.');
+// A survivable five-cost move no longer waits a turn; an injured six-cost move still waits.
+for(const {leg,st,hp,moves} of [{leg:false,st:3,hp:3,moves:true},{leg:true,st:3,hp:3,moves:false},{leg:true,st:4,hp:3,moves:true}]){
+ fresh();
+ run(`var a=target; a.hp=${hp};a.st=${st};a.bodyInjuries=${leg?"{leg:{at:1}}":"{}"};a.damageNotice={at:1000000,area:a.place};var oldPlace=a.place,cost=movementStaminaCost(a,1001000);stepCom(a,1001000);`);
+ eq('cost',leg?6:5);eq('a.place!==oldPlace',moves);
+ eq('a.matchStats.retreats||0',+moves);
+ eq('a.hp',moves?hp-(leg?6:5)+st:hp);
+ if(!moves)assert(run('a.st>'+st));
+}
