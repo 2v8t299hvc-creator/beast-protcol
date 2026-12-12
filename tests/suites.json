@@ -30,6 +30,7 @@
       "com-endgame-decisions.test.cjs",
       "com-spare-in-fight.test.cjs",
       "com-loot-fit.test.cjs",
+      "com-pickup-copy.test.cjs",
       "com-unloaded-finisher.test.cjs",
       "com-quiet-retreat.test.cjs",
       "com-kaito-drone-finish.test.cjs",
