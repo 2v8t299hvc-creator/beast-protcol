@@ -11,3 +11,30 @@ test('a held spare permits cooking and is equipped on the next normal action',()
 test('weapon upgrade recipes may consume the equipped weapon without a spare',()=>{const run=setup();run(`a.equipment.weapon='drying_pole';receive('fine_cloth',1,null,a);var r=recipes.find(x=>x.id==='super_drying_pole');var after=comCraftConsumption(r,a)`);assert(run('after'));assert.equal(run('craftActor(a,r,now)'),true);assert.equal(run('a.inventory.super_drying_pole'),1);});
 
 test('material movement cannot spend lethal HP even while ordinary treatment is delayed',()=>{const run=setup();run(`a.st=0;a.hp=5;a.damageNotice={area:a.place,at:now-9000};a.moveDecisionReadyAt=0;var previous=a.place;var moved=comMove(a,now,'素材集め',comPlan(a,'wood_mallet'))`);assert.equal(run('moved'),false);assert.equal(run('a.hp'),5);assert.equal(run('a.place'),run('previous'));});
+
+test('a worn main weapon keeps one usable reserve over junk, but healthy builds do not hoard it',()=>{
+ const run=setup();
+ run(`a.equipment.weapon='drying_pole';a.equipmentEffects.weapon={id:'drying_pole',durability:2};
+ a.bag=[{id:'practice_hammer',count:1,effects:{durability:10}},{id:'water',count:1},{id:'stone',count:1},{id:'iron',count:1},{id:'ration',count:1},{id:'drink',count:1}];syncInventory(a);
+ var plan={needed:{iron:1}};var initial=JSON.stringify(a.bag);var kept=comBagReserve(a)?.id;
+ var room=comMakeRoom(a,'cloth',1,plan,now);
+ var dropped=regionObjects[a.place].at(-1).id;
+ `);
+ assert.equal(run('kept'),'practice_hammer');assert.equal(run('room'),true);
+ assert.equal(run('dropped'),'stone');assert.equal(run('a.inventory.practice_hammer'),1);
+ run("damageEquipmentDurability(a,'weapon',2,now);stepCom(a,now+1000)");
+ assert.equal(run('a.equipment.weapon'),'practice_hammer');
+ run(`a.bag=JSON.parse(initial);syncInventory(a);a.equipment.weapon='drying_pole';a.equipmentEffects.weapon={id:'drying_pole',durability:8};comMakeRoom(a,'cloth',1,plan,now+1000)`);
+ assert.equal(run('regionObjects[a.place].at(-1).id'),'practice_hammer');
+ assert.equal(run('a.inventory.iron'),1);
+});
+test('an empty or broken reserve is not protected; loaded or restockable backup can be',()=>{
+ const run=setup();
+ run(`a.character='snow_leopard';a.preferredWeaponType='gun';a.equipment.weapon='practice_gun';
+ a.equipmentAmmo.weapon=1;a.bag=[{id:'practice_gun',ammo:0,count:1,effects:{durability:4}},{id:'practice_gun',ammo:2,count:1,effects:{durability:0}}];syncInventory(a)`);
+ assert.equal(run('comBagReserve(a)'),null);
+ run('a.bag[0].ammo=2');assert.equal(run('comBagReserve(a)===a.bag[0]'),true);
+ run("a.bag[0].ammo=0;a.bag.push({id:'bullets',count:1});syncInventory(a)");
+ assert.equal(run('comBagReserve(a)===a.bag[0]'),true);
+ run('a.equipmentAmmo.weapon=6');assert.equal(run('comBagReserve(a)'),null);
+});
