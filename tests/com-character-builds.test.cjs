@@ -7,3 +7,22 @@ test('wood-supported armor remains feasible when wood areas are closed; no free 
 test('Zakuro values mineral-generating telescopes; other characters retain ordinary values',()=>{const run=setup();assert(run(`comEquipmentValue(z,'stargazing_telescope')>comEquipmentValue(m,'stargazing_telescope')`));assert(run(`comEquipmentValue(z,'mythic_telescope')>comEquipmentValue(z,'stargazing_telescope')`));run(`receive('telescope',1,null,z);receive('whitestone',1,null,z);z.equipment.accessory='telescope';var plan=comCurrentPlan(z,now)`);assert.equal(run(`comUpgradeValue(z,'stargazing_telescope')>0`),true);});
 test('Zakuro gathers bounded edible reserves and protects planned crafting materials when eating',()=>{const run=setup();assert.equal(run(`comWants(z,'stone',p)`),true);assert.equal(run(`comWants(m,'stone',p)`),false);run(`receive('stone',2,null,z);receive('iron',1,null,z);var protectedPlan={needed:{iron:1},missing:{},crafts:[]}`);assert.equal(run(`comWants(z,'stone',p)`),false);assert.equal(run(`comWants(z,'marble',p)`),false);assert.equal(run(`comMineralChoice(z,protectedPlan)`),'stone');run(`consumeMineral(z,comMineralChoice(z,protectedPlan),now)`);assert.equal(run('z.mineralMantleStacks'),1);assert.equal(run('z.inventory.iron'),1);assert.equal(run(`consumeMineral(z,'stone',now+1000)`),false);});
 test('safe scorpion hunting can supply mineral food using public data without reading live drones',()=>{const run=setup();run(`z.equipment={weapon:'kukri',head:'xray_goggles',arm:'steel_armguard',body:'navy_suit',legs:'automation_boots',accessory:'philosophers_stone'};receive('heaven_pot',3,null,z);receive('advanced_stamina_potion',3,null,z);z.hp=actorMax(z,'hp');z.st=actorMax(z,'stamina');for(const k of Object.keys(drones))Object.defineProperty(drones,k,{get(){throw Error('hidden drone state')},configurable:true});var hunt=comRecoveryHuntPlan(z,now,p)`);assert.equal(run('hunt.huntKind'),'scorpion');assert.equal(run('hunt.needed.wonderjewel'),1);run(`z.hp=actorMax(z,'hp')*.4;z.recoveryHunt=null`);assert.equal(run('comRecoveryHuntPlan(z,now,p)'),null);});
+test('adaptive planning removes the local search bonus for an inaccessible current area',()=>{
+ const {run}=harness();
+ run(`
+ let seedQA=9412;Math.random=()=>((seedQA=(Math.imul(seedQA,1664525)+1013904223)>>>0)/4294967296);
+ startSelectedCharacter();matchClock.section=3;matchClock.nextBlocked=[];
+ var snowQA=comActors.find(a=>a.character==='snow_leopard');snowQA.place='港湾区画';snowQA.goal=null;
+ snowQA.bag=['knuckle','boots','feather','premium_ration','cloth'].map(id=>({id,count:1}));syncInventory(snowQA);
+ `);
+ assert.equal(run('comAdaptivePlan(snowQA).id'),'simple_magazine');
+ run("matchClock.nextBlocked=['港湾区画'];");
+ assert.equal(run('comAdaptivePlan(snowQA).id'),'wing_boots');
+ assert.equal(run('Object.keys(comAdaptivePlan(snowQA).missing).length'),0);
+ run("matchClock.nextBlocked=[];snowQA.exhausted['港湾区画']=true;");
+ assert.equal(run('comAdaptivePlan(snowQA).id'),'wing_boots');
+ run("snowQA.exhausted={};snowQA.dangerAreas={'港湾区画':gameNow()+8000};");
+ assert.equal(run('comAdaptivePlan(snowQA).id'),'wing_boots');
+ run("snowQA.dangerAreas={};");
+ assert.equal(run('comAdaptivePlan(snowQA).id'),'simple_magazine');
+});
