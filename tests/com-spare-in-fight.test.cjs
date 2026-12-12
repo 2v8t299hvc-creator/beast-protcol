@@ -87,3 +87,29 @@ test('loaded finishers, enough reserve, unreliable spare and no contact do not c
   assert.equal(r('a.equipment.weapon'),'practice_gun',setup);
  }
 });
+
+function finishing(){
+ const r=scene();
+ r(`a.hp=Math.floor(actorMax(a,'hp')*.65);a.equipment={weapon:'super_wild_hammer'};a.equipmentAmmo={};a.equipmentEffects.weapon={bonusAttack:24};
+   receive('ration',2,null,a);syncInventory(a);S.hp=1;S.equipment={};S.character='kaito';
+   a.pvpAction={targetId:S.id,dueAt:now};var n=a.inventory.ration;var oldSkill=a.characterSkillReadyAt;Math.random=()=>.9999;`);
+ return r;
+}
+test('known low-HP enemy goes down to a guarded blow; healthy COM saves a ration and its skill',()=>{
+ const r=finishing();
+ assert.equal(r('comSafePvpFinish(a,S,now)'),true);
+ r('comFightOpponent(a,now)');
+ assert.equal(r('S.hp'),0);
+ assert.equal(r('a.inventory.ration'),r('n'));
+ assert.equal(r('a.characterSkillReadyAt'),r('oldSkill'));
+ assert.equal(r('a.matchStats.guardedAttacks'),1);
+ assert.match(r('a.matchEvents.map(e=>e.text).join(" ")'),/通常攻撃で倒せる見込み。回復アイテムを温存/);
+});
+test('retains original healing for pressure, poisoning, deadly balance and unavailable or risky finishes',()=>{
+ for(const change of ['a.damageNotice={area:a.place,at:now}','a.injuryUntil=now+1000','a.hp=Math.floor(actorMax(a,"hp")*.45)',
+  'S.hp=120','S.equipment.accessory=Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(id=>EQUIPMENT_SPECIAL_EFFECTS[id].deadlyBalance)',
+  'a.equipment={weapon:"practice_gun"};a.equipmentAmmo={weapon:0}','a.opponent=null']){
+  const r=finishing();r(change);assert.equal(r('comSafePvpFinish(a,S,now)'),false,change);
+ }
+ const r=finishing();r('a.damageNotice={area:a.place,at:now};comFightOpponent(a,now)');assert.equal(r('a.inventory.ration'),r('n-1'));
+});
