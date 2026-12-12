@@ -140,3 +140,27 @@ test('low durability offers a manual save-or-spend decision without changing the
  run("S.equipment.weapon='practice_bow';S.equipmentEffects.weapon={id:'practice_bow',durability:1};S.equipmentAmmo.weapon=2; S.bag=[{id:'arrows',count:2},{id:'practice_gauntlet',count:1}];syncInventory();renderCombat()");
  eq("$('combatReloadBtn').hidden",false);eq("$('combatFallbackBtn').hidden",false);
 });
+
+test('breaking the current weapon exposes the ready reserve shortcut without auto-equipping',()=>{
+ const {run}=harness(),eq=(s,v)=>assert.equal(run(s),v,s);
+ run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+ S.place='山岳区画';S.enemy=true;S.enemyKind='bird';S.ehp=50;
+ S.equipment.weapon='practice_sword';S.equipmentEffects??={};S.equipmentEffects.weapon={id:'practice_sword',durability:2,wearAttacks:27};
+ S.bag=[{id:'practice_bow',count:1,ammo:0},{id:'practice_bow',count:1,ammo:4,effects:{id:'practice_bow',durability:7}},
+ {id:'wood_sword',count:1,effects:{id:'wood_sword',durability:0}},{id:'arrows',count:2},{id:'water',count:1},{id:'wood',count:1}];
+ syncInventory();renderCombat();`);
+ eq("$('combatFallbackBtn').hidden",true);
+ run("recordWeaponUse(S,'slash',gameNow(),2);renderCombat()");
+ eq("matchStats(S).weaponsBroken",1);eq("S.equipment.weapon",null);eq("S.enemy",true);
+ eq("$('combatFallbackBtn').hidden",false);
+ run('showCombatFallback()');
+ const body=run("$('modalBody').innerHTML");
+ assert.match(body,/素手です.*このまま戦う/);
+ assert.deepEqual([...body.matchAll(/data-combat-fallback="(\d+)"/g)].map(m=>m[1]),['1']);
+ run('var before=JSON.stringify(S.bag);closeModal()');eq('JSON.stringify(S.bag)',run('before'));
+ run("S.enemy=false;equipCombatFallback(1,'practice_bow')");eq("S.equipment.weapon",null);
+ run("S.enemy=true;showCombatFallback();equipCombatFallback(1,'practice_bow')");
+ eq("S.equipment.weapon",'practice_bow');eq("S.equipmentAmmo.weapon",4);eq("S.equipmentEffects.weapon.durability",7);
+ eq("S.inventory.arrows",2);eq("S.bag.length",5);eq("S.enemy",true);eq("S.ehp",50);
+ eq("$('combatFallbackBtn').hidden",true);
+});
