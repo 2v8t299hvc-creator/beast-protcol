@@ -48,3 +48,16 @@ test('material route uses only observed depletion and gives a fair warning when 
  r(`observedDryAreas.add(nowClosing)`);
  assert(!r(`notice().some(x=>x.id==='cell')`));
 });
+
+test('a pinned missing material opens a focused map without moving or exposing remaining stock',()=>{
+ const r=setup();r("showCraftTarget();var before=JSON.stringify([S.place,S.hp,S.st,S.bag,S.craftTarget]);var list=$('modalBody').innerHTML");
+ assert(r("list.includes(\"openCraftMaterialMap('cell','medical_stone')\")"));
+ assert.equal(r("openCraftMaterialMap('cell','unknown')"),false);
+ assert.equal(r("openCraftMaterialMap('dragon_scale','medical_stone')"),false);
+ assert.equal(r("openCraftMaterialMap('cell','medical_stone')"),true);
+ assert(r("$('modalBody').innerHTML.includes('<option value=\"cell\" selected>')&&$('modalBody').innerHTML.includes('製作目標へ')"));
+ assert(r("before===JSON.stringify([S.place,S.hp,S.st,S.bag,S.craftTarget])"));
+ assert.equal(r("openCraftMaterialMap('cell','medical_stone')"),false);
+ r("showCraftTarget();receive('cell',1);");
+ assert.equal(r("openCraftMaterialMap('cell','medical_stone')"),false);
+});
