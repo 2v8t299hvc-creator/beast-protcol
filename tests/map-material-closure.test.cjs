@@ -33,3 +33,18 @@ test('holding the input, keeping an alternate source, or already losing them is 
  const r=setup();
  assert.equal(r(`craftMapLastMaterial({owned:false,missing:{dragon_scale:1}},nextClosingAreas()).length`),0);
 });
+
+test('material route uses only observed depletion and gives a fair warning when the remaining source closes',()=>{
+ const r=setup();
+ r(`var nowClosing=sources.at(-1),dry=sources[0];
+ matchClock.blocked=sources.slice(1,-1);matchClock.nextBlocked=[nowClosing];S.place=dry;`);
+ assert(!r(`notice().some(x=>x.id==='cell')`));
+ r(`observedDryAreas.add(dry)`);
+ assert(r(`notice().some(x=>x.id==='cell'&&x.areas.join('')===nowClosing)`));
+ assert(r(`orderedMaterialAreas('cell')[0].area===nowClosing`));
+ r(`var snapshot=sourceAreasHTML('cell');for(const o of Object.values(regionObjects).flat())o.taken=true`);
+ assert(r(`snapshot===sourceAreasHTML('cell')&&snapshot.includes('今の在庫は不明')&&snapshot.includes('探索で物資切れを確認')`));
+ assert(r(`craftTargetSourceHTML('cell').includes('探索で物資切れを確認')`));
+ r(`observedDryAreas.add(nowClosing)`);
+ assert(!r(`notice().some(x=>x.id==='cell')`));
+});
