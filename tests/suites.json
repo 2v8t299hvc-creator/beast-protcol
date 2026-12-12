@@ -57,6 +57,7 @@
       "map-combat-signal.test.cjs",
       "treatment-deadline.test.cjs",
       "combat-reload.test.cjs",
+      "player-thorn-fallback.test.cjs",
       "pause.test.cjs"
     ],
     "records": [
