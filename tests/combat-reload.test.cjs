@@ -164,3 +164,38 @@ test('breaking the current weapon exposes the ready reserve shortcut without aut
  eq("S.inventory.arrows",2);eq("S.bag.length",5);eq("S.enemy",true);eq("S.ehp",50);
  eq("$('combatFallbackBtn').hidden",true);
 });
+
+test('immediate and after-reload power preview match real equipment changes, including trained fallback and reload growth',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=3;matchClock.sectionEndsAt=gameNow()+9000000;matchClock.blocked=[];S.place='山岳区画';
+  var t=gameNow();S.character='raku';S.masteryAttacks={fist:12,bow:80,gun:0};
+  S.equipment.weapon='practice_bow';S.equipmentAmmo.weapon=3;S.equipmentEffects??={};
+  S.bag=[{id:'handgun',count:1,ammo:0}, {id:'bullets',count:5}];syncInventory();
+  var before=JSON.stringify([S.equipment,S.equipmentAmmo,S.equipmentEffects,S.bag,S.inventory,S.hp,S.st]);
+  var old=weaponReadiness(S,S.equipment.weapon,S.equipmentAmmo.weapon,S.equipmentEffects.weapon,t);
+  var forecast=weaponReadiness(S,S.bag[0].id,S.bag[0].ammo,S.bag[0].effects,t);showBag();showItemStack(0,true);`);
+ assert.equal(run('old.immediate.type'),'bow');
+ assert.equal(run('forecast.immediate.type'),'fist');
+ assert.equal(run('forecast.reload.type'),'gun');
+ assert.equal(run('forecast.reload.rounds'),5);
+ assert(run('old.immediate.attack>forecast.immediate.attack'));
+ assert.match(run("$('modalBody').innerHTML"),/今すぐ：素手・攻撃力/);
+ assert.match(run("$('modalBody').innerHTML"),/装填後：.*攻撃力.*（5発）/);
+ assert.equal(run('JSON.stringify([S.equipment,S.equipmentAmmo,S.equipmentEffects,S.bag,S.inventory,S.hp,S.st])'),run('before'));
+ assert(run("equipActor(S,0,t)&&forecast.immediate.attack===Math.floor(attackStatForType(S,actorWeaponType(S),t))"));
+ assert.equal(run("reloadActor(S,t)"),5);
+ assert(run("forecast.reload.attack===Math.floor(attackStatForType(S,actorWeaponType(S),t))"));
+ run(`var coated=Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(id=>EQUIPMENT_SPECIAL_EFFECTS[id].reloadGrowth);
+  var coat=equipmentDef(coated), ammoType=coat.ammoType;
+  S.equipmentEffects={weapon:{}};S.bag=[{id:coated,count:1,ammo:0,effects:{id:coated,bonusAttack:5}},{id:ammoType,count:3}];syncInventory();
+  var grew=weaponReadiness(S,coated,0,S.bag[0].effects,t);
+  var fresh=weaponReadiness(S,coated,0,{id:coated,bonusAttack:0},t);`);
+ assert(run('grew.reload.attack>fresh.reload.attack'));
+ assert.equal(run('S.bag[0].effects.bonusAttack'),5);
+ assert(run('equipActor(S,0,t)&&reloadActor(S,t)>0&&grew.reload.attack===Math.floor(attackStatForType(S,actorWeaponType(S),t))'));
+ run("S.bag=[];syncInventory();var no=weaponReadiness(S,coated,0,{},t);var infinite=weaponReadiness(S,'laser_rifle',0,{},t)");
+ assert.equal(run('no.reload'),null);
+ assert.equal(run('no.immediate.type'),'fist');
+ assert.equal(run('infinite.reload'),null);
+ assert.notEqual(run('infinite.immediate.type'),'fist');
+});
