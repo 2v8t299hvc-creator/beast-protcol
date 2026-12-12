@@ -51,3 +51,29 @@ test('an available retreat takes priority; without supplies an unavailable retre
  const n=encounter('strong_bow','arrows',0);
  assert.equal(n('change'),false);assert.equal(n('a.equipmentAmmo.weapon'),0);assert.equal(n('a.place===from&&a.opponent.id===target'),true);
 });
+test('a COM too weak to leave a drone recovers safely and can move on the next action',()=>{
+ for(const id of [null,'stamina_soup']){
+  const r=setup();r(`a.leaveDanger=true;a.hp=2;a.st=0;${id?`receive('${id}',1,null,a);`:''}
+    var before=a.place;
+    var prepared=comContinueDroneRetreat(a,plan,now);
+    var st=a.st,stillHere=a.place===before&&a.leaveDanger;
+    var left=comContinueDroneRetreat(a,plan,now+3000);`);
+  assert.equal(r('prepared&&stillHere&&left'),true);
+  assert(r('st>3'));
+  assert.equal(r('a.place===before'),false);
+  assert(r('a.hp>0'));assert.equal(r('a.leaveDanger'),false);
+  assert.equal(r('a.matchStats.moves'),1);
+  if(id)assert.equal(r(`a.inventory['${id}']||0`),0);
+ }
+});
+test('drone retreat waits out movement lock without spending a supply and ends if all exits close',()=>{
+ const r=setup();r("a.leaveDanger=true;a.biteUntil=now+3000;receive('stamina_soup',1,null,a);");
+ assert(r('comContinueDroneRetreat(a,plan,now)'));
+ assert.equal(r('a.inventory.stamina_soup'),1);
+ assert.equal(r('a.place'),r('room'));
+ assert(r('comContinueDroneRetreat(a,plan,now+4000)'));
+ assert.notEqual(r('a.place'),r('room'));
+ const n=setup();n('closeExcept();a.leaveDanger=true');
+ assert.equal(n('comContinueDroneRetreat(a,plan,now)'),false);
+ assert.equal(n('a.leaveDanger'),false);
+});
