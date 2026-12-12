@@ -77,3 +77,21 @@ test('drone retreat waits out movement lock without spending a supply and ends i
  assert.equal(n('comContinueDroneRetreat(a,plan,now)'),false);
  assert.equal(n('a.leaveDanger'),false);
 });
+
+test('closing area: COM restores only enough to enable departure, then spends a separate turn on movement',()=>{
+ for(const item of ['stamina_soup','healing_potion']){
+  const r=setup();r(`matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+9000;
+   a.st=0;a.hp=2;receive('${item}',1,null,a);var before=a.place;stepCom(a,now);
+   var prepared=a.place===before&&a.hp>0&&(a.inventory['${item}']||0)===0&&!a.matchStats.moves;
+   var message=a.history.at(-1).text;stepCom(a,now+1800);`);
+  assert(r('prepared'));assert.match(r('message'),/封鎖前の退避準備/);assert(r('a.place!==before&&a.hp>0'));
+  assert.equal(r('a.matchStats.moves'),1);
+ }
+});
+test('closure preparation conserves items without a reachable safe route or time to move',()=>{
+ for(const blocked of ['closeExcept()','a.moveDecisionReadyAt=now+10000','a.biteUntil=now+10000','a.hp=30','a.opponent={id:"probe"}','a.damageNotice={area:a.place,at:now}']){
+  const r=setup();r(`matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+9000;a.hp=2;a.st=0;
+   receive('stamina_soup',1,null,a);${blocked};var tried=comPrepareClosureEscape(a,now);`);
+  assert.equal(r('tried'),false,blocked);assert.equal(r('a.inventory.stamina_soup'),1);assert.equal(r('a.place'),r('room'));
+ }
+});
