@@ -85,3 +85,25 @@ test('an open inspection expires observations and clears on loss of contact, wit
  run('clearPlayerEncounter();refreshEnemyStatus(n+20001);');
  assert.match(panel.innerHTML,/接敵が切れました/);assert.doesNotMatch(panel.innerHTML,/手の怪我/);
 });
+
+test('a recent ordinary hit is compared only with the current observed snapshot and the same weapon',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';S.hp=120;S.equipment={};S.busy=false;var enemy=comActors[0];enemy.place=S.place;
+ enemy.equipment={};enemy.hp=150;var n=gameNow();Math.random=()=>.5;
+ discoverOpponent(enemy);var hit=playerCombatRound(S,enemy,n,false).first;
+ clearPlayerEncounter();enemy.hp=hit.dealt;discoverOpponent(enemy);enemy.hp=90;showEnemyStatus();`);
+ const html=()=>run("$('modalBody').innerHTML");
+ assert.match(html(),new RegExp('残りHP：'+run('hit.dealt')+'。'));
+ assert.match(html(),/前回と同じダメージなら、相手の残りHPに届きます/);
+ assert.match(html(),/ダメージの予測ではありません/);
+ assert.doesNotMatch(run('observedOwnHit(enemy,n)'),/残りHP：/,'live actor cannot leak current HP');
+ run('clearPlayerEncounter();enemy.hp=hit.dealt+3;discoverOpponent(enemy);showEnemyStatus();');
+ assert.match(html(),/HP 3が残ります/);
+ run("S.equipment.weapon='practice_hammer';showEnemyStatus();");
+ assert.doesNotMatch(html(),/残りHP：/);assert.match(html(),/直近に与えた攻撃/);
+ run("S.equipment={};S.dealtHits[enemy.id].observedBasic=false;showEnemyStatus();");
+ assert.doesNotMatch(html(),/残りHP：/);
+ run("S.dealtHits[enemy.id].observedBasic=true;invalidateLocationSight(S);");
+ assert.equal(run('observedOwnHit(enemy,n+1)'), '');
+});
