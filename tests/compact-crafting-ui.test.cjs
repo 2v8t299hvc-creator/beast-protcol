@@ -52,3 +52,17 @@ test('equipment-derived recipes keep the one-press craft action outside optional
  assert.doesNotMatch(unfolded(body),/bp-craft-materials|bp-pin-recipe/);
  assert.match(body,/<summary>素材・詳細<.*showMaterialSource\('steel'/s);
 });
+
+test('bag-item crafting lists show the actual craft button without inline material summaries',()=>{
+ const {run}=harness();
+ run("startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;matchClock.blocked=[];S.place='工業区画';S.bag=[{id:'wood_hammer',count:1},{id:'steel',count:1}];syncInventory();showItemStack(0);showRecipesFor('wood_hammer')");
+ const body=run("$('modalBody').innerHTML");
+ assert.match(body,/bp-regular-craft.*data-craft-simple/s);
+ assert.match(unfolded(body),/data-request-craft="steel_hammer".*製作する/s);
+ assert.doesNotMatch(unfolded(body),/bp-craft-materials|bp-pin-recipe|bp-craft-summary/);
+ assert.match(body,/<summary>素材・詳細<.*showMaterialSource\('steel'/s);
+ run("requestCraft('steel_hammer','')");
+ assert.equal(run('S.inventory.steel_hammer'),1);
+ assert.equal(run('S.inventory.wood_hammer||0'),0);
+ assert.notEqual(run('S.equipment.weapon'),'steel_hammer');
+});
