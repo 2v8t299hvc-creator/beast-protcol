@@ -73,8 +73,10 @@ test('an open inspection expires observations and clears on loss of contact, wit
  S.place='山岳区画';S.hp=120;S.busy=false;var enemy=comActors[0];enemy.place=S.place;
  var n=gameNow();enemy.frozenUntil=n+2000;enemy.bodyInjuries={hand:{at:n}};
  discoverOpponent(enemy);showEnemyStatus();`);
+ const hits={innerHTML:'',querySelector(){return null;}},effects={innerHTML:''};
+ const panel={lost:'',querySelector:s=>s==='[data-observed-hits]'?hits:effects,
+  get innerHTML(){return this.lost||hits.innerHTML+effects.innerHTML;},set innerHTML(x){this.lost=x;}};
  context.document.querySelector=s=>s==='#modalBody #observedCombatDetails'?panel:null;
- const panel={innerHTML:''};
  run(`enemy.bodyInjuries={leg:{at:n}};S.receivedHits={[enemy.id]:{area:S.place,visit:S.locationVersion||0,at:n,damage:30}};refreshEnemyStatus(n+1000);`);
  assert.match(panel.innerHTML,/凍結.*1秒/);assert.match(panel.innerHTML,/手の怪我/);
  assert.doesNotMatch(panel.innerHTML,/足の怪我/);assert.match(panel.innerHTML,/HP −30/);
@@ -108,7 +110,7 @@ test('a recent ordinary hit is compared only with the current observed snapshot 
  assert.equal(run('observedOwnHit(enemy,n+1)'), '');
 });
 
-test('shown damage comes before optional comparison and stays open as effects tick',()=>{
+test('effect ticks update only status text, preserving the same damage comparison and its focus',()=>{
  const {run,context}=harness();
  run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
  S.place='山岳区画';S.hp=120;S.equipment={};S.busy=false;var enemy=comActors[0];enemy.place=S.place;
@@ -118,12 +120,18 @@ test('shown damage comes before optional comparison and stays open as effects ti
  const html=run("$('modalBody').innerHTML");
  assert.match(html,/直近に与えた攻撃.*?<details class="bp-observed-note" data-observed-note>/s);
  assert.doesNotMatch(html,/<details class="bp-observed-note"[^>]*\bopen\b/);
- let writes=0,mark={open:true},value='';
- const panel={get innerHTML(){return value;},set innerHTML(next){value=next;writes++;mark={open:false};},
-   querySelector(){return value.includes('data-observed-note')||writes===0?mark:null;}};
+ let hitsWrites=0,effectWrites=0,value='';
+ const summary={focus(){context.document.activeElement=this;}}, mark={open:true,querySelector:()=>summary};
+ const hits={set innerHTML(x){hitsWrites++;assert.match(x,/HP −11/);},querySelector:()=>mark};
+ const effects={set innerHTML(x){effectWrites++;value=x;}};
+ const panel={innerHTML:'',querySelector:s=>s==='[data-observed-hits]'?hits:effects};
  context.document.querySelector=s=>s==='#modalBody #observedCombatDetails'?panel:null;
- run('refreshEnemyStatus(n+1000);');assert.equal(mark.open,true);assert.equal(writes,1);
- run('refreshEnemyStatus(n+1000);');assert.equal(writes,1);
- run('refreshEnemyStatus(n+2000);');assert.equal(mark.open,true);assert.equal(writes,2);assert.doesNotMatch(value,/凍結/);
- run('clearPlayerEncounter();refreshEnemyStatus(n+2100);');assert.doesNotMatch(value,/残りHP/);
+ context.document.activeElement=summary;
+ run('refreshEnemyStatus(n+1000);');assert.equal(mark.open,true);assert.equal(hitsWrites,0);assert.equal(effectWrites,1);
+ run('refreshEnemyStatus(n+1000);');assert.equal(effectWrites,1);
+ run('refreshEnemyStatus(n+2000);');assert.equal(mark.open,true);assert.equal(hitsWrites,0);assert.equal(effectWrites,2);assert.doesNotMatch(value,/凍結/);
+ assert.equal(context.document.activeElement,summary);
+ run('S.dealtHits[enemy.id].damage=11;refreshEnemyStatus(n+2001);');
+ assert.equal(hitsWrites,1);assert.equal(effectWrites,2);assert.equal(mark.open,true);assert.equal(context.document.activeElement,summary);
+ run('clearPlayerEncounter();refreshEnemyStatus(n+2100);');assert.match(panel.innerHTML,/接敵が切れました/);assert.doesNotMatch(panel.innerHTML,/残りHP/);
 });
