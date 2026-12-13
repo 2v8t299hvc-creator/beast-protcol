@@ -48,7 +48,10 @@ test('pinned craft preview distinguishes preserving cloth from trading it for mi
  assert.match(html,/製作目標：簡易アームガード/);
  assert.match(html,/水.*?不足減：ガラクタ −1.*?基礎素材が揃う/s);
  const cloth=[...html.matchAll(/<button[^>]+data-discovery-swap="2".*?<\/button>/gs)][0][0];
- assert.match(cloth,/不足減：ガラクタ −1.*不足増：布 ＋1/);
+ assert.match(cloth,/不足素材が入れ替わる/);
+ assert.doesNotMatch(cloth,/不足減：ガラクタ/);
+ assert.match(html,/<details><summary>不足素材の内訳.*?布 ×1.*?不足減：ガラクタ −1.*?不足増：布 ＋1/s);
+ assert.ok(html.indexOf('data-discovery-exchange-back')<html.indexOf('<details>'));
  assert.doesNotMatch(cloth,/基礎素材が揃う/);
  run('confirmDiscoveryExchange(discoveryExchange.ticket,1)');
  eq('S.inventory.cloth',1);eq('S.inventory.scrap',1);eq('S.craftTarget','simple_armguard');eq('canCraft(craftTargetPlan().recipe)',true);
