@@ -35,23 +35,21 @@ test('the same confirmed instance goes to the local stock when the bag is full',
  assert.equal(r("S.found.find(x=>x.id==='handgun')?.effects.durability"),7);
 });
 
-test('full bag can be reorganized from comparison without another search or automatic gear pickup',()=>{
+test('one explicit exchange takes the selected corpse item without another search or auto-equip',()=>{
  const r=open();
  r(`receive('unerring_bow',1,{ammo:4,effects:{durability:6}});
  for(const id of ['fur','cloth','wire','wood','stone'])receive(id,1);
  var stamina=S.st,hp=S.hp,searches=S.searches,bag=S.bag.slice();
  compareCorpseGear(1,token);openCorpsePacking(1,token)`);
  const html=()=>r("$('modalBody').innerHTML");
- assert.match(html(),/装備比較へ戻る/);assert.match(html(),/置く/);
+ assert.match(html(),/装備比較へ戻る/);assert.match(html(),/と交換/);
  r('confirmCorpseGear(1,token)');assert.equal(r('body.items.length'),3);
  r('compareCorpseGear(1,token);dropForCorpse(1,token,0)');
  assert.equal(r('S.bag.length'),6);
  r('openCorpsePacking(1,token);dropForCorpse(1,token,0);dropForCorpse(1,token,0)');
- assert.equal(r('S.bag.length'),5);assert.equal(r('body.items.length'),3);
+ assert.equal(r('S.bag.length'),6);assert.equal(r('body.items.length'),2);assert.equal(r('S.corpseVisit'),null);
  assert(r('S.found.some(x=>x.id==="unerring_bow"&&x.ammo===4&&x.effects.durability===6)'));
- assert.match(html(),/この装備を取る/);assert.equal(r('S.equipment.weapon'),'practice_bow');
- r('confirmCorpseGear(1,token)');
- assert.equal(r('S.bag.length'),6);assert.equal(r('body.items.length'),2);
+ assert.equal(r('S.equipment.weapon'),'practice_bow');
  assert(r('S.bag.some(x=>x.id==="handgun"&&x.ammo===3&&x.effects.durability===7)'));
  assert(r('S.st===stamina&&S.hp===hp&&S.searches===searches'));
 });
@@ -81,4 +79,11 @@ test('a direct loot tap never silently changes the destination or claims a shift
  r('body.items.splice(0,1);quickTakeCorpse(1,token,false)');assert.equal(r('body.items.length'),2);
  r('quickTakeCorpse(0,token,false)');assert.equal(r('body.items.length'),1);
  assert.equal(r("S.found.find(x=>x.id==='handgun')?.ammo"),3);
+});
+
+test('when the bag changes on the comparison screen, update destination before taking a slot',()=>{
+ const r=open();
+ r('compareCorpseGear(1,token);for(const id of ["fur","cloth","wire","wood","stone","steak"])receive(id,1);confirmCorpseGear(1,token)');
+ assert.equal(r('body.items.length'),3);assert.equal(r('S.bag.length'),6);
+ assert.match(r("$('modalBody').innerHTML"),/入れ替えて取る/);
 });
