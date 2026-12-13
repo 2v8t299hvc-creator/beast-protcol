@@ -79,3 +79,15 @@ test('the free-one-space confirmation also names worn gear before the combined a
  assert.equal(run('S.equipment.weapon'),null);assert.equal(run('S.inventory.steel_hammer'),1);
  assert.equal(run('S.found[0].id'),'water');
 });
+
+test('space choices and material-use warning precede the optional help',()=>{
+ const run=wornFixture();
+ run(`S.bag=[{id:"steel",count:2},...["water","wood","cloth","stone","fur"].map(id=>({id,count:1}))];syncInventory();openCraftSpace(r.id);`);
+ const dialog=run("$('modalBody').innerHTML");
+ assert.ok(dialog.indexOf('data-craft-worn')<dialog.indexOf('data-craft-space-slot'));
+ assert.ok(dialog.indexOf('data-craft-space-slot')<dialog.indexOf('<details>'));
+ assert.ok(dialog.indexOf('data-craft-space-back')<dialog.indexOf('<details>'));
+ assert.equal([...dialog.matchAll(/data-craft-space-slot=/g)].length,5);
+ const card=run('craftRecipeHTML(r)');
+ assert.ok(card.indexOf('data-craft-space=')<card.indexOf('bp-craft-materials'));
+});
