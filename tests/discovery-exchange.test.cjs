@@ -104,3 +104,18 @@ test('comparison for a full bag stays read-only and never reuses old choices',()
  r(`openDiscoveryCompare(tok);var t=discoveryCompare.ticket;S.pendingFound=stone;S.discoveryQueue=[];`);
  assert.equal(r('finishDiscoveryCompare(t,true)'),false);assert.equal(r('S.bag.length'),6);
 });
+
+test('full-gear comparison can enter exchange once, without another search or changing the worn item',()=>{
+ const r=foundGear();r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);showDiscovery()`);
+ assert(r('openDiscoveryCompare(tok)'));
+ const before=r('snap()');
+ assert.match(r("$('modalBody').innerHTML"),/data-discovery-compare-swap[^>]*>入れ替えて取る/);
+ r('var compareTicket=discoveryCompare.ticket,oldTicks=S.ticks');
+ assert(r("finishDiscoveryCompare(compareTicket,'swap')"));
+ assert.equal(r('snap()'),before);assert.equal(r('S.ticks'),r('oldTicks'));
+ assert.equal(r("finishDiscoveryCompare(compareTicket,'swap')"),false);
+ r('confirmDiscoveryExchange(discoveryExchange.ticket,0)');
+ assert.equal(r('S.inventory.strong_bow'),1);assert.equal(r('S.equipment.weapon'),'practice_bow');
+ assert.equal(r('S.bag.find(x=>x.id==="strong_bow").ammo'),3);
+ assert.equal(r('S.found[0].id'),'fur');assert.equal(r('S.ticks'),r('oldTicks'));
+});
