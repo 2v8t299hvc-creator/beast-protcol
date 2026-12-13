@@ -31,3 +31,12 @@ test('a moved, cooled, replaced, depleted, or covered preview cannot spend the s
   assert.equal(run('calls'),0,patch);assert.equal(run('S.equipment.weapon'),'practice_gun',patch);
  }
 });
+test('modification displays both choices together before optional details without hiding the loss of the original',()=>{
+ const r=setup();r('useCharacterFieldSkill()');const m=r('$("modalBody").innerHTML');
+ assert.match(m,/元の武器・個体強化は引き継ぎません/);
+ assert(m.indexOf('元の武器・個体強化は引き継ぎません')<m.indexOf('data-modification-confirm'));
+ assert(m.indexOf('data-modification-confirm')<m.indexOf('data-modification-candidate'));
+ assert(m.indexOf('data-modification-confirm')<m.indexOf('<details class="bp-mod-extra">'));
+ assert.match(m,/装填済みの残弾/);assert.match(m,/累積スタック/);
+ assert.equal(r('calls'),0);
+});
