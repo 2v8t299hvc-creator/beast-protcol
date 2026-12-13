@@ -44,7 +44,7 @@ test('battle recovery takes one action; frozen, stale, or lost encounters cannot
  var before=S.hp,turnTimers=[];syncMatchClock=()=>{};gameSetTimeout=(fn,delay)=>turnTimers.push({fn,delay});`);
  assert.equal(run('rest()'),true);
  assert.equal(run('S.inventory.ration'),2);
- assert.match(run("$('modalBody').innerHTML"),/HP回復.*ラ?ーション ×2 HP＋8/);
+ assert.match(run("$('modalBody').innerHTML"),/HP回復.*ション ×2<\/strong> <span data-recovery-status>HP＋8/);
  assert.match(run("$('modalBody').innerHTML"),/スタミナ回復/);
  run('S.frozenUntil=gameNow()+12000;');
  assert.equal(run("useCombatRecovery('ration')"),undefined);
@@ -69,4 +69,19 @@ test('battle recovery takes one action; frozen, stale, or lost encounters cannot
  run("S.enemy=false;S.recoveryMode=null;S.st=maxSt()-2;");
  assert.equal(run('canOpenCombatRecovery()'),false);
  run('rest();');assert.equal(run("S.recoveryMode"),'stamina');
+});
+
+test('combat recovery puts both groups first and keeps the item name visible during a lock',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];S.equipment={};syncInventory();
+ receive('ration',2);receive('drink',2);S.enemy=true;S.enemyKind='bird';S.enemyPlayerId=null;S.hp=maxHp()-8;S.st=maxSt()-10;S.frozenUntil=gameNow()+4000;`);
+ assert.equal(run('showCombatRecovery()'),true);
+ const html=run("$('modalBody').innerHTML");
+ assert.match(html,/<strong>レーション ×2<\/strong> <span data-recovery-status>凍結 4\.0秒<\/span>/);
+ assert.match(html,/disabled/);
+ assert(html.indexOf('data-recovery-item="ration"')<html.indexOf('回復は1行動'));
+ assert(html.indexOf('data-recovery-item="drink"')<html.indexOf('recoveryContextNotice'));
+ assert.equal(run('S.inventory.ration'),2);
+ assert.equal(run('S.busy'),false);
 });
