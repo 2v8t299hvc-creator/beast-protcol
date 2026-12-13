@@ -108,3 +108,29 @@ test('battle recovery shows the best effective points first, with no item consum
  assert.equal(run('S.inventory[weak]'),1);
  assert.equal(run('S.busy'),false);
 });
+
+test('the named combat shortcut uses a lone recovery type in one click and preserves the turn lock',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];syncInventory();
+ receive('ration',2);S.enemy=true;S.enemyKind='bird';S.enemyPlayerId=null;S.hp=maxHp()-8;
+ var before=S.hp,turnTimers=[];syncMatchClock=()=>renderRecoveryMode();gameSetTimeout=(fn,delay)=>turnTimers.push({fn,delay});renderRecoveryMode();`);
+ assert.match(run("$('restBtn').textContent"),/レーション HP＋8/);
+ assert.equal(run('rest()'),true);
+ assert.equal(run('S.hp-before'),8);assert.equal(run('S.inventory.ration'),1);
+ assert.equal(run("$('back').classList.contains('on')"),false);assert.equal(run('S.busy'),true);
+ assert.equal(run('rest()'),false);assert.equal(run('S.inventory.ration'),1);
+ assert.equal(run('turnTimers[0].delay'),1000);
+ run('turnTimers[0].fn()');
+ assert.equal(run('S.busy'),false);assert.equal(run("$('restBtn').disabled"),true);
+});
+test('stale direct use never spends anything; multiple types still open the recovery menu',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];syncInventory();receive('ration',2);
+ S.enemy=true;S.enemyKind='bird';S.enemyPlayerId=null;S.hp=maxHp()-8;renderRecoveryMode();`);
+ run('S.actionToken++;');assert.equal(run('rest()'),false);assert.equal(run('S.inventory.ration'),2);
+ run('receive("drink",1);S.st-=8;renderRecoveryMode()');
+ assert.equal(run('rest()'),true);assert.equal(run('S.inventory.ration'),2);
+ assert.match(run("$('modalBody').innerHTML"),/HP回復.*スタミナ回復/s);
+});
