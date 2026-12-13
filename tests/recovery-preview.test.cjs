@@ -85,3 +85,26 @@ test('combat recovery puts both groups first and keeps the item name visible dur
  assert.equal(run('S.inventory.ration'),2);
  assert.equal(run('S.busy'),false);
 });
+
+test('battle recovery shows the best effective points first, with no item consumed until the tap',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];S.equipment={};syncInventory();
+ const hpOptions=Object.keys(RECOVERY_ITEMS).filter(id=>RECOVERY_ITEMS[id].group==='hp')
+  .sort((a,b)=>recoveryAmount(S,a)-recoveryAmount(S,b));
+ var weak=hpOptions[0], strong=hpOptions.at(-1), m=actorMax(S,'hp'), ord=()=>Array.from($('modalBody').innerHTML.matchAll(/data-recovery-item="([^"]+)"/g),r=>r[1]).join(',');
+ receive(weak,1);receive(strong,1);receive('drink',1);
+ S.enemy=true;S.enemyKind='bird';S.enemyPlayerId=null;S.hp=1;S.st=maxSt()-10;
+ var before=S.hp;`);
+ assert(run('showCombatRecovery()'));
+ assert.equal(run('ord()'),run("[strong,weak,'drink'].join(',')"));
+ assert.equal(run('S.hp'),run('before'));
+ assert.equal(run('S.inventory[strong]'),1);
+ // Incoming damage/healing only updates the displayed number; no buttons jump.
+ run('S.hp=m-1;renderRecoveryCooldowns();');
+ assert.equal(run('ord()'),run("[strong,weak,'drink'].join(',')"));
+ assert(run('showCombatRecovery()'));
+ assert.equal(run('ord()'),run("[weak,strong,'drink'].join(',')"));
+ assert.equal(run('S.inventory[weak]'),1);
+ assert.equal(run('S.busy'),false);
+});
