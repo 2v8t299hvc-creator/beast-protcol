@@ -107,3 +107,23 @@ test('a recent ordinary hit is compared only with the current observed snapshot 
  run("S.dealtHits[enemy.id].observedBasic=true;invalidateLocationSight(S);");
  assert.equal(run('observedOwnHit(enemy,n+1)'), '');
 });
+
+test('shown damage comes before optional comparison and stays open as effects tick',()=>{
+ const {run,context}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';S.hp=120;S.equipment={};S.busy=false;var enemy=comActors[0];enemy.place=S.place;
+ var n=gameNow();enemy.frozenUntil=n+2000;discoverOpponent(enemy);
+ S.dealtHits={[enemy.id]:{area:S.place,visit:S.locationVersion||0,at:n,damage:10,observedBasic:true,weapon:null,type:actorWeaponType(S)}};
+ showEnemyStatus();`);
+ const html=run("$('modalBody').innerHTML");
+ assert.match(html,/直近に与えた攻撃.*?<details class="bp-observed-note" data-observed-note>/s);
+ assert.doesNotMatch(html,/<details class="bp-observed-note"[^>]*\bopen\b/);
+ let writes=0,mark={open:true},value='';
+ const panel={get innerHTML(){return value;},set innerHTML(next){value=next;writes++;mark={open:false};},
+   querySelector(){return value.includes('data-observed-note')||writes===0?mark:null;}};
+ context.document.querySelector=s=>s==='#modalBody #observedCombatDetails'?panel:null;
+ run('refreshEnemyStatus(n+1000);');assert.equal(mark.open,true);assert.equal(writes,1);
+ run('refreshEnemyStatus(n+1000);');assert.equal(writes,1);
+ run('refreshEnemyStatus(n+2000);');assert.equal(mark.open,true);assert.equal(writes,2);assert.doesNotMatch(value,/凍結/);
+ run('clearPlayerEncounter();refreshEnemyStatus(n+2100);');assert.doesNotMatch(value,/残りHP/);
+});

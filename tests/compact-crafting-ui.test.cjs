@@ -34,7 +34,7 @@ test('compact bag exposes direct equip, compare, and area-specific drop for each
 
 test('regular crafting keeps the named action visible while materials, source lookups and goals stay available on request',()=>{
  const {run}=harness();
- run("startSelectedCharacter();S.equipment.weapon='glove';receive('scissors',1);showCraft('weapon','fist')");
+ run("startSelectedCharacter();S.bag=[];syncInventory();S.equipment.weapon='glove';receive('scissors',1);showCraft('weapon','fist')");
  const row=run("craftRecipeHTML(recipes.find(r=>r.id==='reinforced'),'list')");
  assert.match(unfolded(row),/data-request-craft="reinforced".*?装備中の.*を使って製作/);
  assert.doesNotMatch(unfolded(row),/bp-craft-materials|bp-pin-recipe/);
