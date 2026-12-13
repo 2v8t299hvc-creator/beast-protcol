@@ -135,3 +135,30 @@ test('full-bag derived crafting returns to the source and provides the new gear 
  assert.equal(run('S.equipmentEffects.weapon.durability'),10);
  assert.equal(run('S.bag.find(x=>x.id==="steel_hammer").effects.durability'),2);
 });
+
+test('the bag recipe receipt equips exactly the newly made weapon, and keeps the broader material list',()=>{
+ const run=wornFixture();
+ run("showRecipesFor('steel');requestCraft('steel_hammer','wood_hammer')");
+ assert.match(run("$('modalTitle').textContent"),/鋼鉄.*製作/);
+ assert.equal(run('derivedRecipeEquipmentOnly'),false);
+ assert.match(run("$('modalBody').innerHTML"),/完成：.*data-craft-equip/s);
+ assert.equal(run('S.equipment.weapon'),null);
+ run('equipCraftedGear(craftedEquipOffer.ticket)');
+ assert.equal(run('S.equipment.weapon'),'steel_hammer');
+ assert.equal(run('S.inventory.steel_hammer||0'),0);
+});
+test('making room from a bag recipe keeps its source on cancel and after crafting',()=>{
+ const run=wornFixture();
+ run(`S.bag=[{id:'steel',count:2},...['water','wood','cloth','stone','fur'].map(id=>({id,count:1}))];syncInventory();showRecipesFor('steel'); var original=JSON.stringify(S.bag);
+ openCraftSpace(r.id);returnCraftSpace(craftSpaceChoice.ticket);`);
+ assert.equal(run('derivedRecipeSource'),'steel');
+ assert.equal(run('derivedRecipeEquipmentOnly'),false);
+ assert.equal(run('JSON.stringify(S.bag)'),run('original'));
+ run('openCraftSpace(r.id);var ticket=craftSpaceChoice.ticket;confirmCraftSpace(ticket,1);confirmCraftSpace(ticket,1)');
+ assert.equal(run('derivedRecipeSource'),'steel');
+ assert.equal(run('S.inventory.steel'),1);
+ assert.equal(run('S.inventory.steel_hammer'),1);
+ assert.equal(run('S.found[0].id'),'water');
+ assert.equal(run('S.equipment.weapon'),null);
+ assert.match(run("$('modalBody').innerHTML"),/完成：.*data-craft-equip/s);
+});
