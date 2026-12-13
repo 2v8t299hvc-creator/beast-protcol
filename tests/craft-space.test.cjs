@@ -91,3 +91,27 @@ test('space choices and material-use warning precede the optional help',()=>{
  const card=run('craftRecipeHTML(r)');
  assert.ok(card.indexOf('data-craft-space=')<card.indexOf('bp-craft-materials'));
 });
+
+test('derived crafting offers only the newly created gear, with no automatic equip or stale button',()=>{
+ const run=wornFixture();
+ run("receive('steel_hammer',1,{effects:{durability:2}});showEquipment();showRecipesFor('wood_hammer',true);requestCraft('steel_hammer','wood_hammer')");
+ assert.match(run('$("modalBody").innerHTML'),/完成：.*data-craft-equip=.*装備する/);
+ assert.equal(run('S.equipment.weapon'),null);
+ assert.equal(run('S.inventory.steel_hammer'),2);
+ run('var ticket=craftedEquipOffer.ticket;equipCraftedGear(ticket+1)');
+ assert.equal(run('S.equipment.weapon'),null);
+ run('equipCraftedGear(ticket)');
+ assert.equal(run('S.equipment.weapon'),'steel_hammer');assert.equal(run('S.equipmentEffects.weapon.durability'),10);
+ assert.equal(run('S.bag.find(x=>x.id==="steel_hammer").effects.durability'),2);
+ run('equipCraftedGear(ticket)');
+ assert.equal(run('S.equipmentEffects.weapon.durability'),10);
+});
+test('the crafted gear shortcut does not act after navigation, inventory change, or mid-action',()=>{
+ for(const change of ["closeModal();showEquipment()", "takeFromBag('steel_hammer',1);receive('steel_hammer',1)", "S.busy=true", "S.place='医療区画'"]){
+  const run=wornFixture();
+  run("showRecipesFor('wood_hammer',true);requestCraft('steel_hammer','wood_hammer');var ticket=craftedEquipOffer.ticket");
+  run(change);run('equipCraftedGear(ticket)');
+  assert.equal(run('S.equipment.weapon'),null,change);
+  assert.equal(run('S.inventory.steel_hammer'),1,change);
+ }
+});
