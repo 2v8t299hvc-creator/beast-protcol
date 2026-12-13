@@ -42,3 +42,13 @@ test('regular crafting keeps the named action visible while materials, source lo
  assert.match(row,/setCraftTarget\('reinforced'\)/);
  assert.match(run("craftRecipeHTML(recipes.find(r=>r.id==='iron_knuckle'),'list')"),/不足素材 2種/);
 });
+
+test('equipment-derived recipes keep the one-press craft action outside optional details',()=>{
+ const {run}=harness();
+ run("startSelectedCharacter();S.bag=[{id:'steel',count:1}];syncInventory();S.equipment.weapon='wood_hammer';showRecipesFor('wood_hammer',true)");
+ const body=run("$('modalBody').innerHTML");
+ assert.match(body,/bp-derived-craft.*data-craft-simple/s);
+ assert.match(unfolded(body),/data-request-craft="steel_hammer".*装備中の.*を使って製作/s);
+ assert.doesNotMatch(unfolded(body),/bp-craft-materials|bp-pin-recipe/);
+ assert.match(body,/<summary>素材・詳細<.*showMaterialSource\('steel'/s);
+});
