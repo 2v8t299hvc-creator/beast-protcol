@@ -115,3 +115,23 @@ test('the crafted gear shortcut does not act after navigation, inventory change,
   assert.equal(run('S.inventory.steel_hammer'),1,change);
  }
 });
+
+test('full-bag derived crafting returns to the source and provides the new gear as a direct choice',()=>{
+ const run=wornFixture();
+ run(`S.bag=[{id:'steel',count:2},{id:'steel_hammer',count:1,effects:{durability:2}},...['water','wood','cloth','stone'].map(id=>({id,count:1}))];syncInventory();
+ showRecipesFor('wood_hammer',true);var original=JSON.stringify(S.bag);
+ openCraftSpace(r.id);var first=craftSpaceChoice.ticket;returnCraftSpace(first);`);
+ assert.equal(run('derivedRecipeSource'),'wood_hammer');
+ assert.equal(run('JSON.stringify(S.bag)'),run('original'));
+ run('openCraftSpace(r.id);var second=craftSpaceChoice.ticket;confirmCraftSpace(second,2);confirmCraftSpace(second,2)');
+ assert.equal(run('derivedRecipeSource'),'wood_hammer');
+ assert.equal(run('S.equipment.weapon'),null);
+ assert.equal(run('S.inventory.steel_hammer'),2);
+ assert.equal(run('S.inventory.steel'),1);
+ assert.equal(run('S.found[0].id'),'water');
+ assert.match(run("$('modalBody').innerHTML"),/data-craft-equip=.*装備する/);
+ run('equipCraftedGear(craftedEquipOffer.ticket)');
+ assert.equal(run('S.equipment.weapon'),'steel_hammer');
+ assert.equal(run('S.equipmentEffects.weapon.durability'),10);
+ assert.equal(run('S.bag.find(x=>x.id==="steel_hammer").effects.durability'),2);
+});
