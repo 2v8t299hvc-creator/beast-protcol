@@ -31,6 +31,7 @@ test('a threatened player can inspect a safe retreat without dropping contact, t
  assert.match(run("$('modalBody').innerHTML"),/confirmClosureRetreat\('海岸区画'\)" disabled/);
  run("confirmClosureRetreat('山岳区画');var id=closureRetreatContact(), cost=movementCostBreakdown(S)");
  assert.match(run("$('modalBody').innerHTML"),/撤退して移動する/);
+ assert.match(run("$('modalBody').innerHTML"),/次の封鎖後も開く[\s\S]*スタミナ −[\s\S]*撤退して移動する[\s\S]*地図に戻る[\s\S]*発見の記録を消します/);
  eq("S.enemyPlayerId",run('enemy.id'));eq('S.st',50);eq("S.place",'森林区画');
  run("showMap(false)");eq('S.enemy',true);eq("matchStats(S).moves||0",0);
  run("move('山岳区画',false,id)");
