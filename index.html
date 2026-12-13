@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.88"><title>BEAST PROTOCOL | 試作 v1.91</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.88"><title>BEAST PROTOCOL | 試作 v1.92</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -29,6 +29,7 @@
 .bp-region-footer{flex-wrap:wrap;row-gap:2px}.bp-region-footer .bp-target-map-hint{flex-basis:100%;font-size:9px;line-height:1.1}
 .bp-pin-recipe{background:#283a50;border-color:#788da6}.bp-pin-recipe.pinned{background:#6a481c;border-color:#e7b667;color:#ffe4a9}
 #craftTargetBtn{display:flex;flex:1.3;min-height:0;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px;overflow:hidden}#craftTargetBtn small{font-size:9px;line-height:1.1}#craftTargetBtn span{font:inherit;display:inline;line-height:inherit}#craftTargetSummary{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;font-size:clamp(8px,.95vw,10px);line-height:1.1}#craftTargetBtn.ready{border-color:#78d6a0;color:#bcf2cc}
+.bp-goal-title{margin:0;line-height:1.3;color:#ffe5ac}.bp-goal-front{display:grid;gap:6px}.bp-goal-front button,.bp-goal-more>summary{min-height:44px}.bp-goal-front .bp-craft-summary{display:none}.bp-goal-front .bp-craft-card{gap:4px}.bp-goal-more>summary{cursor:pointer;align-content:center;color:#f2dfa4}.bp-goal-more[open]{margin-top:3px}.bp-goal-front .bp-goal-map{width:100%;text-align:left;padding-inline:9px}.bp-goal-more .bp-target-material{margin-block:5px}
 .bp-target-panel{display:flex;flex-direction:column;gap:10px}.bp-target-actions{display:flex;flex-wrap:wrap;gap:6px}.bp-target-actions button{flex:1;min-height:32px;padding:5px 9px}.bp-target-note{margin:0;color:#becedf;font-size:12px;line-height:1.5}.bp-target-material{display:grid;grid-template-columns:auto 1fr;gap:5px 9px;align-items:start;padding:9px;border:1px solid #52677d;border-radius:9px;background:#152334}.bp-target-material>button{grid-column:1/-1;padding:6px}.bp-target-material strong{display:block}.bp-target-sources{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;font-size:11px}.bp-target-source{padding:3px 5px;border-radius:5px;background:#2b4054}.bp-target-source.current{border:1px solid #8fd9ba}.bp-target-source.blocked{color:#a9aeb8;text-decoration:line-through;opacity:.7}.bp-target-source.warning{color:#ffd28d}.bp-target-complete{padding:10px;border:1px solid #67bb8b;border-radius:8px;background:#1b4935;color:#ccf5da}.bp-target-panel h3{margin:5px 0;font-size:15px}.bp-target-map-hint{color:#ffe0a3!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 
 #craftTargetContent{font-size:12px;line-height:1.4}#craftTargetContent .bp-craft-info strong{font-size:13px}#craftTargetContent .bp-target-panel h3{font-size:13px}#craftTargetContent .bp-rarity-name{font:inherit;display:inline}.bp-craft-card>button.bp-pin-recipe{min-height:25px;font-size:11px}
@@ -7688,27 +7689,36 @@ function craftTargetBodyHTML(plan=craftTargetPlan()){
  const missing=Object.entries(plan.missing);
  const materialHTML=(id,count)=>'<div class="bp-target-material">'+itemIconHTML(id)+'<div><strong>'+escapeCorpseText(names[id]||id)+(count?' ×'+count:'')+'</strong><div class="bp-target-sources">'+craftTargetSourceHTML(id)+'</div></div><div class="bp-target-material-actions"><button onclick="showMaterialSource(\''+id+'\',\''+plan.id+'\')">⌕ 入手方法・レシピ</button>'+(craftTargetSources(id).areas.length?'<button type="button" class="bp-source-map-jump" aria-label="'+escapeCorpseText(names[id]||id)+'を地図で探す" onclick="openCraftMaterialMap(\''+id+'\',\''+plan.id+'\')">📍 地図で探す</button>':'')+'</div></div>';
  const direct=plan.steps.filter(r=>r.id!==plan.id&&plan.needed[r.id]>actorOwned(S,r.id)&&(craftTargetSources(r.id).areas.length||craftTargetSources(r.id).drones.length));
- return '<div class="bp-target-panel"><div class="bp-target-actions"><button onclick="showCraft()">🔧 別の目標を選ぶ</button><button onclick="clearCraftTarget()">📌 ピン留め解除</button><button onclick="showMap()">📍 地図で探す</button></div>'+
- (plan.owned?'<div class="bp-target-complete">✓ '+escapeCorpseText(names[plan.id])+'を所持中です（装備・バッグ合計 '+plan.owned+'個）。</div>':'<p class="bp-target-note">完成品1個が目標。バッグと装備中の素材を差し引き、製作個数も考慮して計算します。</p>')+
- craftRecipeHTML(plan.recipe)+
- (!plan.owned&&plan.ready.length&&plan.ready[0].id!==plan.id?'<h3>🔧 今作れる中間素材</h3><div class="craft bp-craft-list">'+plan.ready.slice(0,3).map(craftRecipeHTML).join('')+'</div>':'')+
- (plan.capacity.length?'<h3>🎒 空きができれば作れる中間素材</h3><div class="craft bp-craft-list">'+plan.capacity.slice(0,3).map(craftRecipeHTML).join('')+'</div>':'')+
- (!plan.owned?'<h3>📦 この製作ルートで不足する基礎素材</h3>'+(missing.length?missing.map(([id,n])=>materialHTML(id,n)).join(''):'<p class="bp-target-note">このルートの基礎素材は揃っています。上の製作欄で次の工程を確認してください。</p>')+
- (direct.length?'<h3>🔎 直接入手して製作を省ける中間素材</h3><p class="bp-target-note">拾うと、その素材より先の必要数が減ります。</p>'+direct.map(r=>materialHTML(r.id,0)).join(''):''):'')+
- '<p class="bp-target-note">区画名は通常配置の候補です。封鎖と、自分が探索で確認した物資切れを表示します。今の在庫は不明です。</p></div>';
+ const front=plan.ready[0]||(!plan.owned&&craftReadiness(plan.recipe)==='capacity'?plan.recipe:null);
+ const next=front&&front.id!==plan.id?'<p class="bp-target-note">今作れる中間素材</p>':'';
+ const frontHTML=front?next+craftRecipeHTML(front,true):'';
+ return '<div class="bp-target-panel"><div class="bp-goal-front"><h3 class="bp-goal-title">'+escapeCorpseText(names[plan.id])+'</h3>'+
+ (plan.owned?'<div class="bp-target-complete">✓ 所持中 ×'+plan.owned+'</div>':frontHTML)+
+ (!plan.owned&&(!front||front.id!==plan.id)?'<button type="button" class="bp-goal-map" onclick="showMap()">📍 不足素材を地図で探す</button>':'')+'</div>'+
+ '<details class="bp-goal-more" id="craftTargetDetails"><summary>素材・ほかの工程'+(missing.length?'（基礎素材 '+missing.length+'種不足）':'')+'</summary>'+
+ (front?.id!==plan.id?craftRecipeHTML(plan.recipe):'')+
+ (front&&plan.ready.some(r=>r.id!==front.id)?'<h3>🔧 ほかに作れる中間素材</h3><div class="craft bp-craft-list">'+plan.ready.filter(r=>r.id!==front.id).slice(0,2).map(r=>craftRecipeHTML(r)).join('')+'</div>':'')+
+ (plan.capacity.length?'<h3>🎒 空きができれば作れる中間素材</h3><div class="craft bp-craft-list">'+plan.capacity.slice(0,3).map(r=>craftRecipeHTML(r)).join('')+'</div>':'')+
+ (!plan.owned?'<h3>📦 このルートで不足する基礎素材</h3>'+(missing.length?missing.map(([id,n])=>materialHTML(id,n)).join(''):'<p class="bp-target-note">基礎素材は揃っています。</p>')+
+ (direct.length?'<h3>🔎 直接入手して製作を省ける中間素材</h3>'+direct.map(r=>materialHTML(r.id,0)).join(''):''):'')+
+ '<p class="bp-target-note">区画は通常配置の候補です。今の在庫は不明です。</p></details>'+
+ '<details class="bp-goal-more" id="craftTargetManage"><summary>目標を変更・解除</summary><div class="bp-target-actions"><button onclick="showCraft()">別の目標を選ぶ</button><button onclick="clearCraftTarget()">ピン留め解除</button></div></details></div>';
 }
 function showCraftTarget(){
  if(S.pendingFound)return toast('発見したアイテムの取得・保留を先に選んでください');
  modal('📌 製作目標','<div id="craftTargetContent">'+craftTargetBodyHTML()+'</div>');craftTargetView=true;craftTargetRenderKey='';
  const container=document.querySelector('.modal');if(container)container.scrollTop=0;
 }
+const CRAFT_TARGET_DETAILS=['craftTargetDetails','craftTargetManage','craftTargetRecipeDetails'];
+function craftTargetOpenDetails(){return CRAFT_TARGET_DETAILS.filter(id=>$(id)?.open===true)}
+function restoreCraftTargetDetails(ids){for(const id of ids){const el=$(id);if(el)el.open=true}}
 function renderCraftTarget(){
  const plan=craftTargetPlan(),button=$('craftTargetBtn'),summary=$('craftTargetSummary');if(!button||!summary)return;
  summary.textContent=plan?(plan.owned?'✓ ':plan.ready.some(r=>r.id===plan.id)?'製作可：':'')+names[plan.id]:'未設定';
  button.title=plan?'製作目標：'+names[plan.id]+'／'+(plan.owned?'完成品を所持中':'不足する基礎素材 '+Object.keys(plan.missing).length+'種類'):'製作目標を選ぶ';
  button.classList.toggle('ready',!!plan&&(plan.owned>0||plan.ready.some(r=>r.id===plan.id)));
  const key=JSON.stringify([S.craftTarget,S.bag.map(x=>[x.id,x.count]),S.inventory,S.equipment,S.place,matchClock?.blocked,nextClosingAreas(),[...observedDryAreas]]);
- if(craftTargetView&&key!==craftTargetRenderKey){const content=$('craftTargetContent');if(content){content.innerHTML=craftTargetBodyHTML(plan);hydrateItemArt();colorItemNames(content)}}
+ if(craftTargetView&&key!==craftTargetRenderKey){const content=$('craftTargetContent');if(content){const open=craftTargetOpenDetails();content.innerHTML=craftTargetBodyHTML(plan);restoreCraftTargetDetails(open);hydrateItemArt();colorItemNames(content)}}
  craftTargetRenderKey=key;
 }
 // The same consumption/stack rules decide which single slot can make room.
@@ -7771,7 +7781,8 @@ function confirmCraftSpace(ticket,index){
  placeBagStack(row.stack);addLog(r.name+'を製作した！ (+'+craftXp+'XP)');refresh();
  returnCraftSpace(ticket);toast('🔧 '+r.name+'完成！');
 }
-function craftRecipeHTML(r){
+function craftRecipeHTML(r,compact=false){
+ compact=compact===true;
  const readiness=craftReadiness(r),ok=readiness==='ready',full=readiness==='capacity';
  const worn=ok||full?craftWornInputs(r):[],wornNames=worn.map(({id})=>escapeCorpseText(names[id])).join('・');
  const materials=Object.entries(r.need).map(([id,need])=>{
@@ -7779,13 +7790,16 @@ function craftRecipeHTML(r){
   const enough=owned>=need;
   return `<button type="button" class="bp-craft-material ${enough?'enough':'missing'} bp-material-help" onclick="showMaterialSource('${id}','${r.id}')" title="${names[id]}の入手方法">${itemIconHTML(id)}<span class="bp-craft-material-name">${names[id]}</span><span class="bp-craft-count">${owned}/${need}　⌕</span></button>`;
  }).join('');
- return `<div class="recipe bp-craft-card" data-recipe-id="${r.id}">
+ return `<div class="recipe bp-craft-card" data-recipe-id="${r.id}"${compact?' data-goal-compact':''}>
   <div class="bp-craft-head">${itemIconHTML(r.id)}<div class="bp-craft-info"><strong>${r.name}${craftOutputCount(S,r)>1?' ×'+craftOutputCount(S,r):''}</strong><span class="bp-craft-summary">${escapeCorpseText(itemQuickSummary(r.id))}</span></div><span class="bp-craft-status ${ok?'ready':'locked'}">${ok?'製作可能':full?'完成品が入らない':'素材が不足'}</span></div>
   ${ok?`<button data-request-craft="${r.id}" onclick="requestCraft('${r.id}','${craftWornIds(worn)}')">🔧 ${worn.length?'装備中の'+wornNames+'を使って製作':'製作する'}</button>`:''}
-  <div class="bp-craft-materials">${materials}</div>
+  ${compact?'':`<div class="bp-craft-materials">${materials}</div>`}
   ${full?`<p class="small">完成品を入れる空きがありません。</p>${canUseCraftSpace()&&craftSpaceOptions(r).length?`<button type="button" data-craft-space="${r.id}" onclick="openCraftSpace('${r.id}')">🎒 1枠空けて製作</button>`:''}<button onclick="showBag()">🎒 所持品を見る</button>`:''}
+  ${compact?'<details class="bp-goal-more" id="craftTargetRecipeDetails"><summary>この工程の素材</summary>':''}
+  ${compact?`<div class="bp-craft-materials">${materials}</div>`:''}
   ${recipes.some(next=>Object.hasOwn(next.need,r.id))?`<button class="bp-related-link" onclick="focusRelatedRecipe(\'${r.id}\')">↗ 関連製作へ</button>`:'' }
   <button class="bp-pin-recipe ${S.craftTarget===r.id?'pinned':''}" onclick="setCraftTarget('${r.id}')">${S.craftTarget===r.id?'📌 製作目標を確認':'📌 製作目標にする'}</button>
+  ${compact?'</details>':''}
  </div>`;
 }
 // Recipe subcategories are independent of rarity and can be extended as new items arrive.
@@ -7818,7 +7832,7 @@ function refreshMaterialSourceAreas(){
 }
 function showMaterialSource(id,fromRecipe){
  const modalEl=document.querySelector('.modal');
- materialSourceReturn={title:$('modalTitle').textContent,html:$('modalBody').innerHTML,scroll:modalEl?.scrollTop||0,fromRecipe,craftTarget:craftTargetView};
+ materialSourceReturn={title:$('modalTitle').textContent,html:$('modalBody').innerHTML,scroll:modalEl?.scrollTop||0,fromRecipe,craftTarget:craftTargetView,open:craftTargetView?craftTargetOpenDetails():[]};
  activeMaterialSource=id;
  const makers=recipes.filter(r=>r.id===id);
  const specialSource=id==='dragon_scale'?'<p>ドラゴン型ドローンの討伐報酬。セクション5開始時にはランダムな解放区画にも1個だけ配置されます。</p>':id==='drago_core'?'<p>逆鱗＋放電装置で製作します。</p>':'';
@@ -7832,7 +7846,7 @@ function openMaterialRecipe(id){
 }
 function returnFromMaterialSource(){
  const state=materialSourceReturn;if(!state)return;
- materialSourceReturn=null;activeMaterialSource=null;if(state.craftTarget)showCraftTarget();else modal(state.title,state.html);
+ materialSourceReturn=null;activeMaterialSource=null;if(state.craftTarget){showCraftTarget();restoreCraftTargetDetails(state.open)}else modal(state.title,state.html);
  const container=document.querySelector('.modal');if(container)container.scrollTop=state.scroll;
 }
 let craftOrigin=null;
@@ -7840,7 +7854,8 @@ function currentCraftScroll(){return document.querySelector('.modal')?.scrollTop
 function refreshCraftCards(){
  document.querySelectorAll('[data-recipe-id]').forEach(el=>{
   const r=recipes.find(x=>x.id===el.dataset.recipeId);if(!r)return;
-  const replacement=document.createElement('div');replacement.innerHTML=craftRecipeHTML(r);
+  const replacement=document.createElement('div');const compact=el.hasAttribute("data-goal-compact"),open=compact&&el.querySelector("details")?.open;replacement.innerHTML=craftRecipeHTML(r,compact);
+  if(open)replacement.querySelector("details").open=true;
   el.replaceWith(replacement.firstElementChild);
  });
 }
