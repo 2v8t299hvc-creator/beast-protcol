@@ -14,6 +14,10 @@ test('map shows last normal source if a missing recipe input has nowhere open af
  assert(r(`notice().some(x=>x.id==='cell'&&x.areas.join('')===sources.at(-1))`));
  r(`showMap(false);var html=$('modalBody').innerHTML`);
  assert(r(`html.includes('id="mapLastMaterial"')&&html.includes('在庫は不明')&&html.includes(sources.at(-1))`));
+ assert(r(`html.includes('次の封鎖で探索候補を失う素材') &&
+    /<details class="bp-map-guidance">/.test(html) &&
+    html.indexOf('bp-map-urgent-short')<html.indexOf('<details class="bp-map-guidance">') &&
+    html.indexOf('id="mapLastMaterial"')<html.indexOf('</details>')`));
  assert.equal(r(`(html.match(/onclick="move/g)||[]).length`),18);
  r(`var before=JSON.stringify([S.bag,S.hp,S.st,S.place,notice()]);for(const obj of Object.values(regionObjects).flat())obj.taken=true;showMap(false)`);
  assert(r(`before===JSON.stringify([S.bag,S.hp,S.st,S.place,notice()])&&html===$('modalBody').innerHTML`));
