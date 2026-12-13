@@ -65,6 +65,7 @@ function rationFixture(){
 test('fatal closure retreat offers ordinary recovery without committing the movement',()=>{
  const run=rationFixture(),eq=(a,b)=>assert.equal(run(a),b,a);
  assert.match(run("$('modalBody').innerHTML"),/id="mapMoveRecovery"/);
+ assert.match(run("$('modalBody').innerHTML"),/残りHP 2 に対して HP 5 消費[\s\S]*id="mapMoveRecovery"[\s\S]*回復は1行動。戦闘は続きます。/);
  assert.doesNotMatch(run("$('modalBody').innerHTML"),/移動して脱落/);
  eq("prompt.choices.map(x=>x.id).join(',')",'stamina_soup,garlic');eq('moveRecoveryOptions().length',0);
  run('useMoveRecovery(prompt.token,i)');
