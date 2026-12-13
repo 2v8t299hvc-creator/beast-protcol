@@ -68,3 +68,22 @@ assert(run('evaluateCombat(a,t,now).incoming>=135'));
 assert.notEqual(run('evaluateCombat(a,t,now).projectedDamage'),viewBefore.projectedDamage);
 assert.equal(run('evaluateCombat(a,t,now+32000).incoming'),viewBefore.incoming);
 console.log('PASS: hidden weapon growth, current magazine, stock and SS rank never change base visible enemy estimate; observed damage expires normally.');
+
+// Before searching, choose the best food that meets the existing 80% rule.
+// The rejected steak used to hide a perfectly usable second choice.
+function finalMeal(missing,foods=['garlic_steak','ajillo'],extra=''){
+ prepared();
+ run(`matchClock.competitive=true;matchClock.section=9;matchClock.blocked=Object.keys(regionStock).filter(area=>area!==a.place);
+ a.hp=actorMax(a,'hp')-${missing};a.damageNotice={area:a.place,at:1000000};a.bag=${JSON.stringify(foods)}.map(id=>({id,count:1}));syncInventory(a);
+ var mealHp=a.hp, stamina=a.st, mealSearches=a.matchStats.searches||0;${extra};stepCom(a,1000000);`);
+}
+finalMeal(114);
+eq('a.hp-mealHp',70);eq('a.inventory.ajillo||0',0);eq('a.inventory.garlic_steak',1);
+eq('a.matchStats.searches||0',run('mealSearches'));eq('a.st',run('stamina'));eq('a.opponent',null);
+eq('a.matchStats.recoveryItems',1);
+run('stepCom(a,1003000)');eq('a.matchStats.searches',run('mealSearches+1'));
+finalMeal(120);eq('a.hp-mealHp',120);eq('a.inventory.ajillo',1);eq('a.inventory.garlic_steak||0',0);
+for(const [missing,foods,extra] of [[114,['garlic_steak'],''],[55,['garlic_steak','ajillo'],''],[114,['garlic_steak','ajillo'],'a.frozenUntil=1010000'],[114,['garlic_steak','ajillo'],'a.recoveryReadyAt.hp=1010000']]){
+ finalMeal(missing,foods,extra);eq('a.hp-mealHp',0);eq('a.inventory.garlic_steak',1);eq('a.matchStats.searches',run('mealSearches+1'));
+}
+console.log('PASS: final-area COM selects food that meets the waste rule, spends exactly one turn, respects freeze and cooldown, and preserves ordinary search.');
