@@ -12,7 +12,10 @@ const fixture=()=>{
  return {run,eq:(s,v)=>assert.equal(run(s),v,s)};
 };
 test('swap after a discovery without another search; conserve the exact item and continue the queue',()=>{
- const {run,eq}=fixture();assert.match(run("$('modalBody').innerHTML"),/持ち物と入れ替える/);
+ const {run,eq}=fixture(),list=run("$('modalBody').innerHTML");
+ assert.match(list,/<div class="bp-discovery-actions"><button[^>]*class="bp-discovery-take" data-discovery-exchange[^>]*>持ち物と入れ替える/);
+ assert.doesNotMatch(list,/decideDiscoveredItem\(\d+,true\)/);
+ assert.doesNotMatch(list,/バッグに空きがありません/);
  run('openDiscoveryExchange(token);var first=discoveryExchange.ticket, stamina=S.st, ticks=S.ticks;');
  assert.match(run("$('modalBody').innerHTML"),/練習用の弓.*〔3\/20〕.*耐久4/);
  run('showDiscovery();confirmDiscoveryExchange(first,0)');
