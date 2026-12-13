@@ -48,7 +48,7 @@ function wornFixture(){
 }
 test('a named button crafts directly from equipped gear and rechecks live availability',()=>{
  const run=wornFixture();
- run('showEquipment();');assert.match(run('$("modalBody").innerHTML'),/派生装備/);
+ run('showEquipment();');assert.match(run('$("modalBody").innerHTML'),/data-equip-craft/);
  run("showRecipesFor('wood_hammer',true)");
  const html=run('$("modalBody").innerHTML');
  assert.match(html,/data-request-craft="steel_hammer" onclick="requestCraft\('steel_hammer','wood_hammer'\)">🔧 装備中の.*を使って製作/);
