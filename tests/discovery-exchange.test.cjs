@@ -119,3 +119,14 @@ test('full-gear comparison can enter exchange once, without another search or ch
  assert.equal(r('S.bag.find(x=>x.id==="strong_bow").ammo'),3);
  assert.equal(r('S.found[0].id'),'fur');assert.equal(r('S.ticks'),r('oldTicks'));
 });
+
+test('an exchange choice from a replaced panel cannot discard or collect an item',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=1;matchClock.competitive=false;matchClock.sectionEndsAt=gameNow()+300000;S.place='森林区画';
+   S.bag=['fur','cloth','wire','wood','stone','steak'].map(id=>({id,count:1}));syncInventory();
+   addFound({id:'handgun',area:S.place,ammo:3});var token=discoveryChoiceToken(S.pendingFound);
+   openDiscoveryExchange(token);var t=discoveryExchange.ticket, keep=JSON.stringify([S.bag,S.found,S.pendingFound,S.ticks,S.st]);`);
+ assert.match(run("$('modalBody').innerHTML"),/発見品へ戻る.*と交換/);
+ run("showStock();confirmDiscoveryExchange(t,0)");
+ assert.equal(run("JSON.stringify([S.bag,S.found,S.pendingFound,S.ticks,S.st])"),run("keep"));
+});
