@@ -102,7 +102,7 @@ test('the last loaded shot is an optional save-or-spend decision, even in a full
  assert(run("$('combatFallbackBtn').hidden"));
  assert(!run("$('combatReloadBtn').hidden"));
  run("S.bag.pop();S.bag.push(lastStack);syncInventory();renderCombat();showCombatFallback()");
- assert.match(run("$('modalBody').innerHTML"),/残り1発.*そのまま撃つ/);
+ assert.match(run("$('modalBody').innerHTML"),/残り1発｜今の装備で攻撃：銃/);
  run('closeModal()');
  assert.equal(run('S.equipmentAmmo.weapon'),1);
  run("S.equipmentAmmo.weapon=2;equipCombatFallback(0,'practice_bow')");
@@ -126,7 +126,7 @@ test('low durability offers a manual save-or-spend decision without changing the
  eq("$('combatFallbackBtn').hidden",true);
  run("S.equipmentEffects.weapon.durability=1;renderCombat();showCombatFallback()");
  eq("$('combatFallbackBtn').hidden",false);
- assert.match(run("$('modalBody').innerHTML"),/耐久が残り1.*今のまま戦う/);
+ assert.match(run("$('modalBody').innerHTML"),/耐久 残り1｜今の装備で攻撃：/);
  assert.deepEqual([...run("$('modalBody').innerHTML").matchAll(/data-combat-fallback="(\d+)"/g)].map(m=>m[1]),['2']);
  run("closeModal();equipCombatFallback(0,'wood_sword')");
  eq("S.equipment.weapon",'practice_sword');eq('S.equipmentEffects.weapon.durability',1);
@@ -155,7 +155,7 @@ test('breaking the current weapon exposes the ready reserve shortcut without aut
  eq("$('combatFallbackBtn').hidden",false);
  run('showCombatFallback()');
  const body=run("$('modalBody').innerHTML");
- assert.match(body,/素手です.*このまま戦う/);
+ assert.match(body,/素手｜今の装備で攻撃：素手/);
  assert.deepEqual([...body.matchAll(/data-combat-fallback="(\d+)"/g)].map(m=>m[1]),['1']);
  run('var before=JSON.stringify(S.bag);closeModal()');eq('JSON.stringify(S.bag)',run('before'));
  run("S.enemy=false;equipCombatFallback(1,'practice_bow')");eq("S.equipment.weapon",null);
@@ -217,6 +217,12 @@ test('compare keeping a final shot, a loaded backup, and a melee backup without 
  assert(candidate<close);
  assert.deepEqual([...text.matchAll(/直後の攻撃力 (\d+)（[＋−±]\d+）/g)].map(m=>Number(m[1])),[candidate,close]);
  assert.equal([...text.matchAll(/data-combat-fallback/g)].length,2);
+ const grid=text.match(/<div class="bp-fallback-grid"[\s\S]*?<\/div>/)?.[0]||'';
+ assert.equal((grid.match(/data-combat-fallback/g)||[]).length,2);
+ assert.equal((grid.match(/直後の攻撃力/g)||[]).length,2);
+ assert.doesNotMatch(grid,/熟練|実ダメージ/);
+ assert.match(text,/<details class="bp-fallback-details"><summary>熟練・耐久の比較/);
+
  run("equipCombatFallback(1,'practice_gauntlet')");
  assert.equal(run("Math.floor(attackStatForType(S,actorWeaponType(S)))"),close);
  assert.equal(run("S.bag.find(e=>e.id==='practice_gun').ammo"),1);
