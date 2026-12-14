@@ -66,3 +66,13 @@ test('bag-item crafting lists show the actual craft button without inline materi
  assert.equal(run('S.inventory.wood_hammer||0'),0);
  assert.notEqual(run('S.equipment.weapon'),'steel_hammer');
 });
+const html=require("node:fs").readFileSync('index.html','utf8');
+test('compact paired row requires a ready non-worn recipe and regular list',()=>{
+ assert.match(html,/simple&&ok&&!worn\.length\?' data-quick-craft-row'/);
+ const regular=html.slice(html.indexOf("function showCraft(category="),html.indexOf("function craftActor("));
+ assert.match(regular,/class="bp-regular-craft" data-normal-craft/);
+ assert.equal((html.match(/<div class="bp-regular-craft" data-normal-craft/g)||[]).length,1);
+ assert.match(html,/@media\(orientation:landscape\) and \(max-height:360px\)\{\s*\[data-normal-craft\] \[data-quick-craft-row\]:not\(:has\(>\.bp-craft-more\[open\]\)\)\{/);
+ assert.match(html,/\[data-normal-craft\] \[data-quick-craft-row\]>\.bp-craft-more>summary\{min-height:44px/);
+ assert.match(html,/装備中の'\+wornNames\+'を使って製作/);
+});
