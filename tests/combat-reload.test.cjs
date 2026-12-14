@@ -248,3 +248,20 @@ test('the single-line battle HUD shows compatible reserve even with a full magaz
  run("S.equipment.weapon='laser_rifle';renderCombat()");eq("$('combatWeaponAmmo').hidden",true);
  run("S.equipment.weapon='practice_bow';S.enemy=false;renderCombat()");eq("$('combatWeaponAmmo').hidden",true);
 });
+
+test('the attack button identifies a barehanded strike while a finite ranged weapon is empty',()=>{
+ const {run}=harness(),text=()=>run("$('mainBtn').textContent");
+ run(`startSelectedCharacter();matchClock.competitive=true;matchClock.section=3;matchClock.sectionEndsAt=gameNow()+9000000;matchClock.blocked=[];
+  S.place='山岳区画';S.enemy=true;S.enemyKind='bird';S.ehp=40;
+  S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=0;S.bag=[{id:'bullets',count:4}];syncInventory();renderCombat();`);
+ assert.equal(text(),'👊 素手で攻撃');
+ assert.equal(run('actorWeaponType(S)'),'fist');
+ assert.equal(run("$('combatReloadBtn').textContent"),'装填 +4');
+ run('var contact=S.enemyKind;reloadCombatWeapon();renderCombat()');
+ assert.equal(run('S.enemyKind===contact&&S.equipmentAmmo.weapon===4'),true);
+ assert.equal(text(),'⚔ 攻撃');
+ run(`S.equipmentAmmo.weapon=0;S.busy=true;S.recoveryActionUntil=gameNow()+1000;renderCombat()`);
+ assert.equal(text(),'🩹 回復中…');
+ run(`S.busy=false;S.equipment.weapon='laser_rifle';renderCombat()`);assert.equal(text(),'⚔ 攻撃');
+ run(`S.enemy=false;S.equipment.weapon='practice_gun';renderCombat()`);assert.equal(text(),'⌕ 探索');
+});
