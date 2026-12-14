@@ -162,3 +162,24 @@ test('making room from a bag recipe keeps its source on cancel and after craftin
  assert.equal(run('S.equipment.weapon'),null);
  assert.match(run("$('modalBody').innerHTML"),/完成：.*data-craft-equip/s);
 });
+
+test('clearing a bag slot keeps the related list and its regular-list origin',()=>{
+ const run=fixture();
+ run(`var pane={scrollTop:72},detail={open:true},recipeId='fried_garlic';
+ showCraft('item','other');focusRelatedRecipe('heated_oil');
+ var origin=craftOrigin;
+ document.querySelector=selector=>selector==='#modalBody [data-related-source]'?{
+  dataset:{relatedSource:'heated_oil'},querySelectorAll:()=>[{parentElement:{dataset:{recipeId}}}]
+ }:selector==='.modal'?pane:null;
+ document.querySelectorAll=selector=>selector==='#modalBody [data-craft-simple]'?[{dataset:{recipeId},querySelector:()=>detail}]:[];
+ pane.scrollTop=72;openCraftSpace(r.id);detail.open=false;pane.scrollTop=0;returnCraftSpace(craftSpaceChoice.ticket);`);
+ assert.equal(run('craftOrigin===origin&&detail.open&&pane.scrollTop===72'),true);
+ assert.match(run("$('modalBody').innerHTML"),/data-related-source="heated_oil"/);
+ assert.equal(run('JSON.stringify(S.bag)'),run('before'));
+ run('openCraftSpace(r.id);var t=craftSpaceChoice.ticket;confirmCraftSpace(t,2);confirmCraftSpace(t,2)');
+ assert.equal(run('craftOrigin===origin'),true);
+ assert.equal(run('S.inventory.fried_garlic'),8);
+ assert.equal(run('S.found.filter(x=>x.id==="practice_bow").length'),1);
+ run('returnToCraft()');
+ assert.equal(run('$("modalTitle").textContent'),'🔧 製作');
+});
