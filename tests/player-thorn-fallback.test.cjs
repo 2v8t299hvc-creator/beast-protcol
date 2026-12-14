@@ -50,3 +50,24 @@ test('closing, a new contact, or an identical-ID bag replacement cannot reuse an
  assert.equal(g('S.equipment.weapon'),'practice_hammer');
  assert.equal(g('S.equipmentEffects.weapon.durability'),3);
 });
+test('one ready weapon with empty magazine and no reload can be equipped from the battle control alone',()=>{
+ const g=scene();
+ g("S.equipment.weapon='practice_bow';S.equipmentEffects={weapon:{id:'practice_bow',durability:7}};S.equipmentAmmo.weapon=0;S.bag=[{id:'practice_hammer',count:1,effects:{id:'practice_hammer',durability:6}}];syncInventory();renderCombat()");
+ assert.match(g("$('combatFallbackBtn').textContent"),/持替/);
+ assert.equal(g('S.equipment.weapon'),'practice_bow');
+ const start=g('S.hp'),time=g('matchClock.sectionEndsAt');g('activateCombatFallback()');
+ assert.equal(g('S.equipment.weapon'),'practice_hammer');
+ assert.equal(g('S.equipmentEffects.weapon.durability'),6);
+ assert.equal(g('S.hp'),start);assert.equal(g('matchClock.sectionEndsAt'),time);
+ assert.equal(g('S.enemy'),true);assert.equal(g("$('back').classList.contains('on')"),false);
+ assert.equal(g("S.bag.find(e=>e.id==='practice_bow').ammo"),0);
+});
+test('single choice remains a menu when a shot or reload remains; a stale direct control cannot equip',()=>{
+ const g=scene();
+ g("S.equipment.weapon='practice_bow';S.equipmentAmmo.weapon=1;S.bag=[{id:'practice_hammer',count:1}];syncInventory();renderCombat();activateCombatFallback()");
+ assert.equal(g('S.equipment.weapon'),'practice_bow');assert.equal(g("$('back').classList.contains('on')"),true);
+ g("closeModal();S.equipmentAmmo.weapon=0;renderCombat();S.bag[0]={id:'practice_hammer',count:1};syncInventory();activateCombatFallback()");
+ assert.equal(g('S.equipment.weapon'),'practice_bow');
+ g("S.bag.push({id:combatReloadOption().id,count:1});syncInventory();renderCombat()");
+ assert.equal(g('combatDirectGear'),null);
+});
