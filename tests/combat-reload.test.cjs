@@ -230,3 +230,21 @@ test('compare keeping a final shot, a loaded backup, and a melee backup without 
  run("S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=0;showCombatFallback()");
  assert.match(run("$('modalBody').innerHTML"),/今の装備で攻撃：素手・攻撃力 \d+/);
 });
+
+test('the single-line battle HUD shows compatible reserve even with a full magazine, without opening the bag',()=>{
+ const {run}=harness(),eq=(s,v)=>assert.equal(run(s),v,s);
+ run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;matchClock.sectionEndsAt=gameNow()+9000000;
+  S.place='山岳区画';S.enemy=true;S.enemyKind='bird';S.ehp=50;
+  S.equipment.weapon='practice_bow';S.equipmentAmmo.weapon=20;
+  S.bag=[{id:'arrows',count:7},{id:'bullets',count:99}];syncInventory();renderCombat();
+  var frozen=JSON.stringify([S.bag,S.equipmentAmmo,S.hp,S.st]);`);
+ eq("$('combatWeaponAmmo').textContent",'20/20 予備7');eq("$('combatReloadBtn').hidden",true);
+ run('renderCombat()');eq('JSON.stringify([S.bag,S.equipmentAmmo,S.hp,S.st])',run('frozen'));
+ run('S.equipmentAmmo.weapon=0;renderCombat()');eq("$('combatWeaponAmmo').textContent",'素手 予備7');
+ eq("$('combatReloadBtn').textContent",'装填 +7');
+ run('reloadCombatWeapon()');eq("$('combatWeaponAmmo').textContent",'7/20 予備0');eq('S.inventory.bullets',99);
+ eq('matchStats(S).reloads',1);
+ run('S.equipmentAmmo.weapon=0;renderCombat()');eq("$('combatWeaponAmmo').textContent",'弾切れ → 素手');
+ run("S.equipment.weapon='laser_rifle';renderCombat()");eq("$('combatWeaponAmmo').hidden",true);
+ run("S.equipment.weapon='practice_bow';S.enemy=false;renderCombat()");eq("$('combatWeaponAmmo').hidden",true);
+});
