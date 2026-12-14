@@ -27,6 +27,10 @@ test('armor comparison uses the equipped slot and carried item, without equippin
  run('showItemStack(0,true)');
  const h=run("$('modalBody').innerHTML");
  for(const t of ['装備比較','防御 ＋1','大天使のローブ','大天使の加護','マッドドクターガウン','狂ったメス','← 所持品へ戻る','装備する'])assert(h.includes(t),t);
+ assert.match(h,/<details [^>]*data-bag-armor-compare[^>]*><summary>攻撃 .*防御 ＋1 ・ 装備比較<\/summary>/);
+ assert.doesNotMatch(h,/<details[^>]*\bopen\b/);
+ assert(h.indexOf('装備する')<h.indexOf('← 所持品へ戻る'));
+ assert.match(run("armorCompareHTML('mad_doctor_gown','戦利品の候補')"),/^<section .*戦利品の候補/s);
  eq("S.equipment.body",'archangel_robe');eq("S.bag[0].id",'mad_doctor_gown');
  eq('armorCompareHTML("practice_bow")','');assert(!h.includes('鋼鉄の腕保護帯'));
  run('S.equipment.body=null;showItemStack(0)');
