@@ -31,3 +31,24 @@ test('known findings in the local stock do not create a new false dry mark',()=>
  run(`startSelectedCharacter();S.place='森林区画';S.found=[{id:'wood',area:S.place,taken:false}];noteDrySearch();`);
  assert.equal(run(`observedDryAreas.size`),0);
 });
+test('a focused material can be searched from the map filter, using exactly the regular search',()=>{
+ const {run}=harness();
+ const setup=`Math.random=()=>.61;startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;
+ setCraftTarget('medical_stone');S.place=craftTargetSources('cell').areas[0];
+ matchClock.blocked=[];matchClock.nextBlocked=[];for(const a of comActors)a.place='待機所';S.st=20;S.hp=80;gameSetTimeout=()=>{};`;
+ run(setup);
+ run(`showMap(false);var current=Object.keys(regionStock).indexOf(S.place);`);
+ assert(!run(`$('modalBody').innerHTML.includes('data-map-search-current')`));
+ run(`chooseMapMaterial('cell');var before=[S.place,S.hp,S.st],cost=searchStaminaCost(S);`);
+ assert(run(`$('modalBody').innerHTML.includes('data-map-search-current')`));
+ assert(run(`$('modalBody').innerHTML.includes('searchFocusedMap('+current+')')`));
+ run(`searchFocusedMap(current);searchFocusedMap(current)`);
+ assert(run(`S.st===before[2]-cost&&S.hp===before[1]&&S.place===before[0]&&S.busy`));
+ assert(!run(`$('back').classList.contains('on')`));
+ run(`S.busy=false;showMap(false);S.enemy=true;var blockedBefore=S.st;searchFocusedMap(current);`);
+ assert(run(`S.enemy&&S.st===blockedBefore&&$('back').classList.contains('on')`));
+ for(const blocked of ["S.st=0","matchClock.nextBlocked=[S.place]","observedDryAreas.add(S.place)","S.injuryUntil=gameNow()+5000","S.recoveryMode='stamina'"]){
+   const q=harness().run;q(setup+`showMap(false);chooseMapMaterial('cell');`+blocked+`;showMap(false);`);
+   assert(!q(`$('modalBody').innerHTML.includes('data-map-search-current')`),blocked);
+ }
+});
