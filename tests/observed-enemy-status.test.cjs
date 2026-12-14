@@ -135,3 +135,28 @@ test('effect ticks update only status text, preserving the same damage compariso
  assert.equal(hitsWrites,1);assert.equal(effectWrites,2);assert.equal(mark.open,true);assert.equal(context.document.activeElement,summary);
  run('clearPlayerEncounter();refreshEnemyStatus(n+2100);');assert.match(panel.innerHTML,/接敵が切れました/);assert.doesNotMatch(panel.innerHTML,/残りHP/);
 });
+
+test('equipment peek shows only relevant numbers and the observed passive without spending an action',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';S.busy=false;var enemy=comActors[0];enemy.place=S.place;
+ enemy.equipment={weapon:'azusa_bow',head:'hat',arm:null,body:'rubber_suit',legs:'boots',accessory:'telescope'};
+ discoverOpponent(enemy);var before=[S.hp,S.st,S.enemyPlayerId,S.actionToken,matchClock.startedAt,matchClock.sectionEndsAt,gamePausedAt].join(':');`);
+ const view=slot=>{run("showOpponentEquipment('"+slot+"')");return run("$('modalBody').innerHTML");};
+ const headline=h=>h.match(/<p class="bp-opponent-quick">([\s\S]*?)<\/p>/)?.[1]||'';
+ let weapon=headline(view('weapon'));
+ assert.match(weapon,/攻撃 <b>\d+<\/b>/);assert.doesNotMatch(weapon,/防御 <b>0<\/b>/);
+ const body=headline(view('body'));
+ assert.match(body,/防御 <b>\d+<\/b>/);assert.doesNotMatch(body,/攻撃 <b>0<\/b>/);
+ const accessory=headline(view('accessory'));
+ for(const name of [weapon,body,accessory])assert.doesNotMatch(name,/攻撃 <b>0<\/b>|防御 <b>0<\/b>/);
+ assert.match(view('weapon'),/<details class="bp-item-more"><summary>詳しい説明/);
+ run("enemy.equipment.weapon='practice_hammer'");
+ assert.equal(headline(view('weapon')),weapon);
+ run("enemy.equipment.weapon='plasma';enemy.equipment.body='charged_suit';S.encounterSnapshot=captureEncounter(enemy)");
+ assert.match(headline(view('weapon')),/攻撃 <b>46<\/b> ・ <span class="bp-opponent-power">固有効果：<b>迸る電撃/);
+ assert.match(headline(view('body')),/防御 <b>46<\/b> ・ <span class="bp-opponent-power">固有効果：<b>帯電/);
+ assert.equal(run('[S.hp,S.st,S.enemyPlayerId,S.actionToken,matchClock.startedAt,matchClock.sectionEndsAt,gamePausedAt].join(":")===before'),true);
+ run("clearPlayerEncounter();$('modalBody').innerHTML='';showOpponentEquipment('weapon')");
+ assert.equal(run("$('modalBody').innerHTML"),'');
+});
