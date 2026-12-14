@@ -183,3 +183,32 @@ test('clearing a bag slot keeps the related list and its regular-list origin',()
  run('returnToCraft()');
  assert.equal(run('$("modalTitle").textContent'),'🔧 製作');
 });
+
+test('new equipment from a related list is an optional direct action with exact instance identity',()=>{
+ for(const full of [false,true]){
+  const run=wornFixture();
+  run(`var pane={scrollTop:78};
+   if(${full}){S.bag=[{id:'steel',count:2},{id:'steel_hammer',count:1,effects:{durability:2}},...['water','wood','cloth','stone'].map(id=>({id,count:1}))];syncInventory();}
+   else receive('steel_hammer',1,{effects:{durability:2}});
+   focusRelatedRecipe('steel');
+   document.querySelector=(sel)=>sel==='#modalBody [data-related-source]'?{dataset:{relatedSource:'steel'},querySelectorAll:()=>[]}:sel==='.modal'?pane:null;
+   if(${full}){openCraftSpace(r.id);confirmCraftSpace(craftSpaceChoice.ticket,2);}
+   else requestCraft(r.id,'wood_hammer');`);
+  assert.equal(run('S.equipment.weapon'),null);
+  assert.equal(run('S.inventory.steel_hammer'),2);
+  assert.match(run("$('modalBody').innerHTML"),/data-related-source="steel".*data-craft-equip=.*装備する/s);
+  assert.equal(run('pane.scrollTop'),0);
+  run('var ticket=craftedEquipOffer.ticket;equipCraftedGear(ticket);equipCraftedGear(ticket);');
+  assert.equal(run('S.equipment.weapon'),'steel_hammer');assert.equal(run('S.equipmentEffects.weapon.durability'),10);
+  assert.equal(run('S.bag.find(x=>x.id==="steel_hammer").effects.durability'),2);
+ }
+});
+test('the related equipment receipt cannot act after closing or changing location',()=>{
+ for(const after of ["returnToCraft()", "S.place='医療区画'", "S.busy=true"]){
+  const run=wornFixture();
+  run(`focusRelatedRecipe('steel');document.querySelector=sel=>sel==='#modalBody [data-related-source]'?{dataset:{relatedSource:'steel'}}:sel==='.modal'?{scrollTop:0}:null;
+   requestCraft(r.id,'wood_hammer');var ticket=craftedEquipOffer.ticket;`);
+  run(after);run('equipCraftedGear(ticket)');
+  assert.equal(run('S.equipment.weapon'),null);assert.equal(run('S.inventory.steel_hammer'),1);
+ }
+});
