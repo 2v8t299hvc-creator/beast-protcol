@@ -115,7 +115,7 @@ test('the named combat shortcut uses a lone recovery type in one click and prese
  S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];syncInventory();
  receive('ration',2);S.enemy=true;S.enemyKind='bird';S.enemyPlayerId=null;S.hp=maxHp()-8;
  var before=S.hp,turnTimers=[];syncMatchClock=()=>renderRecoveryMode();gameSetTimeout=(fn,delay)=>turnTimers.push({fn,delay});renderRecoveryMode();`);
- assert.match(run("$('restBtn').textContent"),/レーション HP＋8/);
+ assert.match(run("$('restBtn').innerHTML"),/data-quick-recovery-status>HP\+8<.*bp-quick-recovery-name">レーション/);
  assert.equal(run('rest()'),true);
  assert.equal(run('S.hp-before'),8);assert.equal(run('S.inventory.ration'),1);
  assert.equal(run("$('back').classList.contains('on')"),false);assert.equal(run('S.busy'),true);
@@ -133,4 +133,15 @@ test('stale direct use never spends anything; multiple types still open the reco
  run('receive("drink",1);S.st-=8;renderRecoveryMode()');
  assert.equal(run('rest()'),true);assert.equal(run('S.inventory.ration'),2);
  assert.match(run("$('modalBody').innerHTML"),/HP回復.*スタミナ回復/s);
+});
+
+test('the lone recovery exposes usable amount or frozen wait before the item name',()=>{
+ const {run}=harness();
+ run("startSelectedCharacter();matchClock.section=2;S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];syncInventory();receive('fried_garlic',2);S.enemy=true;S.enemyKind='bird';S.hp=maxHp()-47;renderRecoveryMode();");
+ assert.match(run("$('restBtn').innerHTML"),/data-quick-recovery-status>HP\+25<.*フライドガーリック/);
+ assert.match(run("$('restBtn').title"),/^フライドガーリック：/);
+ run("S.frozenUntil=gameNow()+5000;renderRecoveryMode();");
+ assert.match(run("$('restBtn').innerHTML"),/data-quick-recovery-status>凍結5秒/);
+ assert.equal(run("$('restBtn').disabled"),true);
+ assert.equal(run("S.inventory.fried_garlic"),2);
 });
