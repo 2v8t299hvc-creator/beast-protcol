@@ -27,7 +27,13 @@ test('armor comparison uses the equipped slot and carried item, without equippin
  run('showItemStack(0,true)');
  const h=run("$('modalBody').innerHTML");
  for(const t of ['装備比較','防御 ＋1','大天使のローブ','大天使の加護','マッドドクターガウン','狂ったメス','← 所持品へ戻る','装備する'])assert(h.includes(t),t);
- assert.match(h,/<details [^>]*data-bag-armor-compare[^>]*><summary>攻撃 .*防御 ＋1 ・ 装備比較<\/summary>/);
+ assert.doesNotMatch(h,/<details[^>]*data-bag-armor-compare/);
+ assert.match(h,/<section class="bp-armor-compare" aria-label="装備比較">.*大天使の加護/s);
+ run('showItemStack(0)');
+ const mini=run("$('modalBody').innerHTML");
+ assert.match(mini,/<details [^>]*data-bag-armor-compare[^>]*><summary>攻撃 .*防御 ＋1 ・ 装備比較<\/summary>/);
+ assert.doesNotMatch(mini,/<details[^>]*\bopen\b/);
+ assert(mini.indexOf('装備する')<mini.indexOf('data-bag-armor-compare'));
  assert.doesNotMatch(h,/<details[^>]*\bopen\b/);
  assert(h.indexOf('装備する')<h.indexOf('← 所持品へ戻る'));
  assert.match(run("armorCompareHTML('mad_doctor_gown','戦利品の候補')"),/^<section .*戦利品の候補/s);
