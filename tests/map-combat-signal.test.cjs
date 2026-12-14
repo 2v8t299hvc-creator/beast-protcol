@@ -27,8 +27,8 @@ test('a threatened player can inspect a safe retreat without dropping contact, t
  matchClock.nextBlocked=[S.place,'海岸区画'];discoverOpponent(enemy);showMap(false);`);
  assert.match(run("$('modalBody').innerHTML"),/id="mapClosureRetreat"/);
  eq("$('moveBtn').disabled",false);
- assert.match(run("$('modalBody').innerHTML"),/confirmClosureRetreat\('山岳区画'\)/);
- assert.match(run("$('modalBody').innerHTML"),/confirmClosureRetreat\('海岸区画'\)" disabled/);
+ assert.match(run("$('modalBody').innerHTML"),/move\('山岳区画',false,'[^']+',true\)/);
+ assert.match(run("$('modalBody').innerHTML"),/move\('海岸区画',false,'[^']+',true\)" disabled/);
  run("confirmClosureRetreat('山岳区画');var id=closureRetreatContact(), cost=movementCostBreakdown(S)");
  assert.match(run("$('modalBody').innerHTML"),/撤退して移動する/);
  assert.match(run("$('modalBody').innerHTML"),/次の封鎖後も開く[\s\S]*スタミナ −[\s\S]*撤退して移動する[\s\S]*地図に戻る[\s\S]*発見の記録を消します/);
@@ -85,4 +85,28 @@ test('shortage, cooldown, freeze, closed or changed contact cannot spend retreat
   assert.equal(run('S.inventory.stamina_soup||0'),count,changed);
   assert.equal(run('matchStats(S).moves||0'),0,changed);
  }
+});
+
+test('a map tap can withdraw once when only stamina is due; losing stamina before tapping preserves HP consent',()=>{
+ const setup=()=>{const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;matchClock.blocked=[];
+ S.place='森林区画';S.st=50;S.hp=180;S.starterWeapon='practice_gauntlet';var enemy=comActors[0];enemy.place=S.place;enemy.nextActionAt=gameNow()+50000;
+ matchClock.nextBlocked=[S.place,'海岸区画'];discoverOpponent(enemy);showMap(false);var token=closureRetreatContact(), cost=movementCostBreakdown(S),clock=matchClock.sectionEndsAt;`);
+ return run;};
+ const direct=setup(),html=direct("$('modalBody').innerHTML"),action=html.match(/onclick="(move\('山岳区画',false,'[^']+',true\))"/)?.[1];
+ assert(action);assert.match(html,/山岳区画 へ撤退して戦闘を終了/);assert.match(html,/撤退すると、今の戦闘を終了します/);
+ direct(action);assert.equal(direct("S.place"),'山岳区画');
+ assert.equal(direct("S.st"),direct("50-cost.staminaCost"));assert.equal(direct("S.hp"),180);
+ assert.equal(direct("matchStats(S).retreats"),1);assert.equal(direct("matchStats(S).moves"),1);
+ assert.equal(direct("matchClock.sectionEndsAt"),direct("clock"));
+ direct(action);assert.equal(direct("matchStats(S).moves"),1);
+ const risk=setup();risk("S.st=0;move('山岳区画',false,token,true)");
+ assert.equal(risk("S.place"),'森林区画');assert.equal(risk("S.enemy"),true);assert.equal(risk("S.hp"),180);
+ assert.match(risk("$('modalBody').innerHTML"),/HP −[0-9]+[\s\S]*撤退して移動する/);
+ const stale=setup();stale("S.actionToken++;move('山岳区画',false,token,true)");
+ assert.equal(stale("S.place"),'森林区画');assert.equal(stale("matchStats(S).moves||0"),0);
+ const fatal=setup();fatal("S.st=0;S.hp=1;move('山岳区画',false,token,true)");
+ assert.equal(fatal("S.hp"),1);assert.equal(fatal("S.enemy"),true);
+ assert.match(fatal("$('modalBody').innerHTML"),/残りHP 1 に対して/);
+ assert.doesNotMatch(fatal("$('modalBody').innerHTML"),/移動して脱落/);
 });
