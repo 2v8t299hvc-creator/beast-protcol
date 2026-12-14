@@ -212,3 +212,39 @@ test('the related equipment receipt cannot act after closing or changing locatio
   assert.equal(run('S.equipment.weapon'),null);assert.equal(run('S.inventory.steel_hammer'),1);
  }
 });
+
+test('regular gear crafting keeps its weapon tab and equips exactly the fresh instance with one additional action',()=>{
+ for(const full of [false,true]){
+  const run=wornFixture();
+  run(`S.bag=[{id:'steel',count:${full?2:1}},{id:'steel_hammer',count:1,effects:{durability:2}},...${full?"['water','wood','cloth','stone']":"[]"}.map(id=>({id,count:1}))];
+       syncInventory();showCraft('weapon','hammer');var moves=matchStats(S).crafts||0;`);
+  assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-craft-equip/);
+  if(full)run('openCraftSpace(r.id);confirmCraftSpace(craftSpaceChoice.ticket,2)');
+  else run("requestCraft('steel_hammer','wood_hammer')");
+  assert.equal(run("$('modalTitle').textContent"),'🔧 製作');
+  assert.equal(run('selectedCraftSubcategory'),'hammer');
+  assert.equal(run('S.equipment.weapon'),null);
+  assert.equal(run('S.inventory.steel_hammer'),2);
+  assert.equal(run('matchStats(S).crafts'),run('moves+1'));
+  assert.match(run("$('modalBody').innerHTML"),/data-craft-equip=.*装備する.*craftTabs/s);
+  run('var t=craftedEquipOffer.ticket;equipCraftedGear(t);equipCraftedGear(t)');
+  assert.equal(run('S.equipment.weapon'),'steel_hammer');
+  assert.equal(run('S.equipmentEffects.weapon.durability'),10);
+  assert.equal(run('S.bag.find(x=>x.id==="steel_hammer").effects.durability'),2);
+  assert.equal(run('matchStats(S).crafts'),run('moves+1'));
+ }
+});
+test('a regular craft offer cannot survive a tab change or a new action, and recovery crafts do not create one',()=>{
+ for(const stop of ["selectRegularCraftTab('armor')","S.actionToken++"]){
+  const run=wornFixture();
+  run("showCraft('weapon','hammer');requestCraft('steel_hammer','wood_hammer');var t=craftedEquipOffer.ticket");
+  run(stop);run('equipCraftedGear(t)');
+  assert.equal(run('S.equipment.weapon'),null,stop);
+  assert.equal(run('S.inventory.steel_hammer'),1,stop);
+ }
+ const run=wornFixture();
+ run(`var meal=recipes.find(x=>x.id==='medium_ration');S.bag=Object.entries(meal.need).map(([id,count])=>({id,count}));
+  syncInventory();showCraft(meal.category,recipeSubcategory(meal));requestCraft(meal.id,'');`);
+ assert(run("S.inventory.medium_ration>0"));
+ assert.equal(run('craftedEquipOffer'),null);assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-craft-equip/);
+});
