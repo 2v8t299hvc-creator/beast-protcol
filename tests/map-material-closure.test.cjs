@@ -59,7 +59,7 @@ test('a pinned missing material opens a focused map without moving or exposing r
  assert.equal(r("openCraftMaterialMap('cell','unknown')"),false);
  assert.equal(r("openCraftMaterialMap('dragon_scale','medical_stone')"),false);
  assert.equal(r("openCraftMaterialMap('cell','medical_stone')"),true);
- assert(r("$('modalBody').innerHTML.includes('<option value=\"cell\" selected>')&&$('modalBody').innerHTML.includes('製作目標へ')"));
+ assert(r("$('modalBody').innerHTML.includes('<option value=\"cell\" selected>')&&$('mapCraftHeaderReturn').hidden===false"));
  assert(r("before===JSON.stringify([S.place,S.hp,S.st,S.bag,S.craftTarget])"));
  assert.equal(r("openCraftMaterialMap('cell','medical_stone')"),false);
  r("showCraftTarget();receive('cell',1);");

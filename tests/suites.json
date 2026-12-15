@@ -48,6 +48,7 @@
       "craft-target.test.cjs",
       "goal-craft-equip.test.cjs",
       "map-material-closure.test.cjs",
+      "craft-map-return.test.cjs",
       "map-scouting.test.cjs",
       "craft-space.test.cjs",
       "encyclopedia.test.cjs",
