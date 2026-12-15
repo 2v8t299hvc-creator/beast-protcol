@@ -130,3 +130,28 @@ test('an exchange choice from a replaced panel cannot discard or collect an item
  run("showStock();confirmDiscoveryExchange(t,0)");
  assert.equal(run("JSON.stringify([S.bag,S.found,S.pendingFound,S.ticks,S.st])"),run("keep"));
 });
+
+
+test('returning from comparison focuses the same discovered card even if its display position changes',()=>{
+ const r=foundGear();
+ r(`var target='',focusOptions=null,scrollOptions=null;
+ document.querySelector=s=>s.includes('[data-discovery-token=')?(target=s,
+ {focus:x=>focusOptions=x,scrollIntoView:x=>scrollOptions=x}):null;
+ openDiscoveryCompare(tok);var resume=discoveryCompare.ticket, before=snap();
+ S.pendingFound=stone;S.discoveryQueue=[bow];`);
+ assert(r('finishDiscoveryCompare(resume,false)'));assert.equal(r('snap()'),r('before'));
+ assert.equal(r('target'),'[data-discovery-token="'+r('tok')+'"] [data-discovery-compare]');
+ assert(r('focusOptions.preventScroll&&scrollOptions.block==="nearest"'));
+ assert.equal(r('finishDiscoveryCompare(resume,false)'),false);
+});
+test('exchange return focuses the current direct acquisition control if the bag changed',()=>{
+ const r=foundGear();
+ r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);showDiscovery();
+ openDiscoveryExchange(tok);var resume=discoveryExchange.ticket;S.bag.pop();syncInventory();var before=snap(),focusTarget='';
+ document.querySelector=s=>s.endsWith(' .bp-discovery-take:not(:disabled)')?{focus:()=>focusTarget=s,scrollIntoView(){}}:null;`);
+ assert.equal(r('returnFromDiscoveryExchange(resume+1)'),false);
+ assert(r('returnFromDiscoveryExchange(resume)'));assert.equal(r('snap()'),r('before'));
+ assert.equal(r('focusTarget'),'[data-discovery-token="'+r('tok')+'"] .bp-discovery-take:not(:disabled)');
+ assert.equal(r('S.pendingFound===bow&&S.discoveryQueue[0]===stone'),true);
+ assert.equal(r('returnFromDiscoveryExchange(resume)'),false);
+});

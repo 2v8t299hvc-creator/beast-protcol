@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.88"><title>BEAST PROTOCOL | 試作 v1.188</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.88"><title>BEAST PROTOCOL | 試作 v1.189</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -6105,6 +6105,15 @@ function showDiscovery(){
  }).join('');
  modal('🔎 アイテム発見：'+items.length+'個',`<div class="bp-discovery"><p class="bp-discovery-hint">${S.place} ・ バッグ空き ${BAG_SLOTS-occupied()}/${BAG_SLOTS}</p><div class="bp-discovery-grid ${items.length===1?'single':items.length===2?'pair':''}" style="--discovery-count:${items.length}">${cards}</div></div>`);
 }
+function refocusDiscovery(token,action){
+ showDiscovery();
+ const card='[data-discovery-token="'+token+'"]';
+ const trigger=document.querySelector(card+(action==='compare'?' [data-discovery-compare]':' [data-discovery-exchange]'))||
+  (action==='exchange'?document.querySelector(card+' .bp-discovery-take:not(:disabled)'):null);
+ if(!trigger)return;
+ trigger.scrollIntoView?.({block:'nearest',inline:'nearest'});
+ trigger.focus?.({preventScroll:true});
+}
 function openDiscoveryCompare(token){
  if(!allowMatchAction()||S.busy||S.enemy||!$('back').classList.contains('on')||!$('modalTitle').textContent.startsWith('🔎 アイテム発見：'))return false;
  const obj=discoveryChoices().find(x=>discoveryChoiceToken(x)===token);
@@ -6118,6 +6127,7 @@ function openDiscoveryCompare(token){
     canSwap?'<button type="button" data-discovery-compare-swap onclick="finishDiscoveryCompare('+ticket+',\'swap\')">入れ替えて取る</button>':'')+
   '<button type="button" data-discovery-compare-back onclick="finishDiscoveryCompare('+ticket+',false)">発見一覧へ戻る</button></div>'+
   (room||canSwap?'':'<p class="small">バッグに空きなし</p>')+comparison+'</div>');
+ const panel=document.querySelector('.modal');if(panel)panel.scrollTop=0;
  return true;
 }
 function finishDiscoveryCompare(ticket,take){
@@ -6132,7 +6142,7 @@ function finishDiscoveryCompare(ticket,take){
  if(take!==true&&take!==false)return false;
  if(take&&!canReceive(selection.obj.id,S.bag,selection.obj.count||1)){showDiscovery();return false;}
  discoveryCompare=null;
- if(take)decideDiscoveredItem(selection.token,true);else showDiscovery();
+ if(take)decideDiscoveredItem(selection.token,true);else refocusDiscovery(selection.token,'compare');
  return true;
 }
 function completeDiscoveryChoice(items,obj,take,placed=null){
@@ -6189,7 +6199,14 @@ function openDiscoveryExchange(token){
  const look=changed.length?'<details><summary>不足素材の内訳</summary><ul class="bp-exchange-diff">'+changed.map(({label,impact})=>'<li><strong>'+label+'</strong>：'+impact.detail+'</li>').join('')+'</ul></details>':'';
  modal('📦 発見品と入れ替え','<section class="bp-craft-space bp-exchange-sheet"><div class="bp-exchange-head"><div><p class="bp-craft-space-output">取る品：'+escapeCorpseText(names[obj.id]||obj.id)+' ×'+(obj.count||1)+'</p>'+
   (base?'<p class="bp-craft-space-warning">製作目標：'+escapeCorpseText(names[base.id])+'</p>':'')+
-  '</div><button class="bp-craft-space-back" type="button" data-discovery-exchange-back onclick="showDiscovery()">発見品へ戻る</button></div><div class="bp-craft-space-picks" aria-label="代わりに置く品">'+choices+'</div><div class="bp-craft-space-actions">'+look+'<details><summary>置いた品について</summary><p>置いた品はこの区画のストックから回収できます。</p></details></div></section>');
+  '</div><button class="bp-craft-space-back" type="button" data-discovery-exchange-back onclick="returnFromDiscoveryExchange('+ticket+')">発見品へ戻る</button></div><div class="bp-craft-space-picks" aria-label="代わりに置く品">'+choices+'</div><div class="bp-craft-space-actions">'+look+'<details><summary>置いた品について</summary><p>置いた品はこの区画のストックから回収できます。</p></details></div></section>');
+ return true;
+}
+function returnFromDiscoveryExchange(ticket){
+ if(!allowMatchAction()||S.enemy||S.busy||!$('back').classList.contains('on')||$('modalTitle').textContent!=='📦 発見品と入れ替え')return false;
+ const selected=discoveryExchange;
+ if(!selected||selected.ticket!==ticket||selected.area!==S.place||!discoveryChoices().includes(selected.obj))return false;
+ refocusDiscovery(selected.token,'exchange');
  return true;
 }
 function confirmDiscoveryExchange(ticket,slot){
