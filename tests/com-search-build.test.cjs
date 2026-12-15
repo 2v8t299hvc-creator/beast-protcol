@@ -45,3 +45,22 @@ fresh();run(`var a=target;a.character='snow_leopard';a.preferredWeaponType='gun'
 // A fully gathered large meal is cooked even during the next collection pause, using real ingredients.
 fresh();run(`var a=target;a.level=15;a.equipment={weapon:'laser_rifle'};a.equipmentAmmo={};a.bag=[];syncInventory(a);receive('salted_meat',1,null,a);receive('heated_frying_pan',1,null,a);a.hp=actorMax(a,'hp');a.st=100;a.recoveryBuildPauseUntil=99999999;var food=comRecoveryPlan(a,1000000,{needed:{}});var can=comReserveTurn(a,{id:'steampunk_goggles',needed:{},crafts:[]},food,false,1000000)`);eq('food.recipeId','steak');eq('can',true);run(`craftActor(a,recipes.find(r=>r.id==='steak'),1000000)`);assert(run('a.inventory.steak>0'));eq('a.inventory.salted_meat||0',0);eq('a.inventory.heated_frying_pan||0',0);assert(run('a.bag.length<=6'));
 console.log('PASS: no damage-granted discoveries or retargeting; paid final-zone multi-target search/attack/search; no reserve gate; real resource costs and survival; weapon priority after basic support; real large-recovery crafting.');
+
+// Scarce gathering sources help ordinary crafting only; never force a risky destination or depend on hidden drops.
+for(const mode of ['ordinary','hidden','closing','danger','exhausted','recovery']){
+ fresh();
+ run(`var a=target,
+ plan={id:'rubber_gloves',missing:{rubber:1,ragglove:1},needed:{rubber:1,ragglove:1},crafts:[]};
+ a.place='湖畔区画';a.hp=200;a.st=100;a.visited={};a.exhausted={};a.dangerAreas={};
+ a.moveDecisionReadyAt=0;a.character='kankan';a.preferredWeaponType='fist';a.equipment={};a.bag=[];syncInventory(a);
+ matchClock.nextBlocked=[];matchClock.blocked=[];
+ if('${mode}'==='hidden')for(const x of Object.values(regionObjects).flat())x.taken=true;
+ if('${mode}'==='closing')matchClock.nextBlocked=['戦闘演習区画'];
+ if('${mode}'==='danger')a.dangerAreas['戦闘演習区画']=1100000;
+ if('${mode}'==='exhausted')a.exhausted['戦闘演習区画']=true;
+ if('${mode}'==='recovery')plan.recovery=true;
+ var moved=comMove(a,1000000,'試験',plan)`);
+ eq('moved',true);eq('a.place',mode==='ordinary'||mode==='hidden'?'戦闘演習区画':'地下機構区画');
+ eq('a.bag.length',0);eq('a.matchStats.searches||0',0);
+}
+console.log('PASS: public scarcity informs an ordinary craft move only; it does not read remaining drops or bypass closure, danger, recovery priorities or resource payment.');
