@@ -38,7 +38,7 @@ test('a focused material can be searched from the map filter, using exactly the 
  matchClock.blocked=[];matchClock.nextBlocked=[];for(const a of comActors)a.place='待機所';S.st=20;S.hp=80;gameSetTimeout=()=>{};`;
  run(setup);
  run(`showMap(false);var current=Object.keys(regionStock).indexOf(S.place);`);
- assert(!run(`$('modalBody').innerHTML.includes('data-map-search-current')`));
+ assert(run(`$('modalBody').innerHTML.includes('data-map-search-current')`));
  run(`chooseMapMaterial('cell');var before=[S.place,S.hp,S.st],cost=searchStaminaCost(S);`);
  assert(run(`$('modalBody').innerHTML.includes('data-map-search-current')`));
  assert(run(`$('modalBody').innerHTML.includes('searchFocusedMap('+current+')')`));
@@ -50,5 +50,18 @@ test('a focused material can be searched from the map filter, using exactly the 
  for(const blocked of ["S.st=0","matchClock.nextBlocked=[S.place]","observedDryAreas.add(S.place)","S.injuryUntil=gameNow()+5000","S.recoveryMode='stamina'"]){
    const q=harness().run;q(setup+`showMap(false);chooseMapMaterial('cell');`+blocked+`;showMap(false);`);
    assert(!q(`$('modalBody').innerHTML.includes('data-map-search-current')`),blocked);
+ }
+});
+test('the unfiltered pinned-goal map can search a useful current area without extra material selection',()=>{
+ const show=`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place=craftTargetSources('cell').areas[0];for(const c of comActors)c.place='待機所';S.st=20;S.hp=80;gameSetTimeout=()=>{};setCraftTarget('medical_stone');showMap(false);
+ var idx=Object.keys(regionStock).indexOf(S.place),cost=searchStaminaCost(S),place=S.place;`;
+ const {run}=harness();run(show);
+ assert(run(`!mapFocusedMaterial&&$('modalBody').innerHTML.includes('data-map-search-current')`));
+ run(`searchFocusedMap(idx);searchFocusedMap(idx)`);
+ assert(run(`S.st===20-cost&&S.place===place&&S.hp===80&&S.busy`));
+ for(const block of [`S.pendingFound={id:'stone',count:1}`,`S.enemy=true`,`observedDryAreas.add(S.place)`,`matchClock.nextBlocked=[S.place]`,`clearCraftTarget()`]){
+  const q=harness().run;q(show+block+`;showMap(false);searchFocusedMap(idx)`);
+  assert(q(`S.st===20&&!$('modalBody').innerHTML.includes('data-map-search-current')`),block);
  }
 });
