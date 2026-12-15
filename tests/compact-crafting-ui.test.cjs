@@ -82,15 +82,16 @@ test('one missing material is named before opening details and keeps exactly the
  run(`startSelectedCharacter();S.bag=[];syncInventory();S.equipment.weapon='glove'`);
  const recipe=`craftRecipeHTML(recipes.find(r=>r.id==='reinforced'),'list')`;
  let html=run(recipe);
- assert.match(html,/<summary data-single-material[^>]*>不足：ハサミ ×1<\/summary>/);
+ assert.match(unfolded(html),/data-craft-missing-link onclick="showMaterialSource\('scissors','reinforced',true\)"[^>]*>不足：ハサミ ×1/);
+ assert.match(html,/<summary>詳細<\/summary>/);
  assert.doesNotMatch(html,/data-request-craft=/);
  assert.match(html,/showMaterialSource\('scissors','reinforced'\)/);
  run("receive('scissors',1)");html=run(recipe);
- assert.doesNotMatch(html,/data-single-material/);
+ assert.doesNotMatch(html,/data-craft-missing-link/);
  assert.match(html,/data-request-craft="reinforced"[^>]*>🔧 装備中の.*を使って製作/);
  run("S.bag=[];syncInventory();S.equipment.weapon='glove'");
  const partial=run(`craftRecipeHTML({...recipes.find(r=>r.id==='reinforced'),need:{glove:3}},'list')`);
- assert.match(partial,/<summary data-single-material[^>]*>不足：グローブ ×2<\/summary>/);
+ assert.match(unfolded(partial),/data-craft-missing-link[^>]*>不足：グローブ ×2/);
 });
 
 test('bag comparison returns to the same exact stack and does not target a replacement',()=>{
@@ -111,4 +112,20 @@ test('bag comparison returns to the same exact stack and does not target a repla
  run("showItemStack(1,'gear');S.locationVersion=(S.locationVersion||0)+1;");
  assert.equal(run('returnFromBagComparison()'),false);
  assert.equal(run('S.bag.length'),3);
+});
+
+test('single shortage opens the same sourcing view without any action, then returns to the current recipe view',()=>{
+ const {run}=harness();run("startSelectedCharacter();S.bag=[];syncInventory();S.equipment.weapon='glove';selectRegularCraftTab('weapon','fist')");
+ const snapshot=()=>run("JSON.stringify({hp:S.hp,st:S.st,bag:S.bag,equipment:S.equipment,statistics:S.matchStats,place:S.place})");
+ const old=snapshot();
+ run("showMaterialSource('scissors','reinforced',true)");
+ assert.match(run("$('modalBody').innerHTML"),/元の製作画面へ戻る/);
+ assert.match(run("$('modalBody').innerHTML"),/data-material-area/);
+ assert.equal(snapshot(),old);
+ run("returnFromMaterialSource()");
+ assert.match(run("$('modalBody').innerHTML"),/data-normal-craft.*data-craft-missing-link/s);
+ assert.equal(snapshot(),old);
+ const many=run("craftRecipeHTML(recipes.find(r=>r.id==='iron_knuckle'),'list')");
+ assert.doesNotMatch(many,/data-craft-missing-link/);
+ assert.match(many,/不足素材 2種/);
 });
