@@ -32,3 +32,23 @@ test('a full bag clear-and-craft from a pinned recipe also returns to the same e
  assert.equal(r(`S.inventory.scissors`),1);
  assert.equal(r(`S.bag.length`),5);
 });
+
+test('the equipment shortcut lists gear first without reordering the actual bag',()=>{
+ const r=scene(),plain=s=>JSON.parse(r('JSON.stringify('+s+')'));
+ r(`S.bag=[];syncInventory();for(const id of ['stone','wood','feather','rock_salt','reinforced','boots'])receive(id,1);
+  var original=JSON.stringify(S.bag),priorClock=matchClock.sectionEndsAt,token=S.actionToken,hp=S.hp,st=S.st;
+  showEquipment();`);
+ assert.match(r("$('modalBody').innerHTML"),/data-equip-bag onclick="showBag\(true\)"/);
+ assert.deepEqual(plain('bagDisplayIndices()'),[0,1,2,3,4,5]);
+ assert.deepEqual(plain('bagDisplayIndices(true)'),[4,5,0,1,2,3]);
+ const indices=()=>[...r("$('modalBody').innerHTML").matchAll(/data-bag-stack="(\d+)"/g)].map(x=>+x[1]);
+ r('showBag(true)');assert.deepEqual(indices(),[4,5,0,1,2,3]);
+ assert.match(r("$('modalBody').innerHTML"),/showItemStack\(4,'gear'\)/);
+ r("showItemStack(4,'gear')");assert.match(r("$('modalBody').innerHTML"),/showBag\(true\)/);
+ r('showItemStack(4,true)');assert.match(r("$('modalBody').innerHTML"),/showBag\(\)/);
+ r('showBag()');assert.deepEqual(indices(),[0,1,2,3,4,5]);
+ r("showBag(true);");assert(r('original===JSON.stringify(S.bag)&&token===S.actionToken&&hp===S.hp&&st===S.st&&priorClock===matchClock.sectionEndsAt'));
+ assert.match(r("$('modalBody').innerHTML"),/equip\('reinforced',4\)/);
+ r("equip('reinforced',4)");assert.equal(r('S.equipment.weapon'),'reinforced');
+ assert(r("S.inventory.stone===1&&S.inventory.boots===1&&S.inventory.glove===1&&!$('back').classList.contains('on')"));
+});
