@@ -159,3 +159,41 @@ test('unarmed COM does not trade a safe one-hit finish, unseen contact, or an un
   assert.equal(r('a.equipment.weapon'),null,setup);
  }
 });
+
+function setup(){
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;
+ var z=comActors[0];
+ Object.assign(z,{character:'zakuro',preferredWeaponType:'slash'});
+ z.place='海岸区画';z.bag=[{id:'swordfish',count:1}];syncInventory(z);
+ z.equipment.weapon='survival_knife';z.equipmentAmmo={};z.equipmentEffects={weapon:{durability:6}};
+ var recipe=recipes.find(r=>r.id==='swordfish_sashimi');`);
+ return run;
+}
+test('COM preserves a ready knife if the only compatible backup is empty or broken',()=>{
+ for(const [backup,reserve] of [[{id:'practice_bow',count:1,ammo:0},null],[{id:'practice_bow',count:1,ammo:0},'bullets'],
+  [{id:'practice_bow',count:1,ammo:5,effects:{durability:0}},'arrows'],[{id:'handgun',count:1,ammo:4},null]]){
+   const r=setup();
+   r(`z.bag.push(${JSON.stringify(backup)});if(${JSON.stringify(reserve)})receive(${JSON.stringify(reserve)},1,null,z);syncInventory(z)`);
+   const before=r('JSON.stringify(z)');
+   assert.equal(r('comCraftConsumption(recipe,z)'),null);
+   assert.equal(r('JSON.stringify(z)'),before);
+   assert.equal(r('!!craftConsumption(recipe,z)'),true,'the player-level recipe rule remains unchanged');
+ }
+});
+test('loaded reserves, an arrow reserve, and another melee weapon preserve cooking choice',()=>{
+ for(const [backup,reserve] of [[{id:'practice_bow',count:1,ammo:2},null],[{id:'practice_bow',count:1,ammo:0},'arrows'],
+  [{id:'scissors',count:1,effects:{durability:1}},null]]){
+   const r=setup();
+   r(`z.bag.push(${JSON.stringify(backup)});if(${JSON.stringify(reserve)})receive(${JSON.stringify(reserve)},1,null,z);syncInventory(z)`);
+   assert.equal(r('!!comCraftConsumption(recipe,z)'),true);assert.equal(r('craftActor(z,recipe)'),true);
+   assert.equal(r('z.equipment.weapon'),null);assert.equal(r('z.inventory.swordfish_sashimi'),5);
+   assert.equal(r('z.inventory.arrows||0'),reserve==='arrows'?1:0);
+ }
+});
+test('backup uses the projected post-craft stacks, not stale actor inventory',()=>{
+ const r=setup();
+ r("z.bag.push({id:'practice_bow',count:1,ammo:0});z.inventory.arrows=99");
+ assert.equal(r("comUsableBackup(z,z.bag)"),false);
+ assert.equal(r('comCraftConsumption(recipe,z)'),null);
+});
