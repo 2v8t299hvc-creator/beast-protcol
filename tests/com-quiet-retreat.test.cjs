@@ -152,3 +152,26 @@ test('closure preparation uses the smaller of two equally safe stamina supplies 
  assert(r('a.place!==before&&a.hp===2&&a.st===cheap-cost&&a.inventory[strong]===1'));
  assert.equal(r('a.matchStats.moves'),1);
 });
+
+
+test('drone escape preserves the large stamina supply for later but still needs two actions',()=>{
+ for(const injured of [false,true]){
+  const r=setup();
+  r(`a.leaveDanger=true;a.hp=2;a.st=0;receive('drink',1,null,a);receive('stamina_soup',1,null,a);
+    if(${injured})a.bodyInjuries={leg:{at:now,sourceId:'QA'}};
+    var next=now+COM_ACTION_MS,cost=movementStaminaCost(a,next),initial=a.place,small=recoveryAmount(a,'drink');
+    var prepared=comContinueDroneRetreat(a,plan,now);`);
+  assert(r('prepared&&a.hp===2&&a.place===initial&&a.leaveDanger&&!a.matchStats.moves'));
+  assert(r('small>=cost&&a.st===small'));
+  assert(r('!a.inventory.drink&&a.inventory.stamina_soup===1&&a.matchStats.recoveryItems===1'));
+  r('comContinueDroneRetreat(a,plan,next)');
+  assert(r('a.place!==initial&&a.hp===2&&a.st===small-cost&&!a.leaveDanger&&a.matchStats.moves===1'));
+  assert.equal(r('a.inventory.stamina_soup'),1);
+ }
+});
+test('drone escape respects stamina cooldown and does not use the same turn to move',()=>{
+ const r=setup();r(`a.leaveDanger=true;a.hp=2;a.st=0;a.recoveryReadyAt.stamina=now+3000;
+  receive('drink',1,null,a);receive('stamina_soup',1,null,a);var from=a.place;
+  comContinueDroneRetreat(a,plan,now);`);
+ assert(r('a.inventory.drink===1&&a.inventory.stamina_soup===1&&a.place===from&&!a.matchStats.moves&&!a.matchStats.recoveryItems'));
+});
