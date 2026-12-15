@@ -110,3 +110,27 @@ test('closing-zone and drone retreats prefer a quiet safe exit without blocking 
   assert.equal(r('a.history.at(-1).text.includes("直前に音を聞いた区画は避けた")'),reason==='fresh');
  }
 });
+
+test('stranded COM with no items can spend one stamina-rest action, then leave before closure',()=>{
+ for(const injured of [false,true]){
+  const r=setup();r(`matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+9000;
+   a.st=0;a.hp=${injured?2:1};a.bag=[];syncInventory(a);
+   if(${injured})a.bodyInjuries={leg:{at:now,sourceId:'QA'}};
+   var cost=movementStaminaCost(a,now),start=a.hp;stepCom(a,now);
+   var rested=a.st,here=a.place,stillHp=a.hp,message=a.history.at(-1).text,movesAtRest=a.matchStats.moves||0;
+   stepCom(a,now+COM_ACTION_MS);`);
+  assert.equal(r('rested'),r('restRecoveryRate(a)'));assert.equal(r('here'),r('room'));
+  assert.equal(r('stillHp'),r('start'));assert.equal(r('movesAtRest'),0);
+  assert.match(r('message'),/封鎖前の退避準備：スタミナを回復/);
+  assert(r('a.place!==room&&a.hp===start-Math.max(0,cost-rested)&&a.hp>0'));
+  assert.equal(r('a.matchStats.moves'),1);
+ }
+});
+test('no stamina rest is chosen if one action cannot secure a legal escape',()=>{
+ for(const cond of ['closeExcept()','matchClock.sectionEndsAt=now+COM_ACTION_MS','a.damageNotice={area:a.place,at:now}',
+  'a.bodyInjuries={leg:{at:now,sourceId:"QA"}}','a.moveDecisionReadyAt=now+4000','a.frozenUntil=now+5000']){
+  const r=setup();r(`matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+9000;a.st=0;a.hp=1;a.bag=[];syncInventory(a);${cond};`);
+  assert.equal(r('comPrepareClosureEscape(a,now)'),false,cond);
+  assert.equal(r('a.st'),0);
+ }
+});
