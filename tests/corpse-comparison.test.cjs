@@ -87,3 +87,24 @@ test('when the bag changes on the comparison screen, update destination before t
  assert.equal(r('body.items.length'),3);assert.equal(r('S.bag.length'),6);
  assert.match(r("$('modalBody').innerHTML"),/入れ替えて取る/);
 });
+
+test('returning from corpse comparison follows the same instance after a slot shifts, without taking it',()=>{
+ const r=open();
+ r('compareCorpseGear(1,token);body.items.splice(0,1)');
+ r(`var locator='',restored=false,compared=body.items[0];
+ document.querySelector=s=>s.startsWith('[data-loot-compare=')?(locator=s,
+   {scrollIntoView:(o)=>restored=o.block==='nearest',focus:()=>{}}):null;`);
+ assert.equal(r('returnFromCorpseComparison(token+1)'),false);
+ assert.equal(r('returnFromCorpseComparison(token)'),true);
+ assert.equal(r('locator'),'[data-loot-compare="0"]');assert.equal(r('restored'),true);
+ assert.equal(r('S.bag.length'),0);assert(r('body.items[0]===compared'));
+ assert.equal(r('returnFromCorpseComparison(token)'),false);
+ r('quickTakeCorpse(0,token,true)');
+ assert(r('S.bag[0].id==="handgun"&&S.bag[0].ammo===3&&S.bag[0].effects.durability===7'));
+});
+test('returning after another player took the compared instance opens the list without focus on a replacement',()=>{
+ const r=open();
+ r('compareCorpseGear(1,token);body.items.splice(1,1);var scrollBox={scrollTop:80},focusRequests=0;document.querySelector=s=>s===".modal"?scrollBox:(focusRequests++,null)');
+ assert.equal(r('returnFromCorpseComparison(token)'),true);assert.equal(r('focusRequests'),0);
+ assert.equal(r('scrollBox.scrollTop'),0);assert.equal(r('S.bag.length'),0);assert.equal(r('body.items.length'),2);
+});
