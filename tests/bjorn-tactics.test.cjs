@@ -143,3 +143,32 @@ console.log('PASS: after retaliation Bjorn retreats instead of pressing, but saf
  assert.equal(r('comShouldPressInjury(a,at+3)'),false,'a successful paid search also consumes the opening');
  console.log('PASS: a successful or missed paid search ends a Bjorn pursuit bonus; fresh injury and ordinary search unchanged.');
 }
+
+
+// Healthy foot-injured Bjorn can pay the actual search and keep retreat stamina.
+{
+ const r=harness();
+ r(`var a=target, at=1000000;
+ Object.assign(a,{character:'bjorn',level:15,preferredWeaponType:'hammer',equipment:{weapon:'steel_hammer'},equipmentAmmo:{},equipmentEffects:{},bag:[],inventory:{},
+  bodyInjuries:{leg:{sourceId:S.id,at}},locationVersion:0,opponent:null,damageNotice:null,enemy:null,loot:null,injuryPressure:null,restMode:null});
+ a.hp=actorMax(a,'hp');a.st=searchStaminaCost(a)+movementStaminaCost(a,at);
+ matchClock.section=3;matchClock.competitive=true;matchClock.nextBlocked=[];matchClock.blocked=[];
+ a.st=searchStaminaCost(a)+movementStaminaCost(a,at);
+ a.injuryPressure={at,area:a.place,visit:0,incoming:12};
+ var policyCost=searchStaminaCost(a),retreatReserve=movementStaminaCost(a,at),prepHp=a.hp;
+ var init={...a};chooseLocalOpponent=()=>S;Math.random=()=>0;`);
+ assert.equal(r('policyCost'),4);
+ assert.equal(r('retreatReserve'),6);
+ assert.equal(r('comShouldPressInjury(a,at)'),true);
+ for(const change of ['a.st--','a.hp=Math.floor(actorMax(a,"hp")*.74)','a.frozenUntil=at+1000','a.injuryUntil=at+1000','a.bodyInjuries={leg:{},hand:{}}','a.bodyInjuries={head:{}}','a.injuryPressure={...a.injuryPressure,searched:true}']){
+  r('Object.assign(a,init);a.frozenUntil=0;a.injuryUntil=0;'+change);
+  assert.equal(r('comShouldPressInjury(a,at)'),false,change);
+ }
+ r('Object.assign(a,init);a.frozenUntil=0;a.injuryUntil=0;var searchStart=matchStats(a).searches||0;stepCom(a,at)');
+ assert.equal(r('matchStats(a).searches-searchStart'),1);
+ assert.equal(r('a.st'),r('retreatReserve'));
+ assert.equal(r('a.hp'),r('prepHp'));
+ assert.equal(r('a.opponent?.id'),r('S.id'));
+ assert.equal(r('comShouldPressInjury(a,at+1)'),false);
+ console.log('PASS: isolated leg injury at high HP allows one paid search, reserves retreat stamina, and never combines recovery.');
+}
