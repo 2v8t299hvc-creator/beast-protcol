@@ -145,3 +145,29 @@ test('the lone recovery exposes usable amount or frozen wait before the item nam
  assert.equal(run("$('restBtn').disabled"),true);
  assert.equal(run("S.inventory.fried_garlic"),2);
 });
+
+test('main combat button previews ready recovery groups without choosing, locking or consuming',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];S.equipment={};syncInventory();
+ receive('ration',2);receive('fried_garlic',2);receive('drink',2,99);
+ S.enemy=true;S.enemyKind='bird';S.hp=maxHp()-14;S.st=maxSt()-7;var n=gameNow(), ids=combatRecoveryEntries(); $('restBtn').dataset={};
+ renderRecoveryMode();`);
+ assert.equal(run('combatRecoveryMenuStatus(ids,n)'),'HP+14 / ST+7');
+ assert.match(run("$('restBtn').innerHTML"),/回復<\/strong><small class="bp-recovery-menu-status">HP\+14\nST\+7<\/small>/);
+ run('S.recoveryReadyAt.hp=n+2001');
+ assert.equal(run('combatRecoveryMenuStatus(ids,n)'),'ST+7');
+ run('S.recoveryReadyAt.stamina=n+4001');
+ assert.equal(run('combatRecoveryMenuStatus(ids,n)'),'HP 3秒');
+ run('S.frozenUntil=n+5000');
+ assert.equal(run('combatRecoveryMenuStatus(ids,n)'),'凍結5秒');
+ run('S.hp=maxHp();S.st=maxSt();');
+ assert.equal(run('combatRecoveryMenuStatus(ids,n)'),'満タン');
+ assert.equal(run('rest()'),true);
+ assert.equal(run('S.busy'),false);
+ assert.equal(run('S.inventory.ration'),2);
+ assert.equal(run('S.inventory.fried_garlic'),2);
+ assert.equal(run('S.inventory.drink'),2);
+ run('S.enemy=false;renderRecoveryMode();');
+ assert.equal(run("$('restBtn').dataset.recoveryMenu"),undefined);
+});
