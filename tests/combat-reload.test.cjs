@@ -26,7 +26,8 @@ test('armor comparison uses the equipped slot and carried item, without equippin
  assert.equal((bag.match(/data-armor-compare/g)||[]).length,1);
  run('showItemStack(0,true)');
  const h=run("$('modalBody').innerHTML");
- for(const t of ['装備比較','防御 ＋1','大天使のローブ','大天使の加護','マッドドクターガウン','狂ったメス','← 所持品へ戻る','装備する'])assert(h.includes(t),t);
+ assert.equal(run("$('bagCompareHeaderReturn').hidden"),false);
+ for(const t of ['装備比較','防御 ＋1','大天使のローブ','大天使の加護','マッドドクターガウン','狂ったメス','装備する'])assert(h.includes(t),t);
  assert.doesNotMatch(h,/<details[^>]*data-bag-armor-compare/);
  assert.match(h,/<section class="bp-armor-compare" aria-label="装備比較">.*大天使の加護/s);
  run('showItemStack(0)');
@@ -35,7 +36,8 @@ test('armor comparison uses the equipped slot and carried item, without equippin
  assert.doesNotMatch(mini,/<details[^>]*\bopen\b/);
  assert(mini.indexOf('装備する')<mini.indexOf('data-bag-armor-compare'));
  assert.doesNotMatch(h,/<details[^>]*\bopen\b/);
- assert(h.indexOf('装備する')<h.indexOf('← 所持品へ戻る'));
+ assert(h.indexOf('装備する')<h.indexOf('class="bp-armor-compare"'));
+ assert.equal(run("$('bagCompareHeaderReturn').hidden"),true);
  assert.match(run("armorCompareHTML('mad_doctor_gown','戦利品の候補')"),/^<section .*戦利品の候補/s);
  eq("S.equipment.body",'archangel_robe');eq("S.bag[0].id",'mad_doctor_gown');
  eq('armorCompareHTML("practice_bow")','');assert(!h.includes('鋼鉄の腕保護帯'));
@@ -53,7 +55,8 @@ test('weapon comparison is per instance, distinguishes loaded and reserve ammo, 
  assert.equal((run("$('modalBody').innerHTML").match(/data-weapon-compare/g)||[]).length,1);
  run('showItemStack(0,true)');
  const h=run("$('modalBody').innerHTML");
- for(const t of ['武器比較','現在の武器','所持品の候補','熟練：弓','装填 4/','装填 0/','予備矢 7','装填するまでは素手','耐久2/10・破損注意','耐久8/10','装備する','← 所持品へ戻る'])assert(h.includes(t),t);
+ assert.equal(run("$('bagCompareHeaderReturn').hidden"),false);
+ for(const t of ['武器比較','現在の武器','所持品の候補','熟練：弓','装填 4/','装填 0/','予備矢 7','装填するまでは素手','耐久2/10・破損注意','耐久8/10','装備する'])assert(h.includes(t),t);
  assert(!h.includes('予備銃弾 15'));eq("JSON.stringify([S.equipment,S.equipmentAmmo,S.equipmentEffects,S.bag,S.inventory])===unchanged",true);
  run("equip('practice_bow',0)");
  eq('S.equipmentAmmo.weapon',0);eq('S.equipmentEffects.weapon.durability',8);

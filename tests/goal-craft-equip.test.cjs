@@ -44,8 +44,8 @@ test('the equipment shortcut lists gear first without reordering the actual bag'
  const indices=()=>[...r("$('modalBody').innerHTML").matchAll(/data-bag-stack="(\d+)"/g)].map(x=>+x[1]);
  r('showBag(true)');assert.deepEqual(indices(),[4,5,0,1,2,3]);
  assert.match(r("$('modalBody').innerHTML"),/showItemStack\(4,'gear'\)/);
- r("showItemStack(4,'gear')");assert.match(r("$('modalBody').innerHTML"),/showBag\(true\)/);
- r('showItemStack(4,true)');assert.match(r("$('modalBody').innerHTML"),/showBag\(\)/);
+ r("showItemStack(4,'gear')");assert(r("!$('bagCompareHeaderReturn').hidden&&returnFromBagComparison()"));assert.deepEqual(indices(),[4,5,0,1,2,3]);
+ r('showItemStack(4,true)');assert(r("!$('bagCompareHeaderReturn').hidden&&returnFromBagComparison()"));assert.deepEqual(indices(),[0,1,2,3,4,5]);
  r('showBag()');assert.deepEqual(indices(),[0,1,2,3,4,5]);
  r("showBag(true);");assert(r('original===JSON.stringify(S.bag)&&token===S.actionToken&&hp===S.hp&&st===S.st&&priorClock===matchClock.sectionEndsAt'));
  assert.match(r("$('modalBody').innerHTML"),/equip\('reinforced',4\)/);

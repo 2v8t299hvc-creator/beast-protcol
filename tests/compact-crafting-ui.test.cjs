@@ -92,3 +92,23 @@ test('one missing material is named before opening details and keeps exactly the
  const partial=run(`craftRecipeHTML({...recipes.find(r=>r.id==='reinforced'),need:{glove:3}},'list')`);
  assert.match(partial,/<summary data-single-material[^>]*>不足：グローブ ×2<\/summary>/);
 });
+
+test('bag comparison returns to the same exact stack and does not target a replacement',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();S.place='山岳区画';S.bag=[{id:'ration',count:1},{id:'practice_bow',count:1,ammo:2},{id:'practice_bow',count:1,ammo:4}];syncInventory();
+ let bagFocusChecks=[];document.querySelector=sel=>sel.includes('data-bag-compare-return')?{scrollIntoView(){bagFocusChecks.push('scrolled:'+sel)},focus(){bagFocusChecks.push('focused:'+sel)}}:null;
+ showItemStack(2,'gear');`);
+ assert.equal(run("$('bagCompareHeaderReturn').hidden"),false);
+ assert.match(run("$('modalBody').innerHTML"),/装備する/);
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/所持品へ戻る/);
+ assert.equal(run('returnFromBagComparison()'),true);
+ assert.match(run('bagFocusChecks.at(-1)'),/focused:.*data-bag-stack="2"/);
+ assert.equal(run("$('bagCompareHeaderReturn').hidden"),true);
+ assert.equal(run('returnFromBagComparison()'),false);
+ run("showItemStack(1,true);S.bag.splice(1,1,{id:'practice_bow',count:1,ammo:2});syncInventory();bagFocusChecks=[];");
+ assert.equal(run('returnFromBagComparison()'),true);
+ assert.equal(run('bagFocusChecks.length'),0);
+ run("showItemStack(1,'gear');S.locationVersion=(S.locationVersion||0)+1;");
+ assert.equal(run('returnFromBagComparison()'),false);
+ assert.equal(run('S.bag.length'),3);
+});
