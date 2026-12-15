@@ -46,6 +46,7 @@
     "ui": [
       "compact-crafting-ui.test.cjs",
       "craft-target.test.cjs",
+      "goal-craft-equip.test.cjs",
       "map-material-closure.test.cjs",
       "map-scouting.test.cjs",
       "craft-space.test.cjs",
