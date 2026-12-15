@@ -129,3 +129,29 @@ test('single shortage opens the same sourcing view without any action, then retu
  assert.doesNotMatch(many,/data-craft-missing-link/);
  assert.match(many,/不足素材 2種/);
 });
+
+test('after making the shortage, return focuses only the intended recipe’s actual craft action',()=>{
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='森林区画';S.bag=[];syncInventory();S.equipment.weapon='wood_hammer';receive('iron',2);
+ selectRegularCraftTab('weapon','hammer');showMaterialSource('steel','steel_hammer',true);openMaterialRecipe('steel');
+ var spots=[],candidate=(q)=>({focus:()=>spots.push('focus:'+q),scrollIntoView:(v)=>spots.push('scroll:'+v.block)});
+ document.querySelector=q=>q.includes('[data-recipe-id="steel_hammer"]')&&q.includes('[data-request-craft]')?candidate(q):null;
+ var madeBefore=S.matchStats?.crafts||0;
+ requestCraft('steel','');returnFromMaterialSource();`);
+ assert.equal(r('S.inventory.steel'),1);
+ assert.equal(r('S.equipment.weapon'),'wood_hammer');
+ assert.equal(r('S.matchStats.crafts'),1);
+ assert.equal(r('spots[0]'),'scroll:nearest');
+ assert.match(r('spots[1]'),/focus:#modalBody \[data-recipe-id="steel_hammer"\].*data-request-craft/);
+ assert.equal(r('focusReturnedCraftMaterial("unrelated_fake_recipe")'),false);
+ r("requestCraft('steel_hammer',craftWornIds(craftWornInputs(recipes.find(x=>x.id==='steel_hammer'))))");
+ assert.equal(r('S.inventory.steel_hammer'),1);assert.equal(r('S.matchStats.crafts'),2);
+});
+test('if material is still missing, its original button regains focus without scrolling',()=>{
+ const {run:r}=harness();
+ r(`startSelectedCharacter();var touched=[];
+ document.querySelector=q=>q.includes('data-craft-missing-link')?{focus:()=>touched.push(q),scrollIntoView:()=>touched.push('scroll')}:null;`);
+ assert.equal(r('focusReturnedCraftMaterial("steel_hammer")'),true);
+ assert.match(r('touched[0]'),/steel_hammer.*data-craft-missing-link/);assert.equal(r('touched.length'),1);
+});
