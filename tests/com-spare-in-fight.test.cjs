@@ -197,3 +197,38 @@ test('backup uses the projected post-craft stacks, not stale actor inventory',()
  assert.equal(r("comUsableBackup(z,z.bag)"),false);
  assert.equal(r('comCraftConsumption(recipe,z)'),null);
 });
+
+test('after observing a nearby opponent, an untrained empty gun can yield to a ready much faster spare even with reserve ammunition',()=>{
+ const r=scene();
+ r(`S.level=9;S.hp=110;a.hp=180;a.masteryAttacks.gun=0;receive('bullets',40,null,a);
+ syncInventory(a);var before=evaluateCombat(a,S,now);var ticket=a.actionToken;var deadline=matchClock.sectionEndsAt;
+ a.pvpAction={targetId:S.id,dueAt:now};comFightOpponent(a,now);`);
+ assert.equal(r('before.action'),'reload');
+ assert.equal(r('a.lastDecision.action'),'swap');
+ assert.match(r('a.lastDecision.reason'),/装填より短く安全/);
+ assert.equal(r('a.equipment.weapon'),'super_wild_hammer');
+ assert.equal(r('a.preferredWeaponType'),'gun');
+ assert.equal(r('a.inventory.bullets'),40);
+ assert.equal(r('a.hp'),180);assert.equal(r('S.hp'),110);
+ assert.equal(r('a.actionToken'),r('ticket'));assert.equal(r('matchClock.sectionEndsAt'),r('deadline'));
+ assert.equal(r('a.matchStats.pvpAttacks||0'),0);
+ assert.equal(r('a.bag.find(x=>x.id==="practice_gun").effects.durability'),3);
+ r('var n=now+3000;observeOpponent(a,S,n);a.pvpAction={targetId:S.id,dueAt:n};Math.random=()=>.04;comFightOpponent(a,n)');
+ assert.ok(r('S.hp')<110);
+});
+
+test('the optional swap never beats an already sufficient gun, a lethal turn or exhausted backup',()=>{
+ for(const extra of [
+  'a.masteryAttacks.gun=180',
+  'a.hp=8',
+  'a.bag[1].effects.durability=0',
+  'a.bag[1]={id:"practice_bow",count:1,ammo:0}',
+  'a.opponent=null',
+  'a.equipmentAmmo.weapon=4',
+ ]){
+  const r=scene();
+  r(`a.masteryAttacks.gun=0;S.level=9;S.hp=110;receive('bullets',40,null,a);${extra};syncInventory(a);
+  handleComCombatDecision(a,S,now,'player');`);
+  assert.equal(r('a.equipment.weapon'),'practice_gun',extra);
+ }
+});
