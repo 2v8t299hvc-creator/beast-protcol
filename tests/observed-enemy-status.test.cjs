@@ -160,3 +160,35 @@ test('equipment peek shows only relevant numbers and the observed passive withou
  run("clearPlayerEncounter();$('modalBody').innerHTML='';showOpponentEquipment('weapon')");
  assert.equal(run("$('modalBody').innerHTML"),'');
 });
+
+test('switches directly between already observed equipment without another action or leaking live equipment',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';S.busy=false;var enemy=comActors[0];enemy.place=S.place;
+ enemy.equipment={weapon:'azusa_bow',head:'hat',body:'rubber_suit'};
+ discoverOpponent(enemy);var prior=[S.hp,S.st,S.actionToken,matchClock.sectionEndsAt].join(':');
+ showOpponentEquipment('weapon');`);
+ const modal=()=>run("$('modalBody').innerHTML");
+ assert.equal(run("($('enemyEquipment').innerHTML.match(/bp-enemy-slot/g)||[]).length"),6);
+ assert.match(modal(),/aria-label="相手の装備を切り替える"/);
+ assert.match(modal(),/data-opponent-slot="weapon" aria-pressed="true"/);
+ assert.equal((modal().match(/data-opponent-slot/g)||[]).length,3);
+ run("enemy.equipment.body='archangel_robe';showOpponentEquipment('body',String(enemy.id));");
+ assert.match(modal(),/data-opponent-slot="body" aria-pressed="true"/);
+ assert.equal(run("$('modalBody').innerHTML.includes(names.rubber_suit)"),true);
+ assert.equal(run("$('modalBody').innerHTML.includes(names.archangel_robe)"),false);
+ const current=modal();
+ run("showOpponentEquipment('arm',String(enemy.id));showOpponentEquipment('head','old-opponent');");
+ assert.equal(modal(),current);
+ assert.equal(run("[S.hp,S.st,S.actionToken,matchClock.sectionEndsAt].join(':')"),run('prior'));
+ run("clearPlayerEncounter();showOpponentEquipment('head',String(enemy.id));");
+ assert.equal(modal(),current);
+});
+
+test('no gear switch is drawn for a solitary observed item',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';var enemy=comActors[0];enemy.place=S.place;enemy.equipment={weapon:'azusa_bow'};
+ discoverOpponent(enemy);showOpponentEquipment('weapon');`);
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/bp-opponent-switch/);
+});
