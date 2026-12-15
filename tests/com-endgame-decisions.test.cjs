@@ -87,3 +87,32 @@ for(const [missing,foods,extra] of [[114,['garlic_steak'],''],[55,['garlic_steak
  finalMeal(missing,foods,extra);eq('a.hp-mealHp',0);eq('a.inventory.garlic_steak',1);eq('a.matchStats.searches',run('mealSearches+1'));
 }
 console.log('PASS: final-area COM selects food that meets the waste rule, spends exactly one turn, respects freeze and cooldown, and preserves ordinary search.');
+
+// A stack of weaker recovery items cannot duplicate just one strong meal.
+{
+ const {harness}=require('./helpers/game-harness.cjs');
+ const {run:withClock}=harness(false,src=>src);
+ withClock(`Date.now=()=>1000000;
+ selectedCharacter='kaito';startSelectedCharacter();initializeComActors(PLAYABLE_CHARACTERS.length-1);
+ var now=Date.now(),a=comActors.find(x=>x.character==='zakuro');
+ Object.assign(matchClock,{section:5,sectionEndsAt:now+1000000,blocked:[],nextBlocked:[],competitive:true});
+ S.place=a.place='山岳区画';a.equipment={weapon:'practice_gauntlet'};
+ a.equipmentEffects={weapon:equipmentInstanceEffects('practice_gauntlet')};a.equipmentAmmo={};
+ a.masteryAttacks={fist:20};a.hp=actorMax(a,'hp')*.74;a.st=100;
+ a.bag=[];receive('steak',1,null,a);receive('herb',30,null,a);receive('water',1,null,a);
+ S.equipment={weapon:'magma_blaster',body:'passion_bikini'};S.equipmentEffects={};S.equipmentAmmo={weapon:4};S.hp=90;
+ a.recoveryReadyAt.hp=now+1000; var startArea=a.place,startHp=a.hp,startSt=a.st;
+ var oldEstimate=(p,windows)=>Math.min(comRecoveryTotal(p),Math.max(0,...p.bag
+  .filter(x=>RECOVERY_ITEMS[x.id]?.group==='hp').map(x=>recoveryAmount(p,x.id)))*windows);
+ var exact=comHealingBudget,rawBefore=JSON.stringify(a.bag);`);
+ for(const [n,v] of [[0,0],[1,150],[2,160],[3,170],[90,450]])assert.equal(withClock(`comHealingBudget(a,${n})`),v);
+ assert.equal(withClock('JSON.stringify(a.bag)===rawBefore'),true);
+ assert.equal(withClock('oldEstimate(a,2)'),300);
+ assert.equal(withClock('evaluateCombat(a,S,now).action'),'retreat');
+ assert.equal(withClock('comHealingBudget=oldEstimate;evaluateCombat(a,S,now).action'),'attack');
+ withClock('comHealingBudget=exact;observeOpponent(a,S,now);');
+ assert.equal(withClock("handleComCombatDecision(a,S,now,'player')"),true);
+ assert.equal(withClock('a.lastDecision.action'),'retreat');
+ assert(withClock('a.place!==startArea && a.hp===startHp && a.st<startSt && JSON.stringify(a.bag)===rawBefore'));
+}
+console.log('PASS: actual carried doses, mixed stack and SP drink isolation, held heal cooldown, observed one-action retreat without spending food.');
