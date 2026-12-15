@@ -110,3 +110,26 @@ test('a map tap can withdraw once when only stamina is due; losing stamina befor
  assert.match(fatal("$('modalBody').innerHTML"),/残りHP 1 に対して/);
  assert.doesNotMatch(fatal("$('modalBody').innerHTML"),/移動して脱落/);
 });
+
+test('closure retreat puts just future-open destinations before tools and blocked tiles; normal map stays ordered',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;
+ S.place='森林区画';S.st=50;S.hp=180;S.starterWeapon='practice_gauntlet';var enemy=comActors[0];
+ enemy.place=S.place;enemy.nextActionAt=gameNow()+50000;
+ matchClock.blocked=Object.keys(regionStock).filter(area=>!['森林区画','海岸区画','港湾区画','大橋'].includes(area));
+ matchClock.nextBlocked=['森林区画','海岸区画'];showMap(false);
+ var normal=$('modalBody').innerHTML;discoverOpponent(enemy);showMap(false);`);
+ const html=()=>run("$('modalBody').innerHTML");
+ const order=s=>[...s.matchAll(/data-map-index="(\d+)"/g)].map(x=>+x[1]);
+ const harbor=run("Object.keys(regionStock).indexOf('港湾区画')");
+ assert.equal(order(run('normal'))[0],0);
+ assert.equal(order(html())[0],harbor);
+ assert.match(html(),/id="mapExitHeading"[^>]*>撤退先（1区画）/);
+ assert.ok(html().indexOf('mapExitHeading')<html().indexOf('id="mapNextOpen"'));
+ assert.equal(new Set(order(html())).size,18);
+ assert.equal(order(html()).length,18);
+ run("matchClock.nextBlocked.push('港湾区画');showMap(false)");
+ assert.doesNotMatch(html(),/mapExitHeading/);
+ assert.match(html(),/次も開く移動先なし/);
+ assert.equal(run("S.place==='森林区画'&&S.hp===180&&S.st===50&&S.enemy"),true);
+});
