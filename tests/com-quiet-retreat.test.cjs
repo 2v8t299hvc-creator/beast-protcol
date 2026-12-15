@@ -134,3 +134,21 @@ test('no stamina rest is chosen if one action cannot secure a legal escape',()=>
   assert.equal(r('a.st'),0);
  }
 });
+
+test('closure preparation uses the smaller of two equally safe stamina supplies without combining actions',()=>{
+ const r=setup();
+ r(`a.character='hayate';a.breezeStacks=2;a.breezeUntil=now+500;
+ a.st=0;a.hp=2;matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+9000;
+ var weak='drink',strong='stamina_soup',before=a.place;
+ receive(weak,1,null,a);receive(strong,1,null,a);
+ var next=now+COM_ACTION_MS,cost=movementStaminaCost(a,next),cheap=recoveryAmount(a,weak),expensive=recoveryAmount(a,strong);
+ stepCom(a,now);
+ var label=a.history.at(-1).text;`);
+ assert(r('cost>movementStaminaCost(a,now)&&cheap>=cost&&expensive>cheap'));
+ assert(r('a.place===before&&a.hp===2&&a.st===cheap'));
+ assert(r('!a.inventory[weak]&&a.inventory[strong]===1&&!a.matchStats.moves'));
+ assert.match(r('label'),/封鎖前の退避準備/);
+ r('stepCom(a,next)');
+ assert(r('a.place!==before&&a.hp===2&&a.st===cheap-cost&&a.inventory[strong]===1'));
+ assert.equal(r('a.matchStats.moves'),1);
+});
