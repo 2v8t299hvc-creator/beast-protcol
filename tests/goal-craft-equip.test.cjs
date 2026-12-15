@@ -65,3 +65,21 @@ test('return from a gear-first bag takes one non-action and is not shown in othe
  r('showBag(true);S.corpseVisit={};');assert(r('returnFromGearBag()===false'));
  r('showBag(true)');assert(r(`$('gearBagHeaderReturn').hidden`));
 });
+
+test('equipment derivatives reuse the header return without adding a row or consuming an action',()=>{
+ const r=scene(),body=()=>r("$('modalBody').innerHTML");
+ r(`showRecipesFor('glove',true);var before=JSON.stringify([S.bag,S.inventory,S.equipment,S.hp,S.st,S.actionToken,matchClock.sectionEndsAt]);`);
+ assert(r(`!$('gearBagHeaderReturn').hidden`));
+ assert.doesNotMatch(body(),/bp-derived-back|装備欄へ/);
+ assert.match(body(),/data-request-craft="reinforced"/);
+ assert(r('returnToEquipmentHeader()'));
+ assert(r(`$('gearBagHeaderReturn').hidden&&$('modalBody').innerHTML.includes('data-equip-bag')&&before===JSON.stringify([S.bag,S.inventory,S.equipment,S.hp,S.st,S.actionToken,matchClock.sectionEndsAt])`));
+ r(`showRecipesFor('glove');`);assert(r(`$('gearBagHeaderReturn').hidden&&!returnToEquipmentHeader()`));
+ r(`showRecipesFor('glove',true);requestCraft('reinforced','glove');`);
+ assert(r(`!$('gearBagHeaderReturn').hidden&&craftedEquipOffer?.entry.id==='reinforced'&&S.equipment.weapon==null&&S.inventory.reinforced===1`));
+ r(`equipCraftedGear(craftedEquipOffer.ticket)`);assert(r(`S.equipment.weapon==='reinforced'&&$('gearBagHeaderReturn').hidden&&!returnToEquipmentHeader()`));
+ r(`showRecipesFor('glove',true);S.pendingFound={};`);assert(r(`!returnToEquipmentHeader()`));
+ r(`S.pendingFound=null;closeModal();`);assert(r(`!returnToEquipmentHeader()`));
+ const html=require('node:fs').readFileSync('index.html','utf8');
+ assert.match(html,/<button type="button" id="gearBagHeaderReturn" onclick="returnToEquipmentHeader\(\)" hidden>/);
+});
