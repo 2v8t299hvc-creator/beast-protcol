@@ -28,3 +28,30 @@ test('late low stamina searches with HP, and lethal search cost receives only mi
  const run=setup();run("matchClock.section=9;a.bodyInjuries={head:true};a.bag=[];syncInventory(a);a.hp=100;a.st=0;a.restMode='stamina';stepCom(a,now)");assert.equal(run('a.restMode'),null);assert.equal(run('!!a.bodyTreatment'),false);assert.equal(run('a.hp'),97);
  run('a.opponent=null;a.hp=1;a.st=0;stepCom(a,now+1000)');assert(run('a.hp>1'));assert.equal(run('a.restMode'),null);
 });
+
+test('an injured COM at critical HP recovers before starting treatment, one action at a time',()=>{
+ const run=setup();run(`var hpMax=actorMax(a,'hp'),injuredAt=now-20000,part='head';
+ a.bodyInjuries={[part]:{at:injuredAt,sourceId:'trial'}};
+ a.hp=Math.ceil(hpMax*.35)-2;
+ receive('fried_garlic',2,null,a);
+ var before=[a.hp,a.st,a.place,a.inventory.fried_garlic,matchClock.sectionEndsAt];
+ stepCom(a,now);`);
+ assert.equal(run('a.inventory.fried_garlic'),run('before[3]-1'));
+ assert(run('a.hp>=hpMax*.35&&a.bodyInjuries[part]&&a.bodyTreatment==null'));
+ assert(run('a.st===before[1]&&a.place===before[2]&&matchClock.sectionEndsAt===before[4]'));
+ assert.equal(run('a.matchStats.recoveryItems'),1);
+ assert.equal(run('a.recoveryReadyAt.hp'),run('now+RECOVERY_COOLDOWN_MS'));
+ run('stepCom(a,now+COM_ACTION_MS)');
+ assert.equal(run('a.bodyTreatment.part'),'head');
+ assert.equal(run('a.matchStats.recoveryItems'),1);
+ run('stepCom(a,a.bodyTreatment.dueAt)');
+ assert.equal(run("hasBodyInjury(a,'head')"),false);
+});
+
+test('ordinary care stays first if HP is not critical, frozen, locked, or a small supply cannot help enough',()=>{
+ for(const patch of ["a.hp=Math.ceil(max*.35)","a.frozenUntil=now+5000","a.recoveryReadyAt.hp=now+3000","a.hp=1"]){
+  const run=setup();run(`var max=actorMax(a,'hp');a.hp=Math.ceil(max*.35)-2;a.bodyInjuries={leg:{at:now-20000}};receive('ration',2,null,a);`+patch+';var before=[a.hp,a.inventory.ration];stepCom(a,now)');
+  assert(run('a.bodyTreatment?.part==="leg"'),patch);
+  assert(run('a.hp===before[0]&&a.inventory.ration===before[1]'),patch);
+ }
+});
