@@ -56,6 +56,7 @@
       "observed-enemy-status.test.cjs",
       "corpse-comparison.test.cjs",
       "discovery-exchange.test.cjs",
+      "stock-rediscovery.test.cjs",
       "movement-preview.test.cjs",
       "raku-modification-preview.test.cjs",
       "map-combat-signal.test.cjs",
@@ -123,7 +124,6 @@
     "slash-weapons.test.cjs": "migrate-startup-fixture-and-review-assertions",
     "snow-leopard.test.cjs": "migrate-startup-fixture-and-review-assertions",
     "stamina-recipes.test.cjs": "migrate-startup-fixture-and-review-assertions",
-    "stock-rediscovery.test.cjs": "migrate-startup-fixture-and-review-assertions",
     "zakuro-skills.test.cjs": "migrate-startup-fixture-and-review-assertions",
     "zakuro.test.cjs": "migrate-startup-fixture-and-review-assertions"
   }

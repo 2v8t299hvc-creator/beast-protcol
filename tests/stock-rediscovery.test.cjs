@@ -7,14 +7,14 @@ function harness(){
  function element(){const classes=new Set();return {style:{},textContent:'',innerHTML:'',children:[],classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x),toggle(x,on){if(on)classes.add(x);else classes.delete(x)}},prepend(x){this.children.unshift(x)},get lastChild(){return {remove:()=>this.children.pop()}},getAttribute(){return ''}}}
  const document={getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id)},createElement:element,querySelector(){return null},querySelectorAll(){return []}};
  const context=vm.createContext({document,Image:class {},Date:class extends Date{static now(){return now}},getComputedStyle:()=>({backgroundImage:''}),setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout(){},setInterval(){},console});
- vm.runInContext(source.replace('function grantStartingSupplies(actor){','function grantStartingSupplies(actor){ return; // Isolate the pre-supply fixture\n'),context);vm.runInContext('comActors.splice(1)',context);vm.runInContext('matchClock.competitive=false',context);
+ vm.runInContext(source.replace('function grantStartingSupplies(actor){','function grantStartingSupplies(actor){ return; // Isolate the pre-supply fixture\n'),context);vm.runInContext('startSelectedCharacter();comActors.splice(1)',context);vm.runInContext('matchClock.competitive=false',context);
 
  return {run:code=>vm.runInContext(code,context),setNow:x=>{now=x},advance(ms){now+=ms;vm.runInContext('tickMatchClock()',context)},tickAction(){const i=timers.findIndex(t=>t.ms===1000);assert(i>=0);timers.splice(i,1)[0].fn()}};
 }
 
 
 let h,run;const eq=(s,v)=>assert.equal(run(s),v,s);
-function fixture(){h=harness();run=s=>h.run(s);run(`selectPracticeWeapon('practice_bow');move('山岳区画');matchClock.section=1;matchClock.sectionEndsAt=3000000;matchClock.nextBlocked=[];comActors.length=0;S.found=['a','b','c','d'].map((uid,i)=>({uid,id:i===2?'wood':'stone',area:S.place,count:1,taken:false}));`)}
+function fixture(){h=harness();run=s=>h.run(s);run(`selectPracticeWeapon('practice_bow');move('山岳区画');matchClock.section=1;matchClock.sectionEndsAt=3000000;matchClock.nextBlocked=[];comActors.length=0;S.st=120;S.found=['a','b','c','d'].map((uid,i)=>({uid,id:i===2?'wood':'stone',area:S.place,count:1,taken:false}));`)}
 fixture();run('takeFound(2);takeFound(2)');eq('S.st',117);eq('S.found.map(x=>x.uid).join(\",\")','a,b,c,d');h.tickAction();eq('S.found.map(x=>x.uid).join(\",\")','c,a,b,d');eq('S.pendingFound.uid','c');eq('S.inventory.wood||0',0);eq('S.ticks',1);run('decideFound(false)');eq('S.found.map(x=>x.uid).join(\",\")','c,a,b,d');eq('S.found.length',4);
 run('takeFound(0)');h.tickAction();run('closeModal()');eq('S.found.map(x=>x.uid).join(\",\")','c,a,b,d');eq('S.found.length',4);
 run('takeFound(0)');h.tickAction();run('decideFound(true)');eq('S.inventory.wood',1);eq('S.found.map(x=>x.uid).join(\",\")','a,b,d');eq('S.pendingFound',null);
@@ -27,3 +27,18 @@ fixture();run('S.st=2;var beforeHp=S.hp;takeFound(2)');eq('S.found.map(x=>x.uid)
 fixture();run('S.found[2].dropped=true;S.found[2].area="森林区画";takeFound(2)');eq('S.st',120);
 fixture();run('takeFound(2);S.actionToken++');h.tickAction();eq('S.found.map(x=>x.uid).join(\",\")','a,b,c,d');eq('S.pendingFound',null);
 console.log('PASS: stock re-discovery promotes the exact object, prompts take/keep, never duplicates, works with a full bag and preserves recency on rejected/interrupted searches');
+
+// Direct reclaim is limited to this player's own exact dropped object, with the same cost and only after the tick.
+function dropped(){fixture();run(`S.bag=[{id:'wood',count:2}];syncInventory();placeBagStack(S.bag.shift());syncInventory();globalThis.mine=S.found[0];showStock();`);}
+const snapshot=()=>run('JSON.stringify({st:S.st,hp:S.hp,xp:S.xp,ticks:S.ticks,items:S.bag,count:S.found.length,rest:S.recoveryMode,pending:S.pendingFound,taken:mine.taken})');
+dropped();run('pushStock({uid:"new-stone",id:"stone",area:S.place,count:1});takeFound(1)');h.tickAction();run('decideFound(true)');const expected=snapshot();
+dropped();assert.match(run("$('modalBody').innerHTML"),/data-stock-reclaim[^>]*>✓ 回収/);
+run('pushStock({uid:"new-stone",id:"stone",area:S.place,count:1});reclaimStock(mine.uid);reclaimStock(mine.uid)');
+eq('S.st',117);eq('S.inventory.wood||0',0);h.tickAction();eq('mine.taken',true);eq('S.inventory.wood',2);eq('S.pendingFound',null);eq('S.ticks',1);
+assert.equal(snapshot(),expected);
+dropped();run('reclaimStock(mine.uid);S.bag=Array.from({length:6},()=>({id:"cloth",count:10}));syncInventory()');h.tickAction();eq('S.pendingFound.uid',run('mine.uid'));eq('mine.taken',false);eq('S.inventory.wood||0',0);
+dropped();run('reclaimStock(mine.uid);S.actionToken++');h.tickAction();eq('mine.taken',false);eq('S.inventory.wood||0',0);
+dropped();run('closeModal();reclaimStock(mine.uid)');eq('S.st',120);eq('S.busy',false);
+dropped();run('mine.area="森林区画";reclaimStock(mine.uid)');eq('S.st',120);
+dropped();run('mine.id="practice_bow";showStock();reclaimStock(mine.uid)');assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-stock-reclaim/);eq('S.st',120);
+console.log('PASS: direct own-drop reclaim spends exactly one existing search and transfers one selected instance, never an unknown, equipped, remote, interrupted or newly full stack.');
