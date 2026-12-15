@@ -32,3 +32,36 @@ test('normal first item remains first; protected, expired and no-capacity cases 
   assert.equal(e('JSON.stringify([a.bag,body.items])'),e('before'),patch);
  }
 });
+function dryLoot(extra=''){
+ const r=scene();
+ r(`a.character='hayate';a.preferredWeaponType='bow';a.equipment.weapon='azusa_bow';a.equipmentAmmo.weapon=0;
+ a.hp=actorMax(a,'hp');a.bag.pop();syncInventory(a);
+ body.items=[{id:'dragon_scale',count:1},{id:'practice_bow',count:1,ammo:5}];
+ ${extra}`);
+ return r;
+}
+test('a healthy COM with a dry bow uses its final free slot for a ready fallback, then equips it on a separate action',()=>{
+ const r=dryLoot();
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('a.equipment.weapon'),'azusa_bow');
+ assert.equal(r('a.bag.at(-1).ammo'),5);
+ assert.equal(r('body.items[0].id'),'dragon_scale');
+ assert.equal(r('a.bag.length'),6);assert.equal(r('regionObjects[p].length'),r('world'));
+ assert.equal(r('comEquipBetter(a,now+1000)'),true);
+ assert.equal(r('a.equipment.weapon'),'practice_bow');
+ assert.equal(r('a.equipmentAmmo.weapon'),5);assert.equal(r('a.bag.length'),6);
+});
+test('fallback does not replace compatible ammo, usable gear, emergency healing, or an already owned spare',()=>{
+ for(const [extra,item] of [
+  ["body.items.push({id:'arrows',count:4});plan.missing.arrows=4",'arrows'],
+  ["a.equipmentAmmo.weapon=1",'dragon_scale'],
+  ["a.hp=actorMax(a,'hp')*.3;body.items.unshift({id:'ration',count:1})",'ration'],
+  ["a.bag[3]={id:'practice_bow',count:1,ammo:4};syncInventory(a)",'dragon_scale'],
+  ["body.items[1].ammo=0",'dragon_scale']
+ ]){
+  const r=dryLoot(extra);const before=r(`actorOwned(a,'${item}')`);assert.equal(r('comLoot(a,now,plan)'),true,extra);
+  assert(r(`actorOwned(a,'${item}')>${before}`),extra);
+ }
+ const r=dryLoot("a.bag.push({id:'kit',count:1});syncInventory(a);body.items.unshift({id:'ration',count:1})");
+ assert(r('comLoot(a,now,plan)'));assert.equal(r('a.inventory.ration'),2);
+});
