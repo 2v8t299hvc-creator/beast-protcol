@@ -95,11 +95,11 @@ function reloadScene(){
 test('weapon detail reloads once and stays on the exact shown weapon',()=>{
  const r=reloadScene();let html=r(body);
  assert.match(html,/data-equip-reload onclick="reloadWeapon\('bullets',false,'practice_gun'\)"/);
- assert.equal((html.match(/1\/\d+/g)||[]).length,1);
+ assert.equal((html.match(/<small>1\/\d+<\/small>/g)||[]).length,1);
  r("reloadWeapon('bullets',false,'practice_gun')");
  assert.equal(r("S.equipmentAmmo.weapon"),4);assert.equal(r("S.inventory.bullets||0"),0);
  assert.equal(r("S.matchStats.reloads"),1);assert.equal(r("matchClock.sectionEndsAt"),r('end'));
- assert.match(r(body),/bp-worn-detail/);assert.match(r(body),/disabled>装填 <small>4\//);
+ assert.match(r(body),/bp-worn-detail/);assert.match(r(body),/disabled>予備なし <small>4\//);
  r("reloadWeapon('bullets',false,'practice_gun')");assert.equal(r("S.matchStats.reloads"),1);
 });
 test('listing, melee and infinite ammo keep the same available controls',()=>{
@@ -108,4 +108,18 @@ test('listing, melee and infinite ammo keep the same available controls',()=>{
   r(`S.equipment.weapon='${id}';showEquippedDetail('weapon','${id}')`);
   assert.doesNotMatch(r(body),/data-equip-reload/);
  }
+});
+
+test('equipment screens show reserve shortage separately from a full magazine without changing actions',()=>{
+ const {run:r}=harness(),html=()=>r("$('modalBody').innerHTML");
+ r(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=2;
+ S.place='山岳区画';S.bag=[{id:'arrows',count:3}];S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=1;syncInventory();`);
+ const before=r('JSON.stringify([S.bag,S.equipmentAmmo,S.actionToken,S.hp,S.st,matchStats(S).reloads])');
+ r('showEquipment()');assert.match(html(),/aria-label="予備なし、装填済み 1\/\d+、予備 0" disabled>予備なし/);
+ r("showEquippedDetail('weapon','practice_gun')");assert.match(html(),/disabled>予備なし <small>1\//);
+ assert.equal(r('JSON.stringify([S.bag,S.equipmentAmmo,S.actionToken,S.hp,S.st,matchStats(S).reloads])'),before);
+ r("S.equipmentAmmo.weapon=weaponCapacity('practice_gun',S);showEquipment()");
+ assert.match(html(),/disabled>満装填 <small>/);
+ r("S.equipmentAmmo.weapon=1;receive('bullets',2);showEquipment()");
+ assert.match(html(),/aria-label="装填、装填済み 1\/\d+、予備 2" >装填/);
 });
