@@ -83,3 +83,29 @@ test('equipment derivatives reuse the header return without adding a row or cons
  const html=require('node:fs').readFileSync('index.html','utf8');
  assert.match(html,/<button type="button" id="gearBagHeaderReturn" onclick="returnToEquipmentHeader\(\)" hidden>/);
 });
+
+const body="$('modalBody').innerHTML";
+function reloadScene(){
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;matchClock.blocked=[];
+ S.place='山岳区画';S.bag=[];S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=1;receive('bullets',3);syncInventory();
+ showEquippedDetail('weapon','practice_gun');var end=matchClock.sectionEndsAt;`);
+ return run;
+}
+test('weapon detail reloads once and stays on the exact shown weapon',()=>{
+ const r=reloadScene();let html=r(body);
+ assert.match(html,/data-equip-reload onclick="reloadWeapon\('bullets',false,'practice_gun'\)"/);
+ assert.equal((html.match(/1\/\d+/g)||[]).length,1);
+ r("reloadWeapon('bullets',false,'practice_gun')");
+ assert.equal(r("S.equipmentAmmo.weapon"),4);assert.equal(r("S.inventory.bullets||0"),0);
+ assert.equal(r("S.matchStats.reloads"),1);assert.equal(r("matchClock.sectionEndsAt"),r('end'));
+ assert.match(r(body),/bp-worn-detail/);assert.match(r(body),/disabled>装填 <small>4\//);
+ r("reloadWeapon('bullets',false,'practice_gun')");assert.equal(r("S.matchStats.reloads"),1);
+});
+test('listing, melee and infinite ammo keep the same available controls',()=>{
+ const r=reloadScene();r("reloadWeapon('bullets')");assert.match(r(body),/bp-equipment-main/);
+ for(const id of ['glove','laser_rifle']){
+  r(`S.equipment.weapon='${id}';showEquippedDetail('weapon','${id}')`);
+  assert.doesNotMatch(r(body),/data-equip-reload/);
+ }
+});
