@@ -76,3 +76,19 @@ test('compact paired row requires a ready non-worn recipe and regular list',()=>
  assert.match(html,/\[data-normal-craft\] \[data-quick-craft-row\]>\.bp-craft-more>summary\{min-height:44px/);
  assert.match(html,/装備中の'\+wornNames\+'を使って製作/);
 });
+
+test('one missing material is named before opening details and keeps exactly the existing actions',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();S.bag=[];syncInventory();S.equipment.weapon='glove'`);
+ const recipe=`craftRecipeHTML(recipes.find(r=>r.id==='reinforced'),'list')`;
+ let html=run(recipe);
+ assert.match(html,/<summary data-single-material[^>]*>不足：ハサミ ×1<\/summary>/);
+ assert.doesNotMatch(html,/data-request-craft=/);
+ assert.match(html,/showMaterialSource\('scissors','reinforced'\)/);
+ run("receive('scissors',1)");html=run(recipe);
+ assert.doesNotMatch(html,/data-single-material/);
+ assert.match(html,/data-request-craft="reinforced"[^>]*>🔧 装備中の.*を使って製作/);
+ run("S.bag=[];syncInventory();S.equipment.weapon='glove'");
+ const partial=run(`craftRecipeHTML({...recipes.find(r=>r.id==='reinforced'),need:{glove:3}},'list')`);
+ assert.match(partial,/<summary data-single-material[^>]*>不足：グローブ ×2<\/summary>/);
+});
