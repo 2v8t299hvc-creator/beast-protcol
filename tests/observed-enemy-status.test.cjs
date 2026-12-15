@@ -192,3 +192,22 @@ test('no gear switch is drawn for a solitary observed item',()=>{
  discoverOpponent(enemy);showOpponentEquipment('weapon');`);
  assert.doesNotMatch(run("$('modalBody').innerHTML"),/bp-opponent-switch/);
 });
+
+test('open equipment tabs invalidate on contact loss or a replaced observation of the same rival',()=>{
+ const {run,context}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';S.busy=false;var enemy=comActors[0];enemy.place=S.place;enemy.equipment={weapon:'azusa_bow',head:'hat'};
+ discoverOpponent(enemy);showOpponentEquipment('weapon');`);
+ const contents={innerHTML:''};
+ context.document.querySelector=sel=>sel==='#modalBody .bp-opponent-detail'?contents:null;
+ const original=run("$('modalBody').innerHTML");
+ run("enemy.equipment.head='cap';S.encounterSnapshot=captureEncounter(enemy);showOpponentEquipment('head',String(enemy.id));");
+ assert.equal(run("$('modalBody').innerHTML"),original);
+ run('refreshOpponentEquipmentView()');
+ assert.match(contents.innerHTML,/接敵情報が変わりました/);
+ run("showOpponentEquipment('weapon');");contents.innerHTML='';
+ assert(run('currentOpponentEquipmentView()'));
+ run('clearPlayerEncounter();refreshOpponentEquipmentView()');
+ assert.match(contents.innerHTML,/開き直せます/);
+ assert.equal(run('currentOpponentEquipmentView()'),false);
+});
