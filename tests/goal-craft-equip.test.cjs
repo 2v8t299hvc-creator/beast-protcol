@@ -52,3 +52,16 @@ test('the equipment shortcut lists gear first without reordering the actual bag'
  r("equip('reinforced',4)");assert.equal(r('S.equipment.weapon'),'reinforced');
  assert(r("S.inventory.stone===1&&S.inventory.boots===1&&S.inventory.glove===1&&!$('back').classList.contains('on')"));
 });
+
+test('return from a gear-first bag takes one non-action and is not shown in other modals',()=>{
+ const r=scene();r(`receive('boots',1);receive('stone',1);showEquipment();var before=JSON.stringify([S.bag,S.inventory,S.equipment,S.hp,S.st,S.actionToken,matchClock.sectionEndsAt]);`);
+ assert(r(`$('gearBagHeaderReturn').hidden&&returnFromGearBag()===false`));
+ r('showBag()');assert(r(`$('gearBagHeaderReturn').hidden&&returnFromGearBag()===false`));
+ r('showBag(true)');assert(r(`!$('gearBagHeaderReturn').hidden`));
+ assert(r('returnFromGearBag()'));
+ assert(r(`$('gearBagHeaderReturn').hidden&&$('modalBody').innerHTML.includes('data-equip-bag')&&before===JSON.stringify([S.bag,S.inventory,S.equipment,S.hp,S.st,S.actionToken,matchClock.sectionEndsAt])`));
+ r('showBag(true);showItemStack(1,"gear");');assert(r(`$('gearBagHeaderReturn').hidden`));
+ r('showBag(true);closeModal()');assert(r(`$('gearBagHeaderReturn').hidden&&returnFromGearBag()===false`));
+ r('showBag(true);S.corpseVisit={};');assert(r('returnFromGearBag()===false'));
+ r('showBag(true)');assert(r(`$('gearBagHeaderReturn').hidden`));
+});
