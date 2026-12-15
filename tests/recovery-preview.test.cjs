@@ -171,3 +171,22 @@ test('main combat button previews ready recovery groups without choosing, lockin
  run('S.enemy=false;renderRecoveryMode();');
  assert.equal(run("$('restBtn').dataset.recoveryMenu"),undefined);
 });
+
+test('when only stamina is usable, the combat sheet leads with it without moving buttons mid-fight',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];S.equipment={};syncInventory();
+ var hpItems=Object.keys(RECOVERY_ITEMS).filter(x=>RECOVERY_ITEMS[x].group==='hp').slice(0,3);
+ hpItems.forEach(i=>receive(i,1));receive('drink',1);
+ S.enemy=true;S.enemyKind='bird';S.enemyPlayerId=null;S.hp=maxHp();S.st=maxSt()-20;
+ var body=()=>$('modalBody').innerHTML;var order=()=>body().indexOf('data-recovery-item="drink"')<body().indexOf('data-recovery-item="'+hpItems[0]+'"');`);
+ assert(run('showCombatRecovery()'));assert(run('order()'));
+ assert.match(run('body()'),/data-dense="hp"><section[^>]*><h3>スタミナ回復/);
+ assert.equal(run('S.inventory.drink'),1);assert.equal(run('S.busy'),false);
+ run('S.hp=maxHp()-3;renderRecoveryCooldowns()');assert(run('order()'));
+ assert(run('showCombatRecovery()'));assert(!run('order()'));
+ assert.match(run('body()'),/data-dense="hp" data-dense-first><section[^>]*data-wide/);
+ run('S.recoveryReadyAt.hp=gameNow()+4000;');
+ assert(run('showCombatRecovery()'));assert(run('order()'));
+ assert.equal(run('S.inventory.drink'),1);
+});
