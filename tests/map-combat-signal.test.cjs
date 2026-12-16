@@ -136,3 +136,36 @@ test('closing current zone puts future-open destinations first; PvP keeps explic
  assert.match(html(),/次も開く移動先なし/);
  assert.equal(run("S.place==='森林区画'&&S.hp===180&&S.st===50&&S.enemy"),true);
 });
+
+function singleExitScene(transform){
+ const {run}=harness(false,transform);
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;
+  S.place='森林区画';S.st=50;S.hp=180;S.starterWeapon='practice_gauntlet';var enemy=comActors[0];
+  enemy.place=S.place;enemy.nextActionAt=gameNow()+50000;
+  matchClock.blocked=Object.keys(regionStock).filter(a=>!['森林区画','港湾区画','海岸区画'].includes(a));
+  matchClock.nextBlocked=[S.place,'海岸区画'];discoverOpponent(enemy);var stamina0=S.st,cost=movementCostBreakdown(S),clock=matchClock.sectionEndsAt;`);
+ return run;
+}
+test('closing-area one-tap retreat pays exactly the old map movement cost, once',()=>{
+ const before=singleExitScene(), after=singleExitScene();
+ before("showMap(false);move('港湾区画',false,closureRetreatContact(),true)");
+ assert.match(after("$('moveBtn').textContent"),/港湾へ撤退/);
+ assert.equal(after("soleStaminaRetreat().area"),'港湾区画');
+ after('activateMoveButton()');
+ for(const key of ['S.place','S.hp','S.st','S.enemy','matchStats(S).moves','matchStats(S).retreats','S.matchEvents.slice(-2).map(x=>x.type).join()'])
+  assert.equal(after(key),before(key),key);
+ assert(after("!S.enemy&&S.place==='港湾区画'&&S.hp===180&&S.st===stamina0-cost.staminaCost&&matchClock.sectionEndsAt===clock"));
+ after('activateMoveButton()');assert.equal(after('matchStats(S).moves'),1);
+});
+test('stale suggested retreat never spends resources or changes area and keeps the map route',()=>{
+ for(const change of ['S.st=0','S.actionToken++','S.biteUntil=gameNow()+10000',
+  "matchClock.blocked.push('港湾区画')","matchClock.nextBlocked.pop()", "S.locationVersion=(S.locationVersion||0)+1"]){
+  const run=singleExitScene();run(change+';activateMoveButton()');
+  assert.equal(run("S.place"),'森林区画',change);assert.equal(run('S.hp'),180,change);
+  assert.equal(run('S.enemy'),true,change);assert.equal(run('matchStats(S).moves||0'),0,change);
+  assert.equal(run("$('modalTitle').textContent"),'📍 エリア選択',change);
+ }
+ const pick=singleExitScene();pick('matchClock.nextBlocked.pop();refresh()');
+ assert.equal(pick("$('moveBtn').textContent"),'📍 撤退先');
+ pick('activateMoveButton()');assert.equal(pick('S.enemy'),true);
+});
