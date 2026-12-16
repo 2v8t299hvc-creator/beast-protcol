@@ -75,3 +75,14 @@ for(const mutation of ['showStock()','S.locationVersion++','S.place="森林区�
  eq('S.st',120);eq('S.busy',false);eq('S.ticks',0);
 }
 console.log('PASS: stock search keeps the exact card after a visible re-order and does not charge on replaced, read-through, or hidden cards');
+
+// The stock remains inspectable when the match already forbids the action.
+for(const [change,reason] of [['matchClock.ended=true;matchClock.result="win"','演習終了'],['gamePausedAt=Date.now()','一時停止中'],
+ ['matchClock.section=0','準備中'],['matchClock.blocked=[S.place]','区画封鎖中']]){
+ fixture();run(change+';showStock()');const html=run("$('modalBody').innerHTML");
+ assert.match(html,new RegExp(reason+'：探索できません'));assert.doesNotMatch(html,/探索1秒/);
+ assert.equal((html.match(/<button[^>]* disabled>/g)||[]).length,3);
+ run('searchStockRow(1,stockViewSerial)');eq('S.st',120);eq('S.busy',false);
+}
+fixture();run('showStock()');assert.match(run("$('modalBody').innerHTML"),/探索1秒/);
+assert.doesNotMatch(run("$('modalBody').innerHTML"),/ disabled>/);
