@@ -144,3 +144,28 @@ test('bag reload is available only for compatible reserved ammo; the displayed n
  assert.doesNotMatch(html(),/data-bag-reload/);
  assert.match(html(),/data-bag-drop/);
 });
+
+test('reopening a completed goal equips the single bag instance without a separate bag menu',()=>{
+ const r=scene();
+ r(`receive('reinforced',1);for(const id of ['stone','wood','feather','boots'])receive(id,1);
+    var oldHp=S.hp,oldSt=S.st,oldClock=matchClock.sectionEndsAt,oldToken=S.actionToken,previous=S.bag.length;
+    showCraftTarget();var goalTicket=craftedEquipOffer.ticket;`);
+ assert.match(r(body),/data-goal-equip=/);
+ assert.doesNotMatch(r(body),/完成：|data-craft-equip=/);
+ assert(r(`craftedEquipOffer.entry===S.bag.find(x=>x.id==='reinforced')`));
+ r(`equipCraftedGear(goalTicket)`);
+ assert(r(`S.equipment.weapon==='reinforced'&&S.inventory.glove===1&&S.bag.length===previous&&
+          oldHp===S.hp&&oldSt===S.st&&oldToken===S.actionToken&&oldClock===matchClock.sectionEndsAt`));
+ r('showCraftTarget()');
+ assert.doesNotMatch(r(body),/data-goal-equip=/);
+});
+
+test('a pinned gear shortcut rejects changed copies, movement, or an obsolete screen',()=>{
+ for(const change of ["receive('reinforced',1)","S.place='森林区画'","showBag()","S.craftTarget='super_glove'"]){
+  const r=scene();
+  r(`receive('reinforced',1);showCraftTarget();var goalTicket=craftedEquipOffer.ticket;${change};equipCraftedGear(goalTicket)`);
+  assert.equal(r('S.equipment.weapon'),'glove',change);
+ }
+ const r=scene();r("receive('reinforced',1);receive('reinforced',1);showCraftTarget()");
+ assert.doesNotMatch(r(body),/data-goal-equip=/);
+});
