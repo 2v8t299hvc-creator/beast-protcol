@@ -64,3 +64,14 @@ for(const id of ['arrows','bullets']){
  eq('S.inventory["'+id+'"]',max-6);eq('S.equipmentAmmo.weapon',2);
 }
 console.log('PASS: exact own-dropped ammo reclaims as one paid search; no auto-load, no double collect, and ammo cap revalidated before pickup.');
+
+// A displayed row follows the exact item within the three visible slots, not its old position.
+fixture();run('showStock();var exact=S.found[1],oldSerial=stockViewSerial;pushStock({uid:"new",id:"stone",area:S.place,count:1});searchStockRow(1,oldSerial)');
+eq('S.st',117);h.tickAction();eq('S.pendingFound===exact',true);eq('S.found[0].uid','b');eq('S.ticks',1);
+fixture();run('showStock();var oldSerial=stockViewSerial;pushStock({uid:"new",id:"stone",area:S.place,count:1});searchStockRow(2,oldSerial)');
+eq('S.st',120);eq('S.busy',false);eq('S.pendingFound',null);
+for(const mutation of ['showStock()','S.locationVersion++','S.place="森林区画"','S.found[1].taken=true','S.found.splice(1,1)','closeModal()']){
+ fixture();run('showStock();var oldSerial=stockViewSerial;'+mutation+';searchStockRow(1,oldSerial)');
+ eq('S.st',120);eq('S.busy',false);eq('S.ticks',0);
+}
+console.log('PASS: stock search keeps the exact card after a visible re-order and does not charge on replaced, read-through, or hidden cards');
