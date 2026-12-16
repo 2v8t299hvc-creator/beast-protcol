@@ -108,3 +108,30 @@ test('returning after another player took the compared instance opens the list w
  assert.equal(r('returnFromCorpseComparison(token)'),true);assert.equal(r('focusRequests'),0);
  assert.equal(r('scrollBox.scrollTop'),0);assert.equal(r('S.bag.length'),0);assert.equal(r('body.items.length'),2);
 });
+test('explicit take-and-equip uses the compared instance and stows the old one with one slot and no search',()=>{
+ const r=open();
+ r(`S.equipmentEffects.weapon={id:'practice_bow',durability:4};receive('handgun',1,{ammo:7,effects:{durability:8}});
+  for(const id of ['fur','cloth','wire','wood']) receive(id,1);
+  var hp=S.hp,st=S.st,searches=S.searches;compareCorpseGear(1,token);`);
+ assert.match(r("$('modalBody').innerHTML"),/data-loot-equip.*装備して取る/);
+ assert.equal(r('equipCorpseGear(1,token)'),true);
+ assert.equal(r('equipCorpseGear(1,token)'),false);
+ assert(r("S.equipment.weapon==='handgun'&&S.equipmentAmmo.weapon===3&&S.equipmentEffects.weapon.durability===7"));
+ assert(r(`S.bag.length===6&&S.bag.some(x=>x.id==='practice_bow'&&x.ammo===2&&x.effects.durability===4)&&
+  S.bag.some(x=>x.id==='handgun'&&x.ammo===7&&x.effects.durability===8)`));
+ assert(r('body.items.length===2&&S.hp===hp&&S.st===st&&S.searches===searches&&S.corpseVisit===null'));
+});
+test('take-and-equip is not offered with a full bag and cannot claim changed or expired gear',()=>{
+ for(const change of [
+  `for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1)`,`S.equipment.weapon='slingshot'`,`S.bag=[{id:'handgun',count:0},{id:'wood',count:1}];syncInventory()`,
+  `body.items.splice(0,1)`,`corpses.splice(corpses.indexOf(body),1)`,`S.busy=true`,`S.enemy=true`,`matchClock.ended=true`
+ ]){
+  const r=open();r('compareCorpseGear(1,token);'+change);
+  const before=r('JSON.stringify([S.bag,S.equipment,S.equipmentAmmo,S.found,body.items])');
+  assert.equal(r('equipCorpseGear(1,token)'),false,change);
+  assert.equal(r('JSON.stringify([S.bag,S.equipment,S.equipmentAmmo,S.found,body.items])'),before,change);
+ }
+ const r=open();
+ r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);compareCorpseGear(1,token)`);
+ assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-loot-equip/);
+});
