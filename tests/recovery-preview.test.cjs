@@ -190,3 +190,31 @@ test('when only stamina is usable, the combat sheet leads with it without moving
  assert(run('showCombatRecovery()'));assert(run('order()'));
  assert.equal(run('S.inventory.drink'),1);
 });
+
+test('a recovery sheet for a finished or replaced contact closes without another tap or consuming an item',()=>{
+ for(const mutate of ['clearPlayerEncounter()','S.actionToken++','S.locationVersion=(S.locationVersion||0)+1','S.enemyKind="fish"','S.enemyPlayerId="elsewhere"','S.place="港湾区画"','matchClock.ended=true']){
+  const {run}=harness();
+  run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+   S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];syncInventory();
+   receive('ration',2);receive('drink',2);S.enemy=true;S.enemyKind='bird';S.hp=maxHp()-8;S.st=maxSt()-10;
+   var before=JSON.stringify([S.hp,S.st,S.bag,matchClock.sectionEndsAt]);showCombatRecovery();`);
+  assert(run('combatRecoverySheetVisible()'));
+  run(mutate+';S.pendingFound={id:"water",count:1};renderRecoveryCooldowns()');
+  assert.equal(run('S.pendingFound.id'),'water',mutate);
+  assert.equal(run("useCombatRecovery('ration')"),false,mutate);
+  assert.equal(run('combatRecoverySheetVisible()'),false,mutate);
+  assert.equal(run('combatRecoveryContext'),null,mutate);
+  assert(run('JSON.stringify([S.hp,S.st,S.bag,matchClock.sectionEndsAt])===before'),mutate);
+ }
+});
+test('a temporary freeze or cooldown leaves the genuine recovery menu in place and never closes another sheet',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+  S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];syncInventory();
+  receive('ration',2);receive('drink',2);S.enemy=true;S.enemyKind='bird';S.hp=maxHp()-8;S.st=maxSt()-10;
+  showCombatRecovery();S.frozenUntil=gameNow()+5000;S.recoveryReadyAt.hp=gameNow()+6000;renderRecoveryCooldowns();`);
+ assert(run('combatRecoverySheetVisible()'));
+ run("modal('別の画面','維持');clearPlayerEncounter();renderRecoveryCooldowns();");
+ assert(run("$('back').classList.contains('on')"));
+ assert.equal(run("$('modalBody').innerHTML"),'維持');
+});
