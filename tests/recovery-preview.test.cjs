@@ -264,3 +264,24 @@ test('a cooldown never silently picks another item; stale direct prompts cannot 
  assert.equal(wait('combatRecoveryShortcut?.id'),'drink');assert.equal(wait("$('restBtn').disabled"),true);
  assert.equal(wait('rest()'),false);assert.equal(wait('S.inventory.drink'),2);
 });
+
+test('five recovery items give the group with three a wider row without changing any action',()=>{
+ for(const [hp,st,wide] of [[3,2,'hp'],[2,3,'stamina'],[4,1,'hp']]){
+  const {run}=harness();
+  run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+   S.place='山岳区画';comActors.length=0;S.bag=[];syncInventory();
+   syncMatchClock=()=>{};
+   const take=(group,count)=>Object.keys(RECOVERY_ITEMS).filter(x=>RECOVERY_ITEMS[x].group===group).slice(0,count);
+   const h=take('hp',${hp}), st=take('stamina',${st});[...h,...st].forEach(i=>receive(i,1));
+   S.enemy=true;S.enemyKind='bird';S.hp=maxHp()-30;S.st=maxSt()-30;
+   const before=S.hp;showCombatRecovery();`);
+  const html=run("$('modalBody').innerHTML");
+  assert(html.includes('data-dense="'+wide+'"'));
+  assert.equal(html.includes('data-dense-pair'),hp!==4);
+  assert.equal((html.match(/data-recovery-item=/g)||[]).length,5);
+  assert.equal(run('matchStats(S).recoveryItems||0'),0);
+  assert(run('useCombatRecovery(h[0])'));
+  assert(run('S.hp>before&&S.enemy'));
+  assert.equal(run('matchStats(S).recoveryItems'),1);
+ }
+});
