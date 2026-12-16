@@ -226,3 +226,35 @@ test('a denied movement leaves COM treatment uninterrupted; actual movement canc
   assert.equal(r('hasBodyInjury(a,"leg")'),expected,mode);
  }
 });
+
+function healEscapeScene(variant=''){
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=4;matchClock.sectionEndsAt=gameNow()+50000;
+ matchClock.competitive=true;matchClock.nextBlocked=[];matchClock.blocked=[];
+ var a=comActors[0],now=gameNow(),room='森林区画';
+ Object.assign(a,{character:'bjorn',level:3,st:90,hp:5,place:room,inventory:{},bag:[],equipment:{weapon:'practice_hammer'},equipmentAmmo:{},equipmentEffects:{},bodyInjuries:{},recoveryReadyAt:{},moveDecisionReadyAt:0,characterSkillReadyAt:now+50000});
+ Object.assign(S,{character:'kaito',place:room,hp:145,level:15,equipment:{weapon:'super_wild_hammer'},equipmentAmmo:{},equipmentEffects:{},bodyInjuries:{}});
+ var enemyHP=S.hp;observeOpponent(a,S,now);receive('ration',2,null,a);
+ a.damageNotice={area:room,at:now};a.observedOpponents={[S.id]:{at:now,weapon:S.equipment.weapon,level:S.level,defense:totalStat('defense',a,now),body:a.equipment.body,head:a.equipment.head,damage:70}};
+ `+variant+`;Math.random=()=>.5;var baseHp=a.hp,baseSt=a.st,heal=usableCombatRecovery(a,now),decision=evaluateCombat(a,S,now,'player');`);
+ return run;
+}
+test('under observed fire, COM spends a single move instead of a dose too small to survive the next hit',()=>{
+ const r=healEscapeScene();
+ assert(r('decision.action==="retreat"&&baseHp+heal.heal<=decision.incoming'));
+ r("var ok=handleComCombatDecision(a,S,now,'player')");
+ assert(r('ok&&a.hp===baseHp&&a.place!==room&&a.st<baseSt&&(a.inventory.ration||0)===2&&S.hp===enemyHP'));
+ assert(r('a.matchStats.moves===1&&a.matchStats.retreats===1&&(a.matchStats.pvpAttacks||0)===0'));
+ assert(r('a.lastDecision.action==="retreat"&&a.dangerAreas[room]>now'));
+});
+test('stale damage, insufficient stamina, no exit, movement lock and effective recovery retain the single heal action',()=>{
+ for(const code of [
+  'a.damageNotice.at=now-8001','delete a.observedOpponents[S.id]','a.observedOpponents[S.id].at=now-1','a.st=0','matchClock.blocked=Object.keys(regionStock).filter(x=>x!==room)',
+  'a.biteUntil=now+5000','a.moveDecisionReadyAt=now+5000','receive("steak",1,null,a)'
+ ]){
+  const r=healEscapeScene(code);r("var ok=handleComCombatDecision(a,S,now,'player')");
+  assert(r('ok&&a.hp>baseHp&&a.place===room&&a.st===baseSt&&S.hp===enemyHP'),code);
+  assert(r('!(a.matchStats.moves||0)&&!(a.matchStats.retreats||0)&&!(a.dangerAreas?.[room]>now)'),code);
+  assert(r('(a.recoveryReadyAt.hp||0)>now'),code);
+ }
+});
