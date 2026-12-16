@@ -316,3 +316,31 @@ test('counter armor only matters for a renewable fight with a safe alternative a
   }
  }
 });
+
+test('critically low COM retreats from an apparent finish if a guard could leave the opponent standing',()=>{
+ const r=scene();
+ r(`a.bag=[];syncInventory(a);a.equipment={weapon:'super_wild_hammer'};a.equipmentAmmo={};
+  a.equipmentEffects={weapon:{id:'super_wild_hammer',bonusAttack:24}};
+  a.masteryAttacks={hammer:275};a.hp=5;S.equipment={weapon:'practice_hammer'};S.equipmentEffects={};
+  var origin=a.place;S.hp=80;
+  var outlook=evaluateCombat(a,S,now),safe=weakestGuardedPvpHit(a,S,now);
+  S.hp=Math.floor(outlook.perHit*.80);
+  var targetHp=S.hp,counter=outlook.incoming,st=a.st,moveCost=movementStaminaCost(a,now);`);
+ assert(r('counter>=5&&targetHp>safe&&outlook.accuracy>=85'));
+ assert.equal(r('evaluateCombat(a,S,now).action'),'retreat');
+ r('a.pvpAction={targetId:S.id,dueAt:now};comFightOpponent(a,now)');
+ assert(r('a.place!==origin&&a.hp===5&&S.hp===targetHp&&a.st===st-moveCost&&a.matchStats.retreats===1&&!a.matchStats.pvpAttacks'));
+});
+test('an actual guarded finish remains available at critical HP, but visible last-stand gear is not assumed spent',()=>{
+ for(const lastStand of [false,true]){
+  const r=scene();
+  r(`a.bag=[];syncInventory(a);a.equipment={weapon:'super_wild_hammer'};a.equipmentAmmo={};
+    a.equipmentEffects={weapon:{id:'super_wild_hammer',bonusAttack:24}};a.masteryAttacks={hammer:275};a.hp=5;
+    S.equipment={weapon:'practice_hammer'};S.equipmentEffects={};if(${lastStand})S.equipment.accessory=Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(id=>EQUIPMENT_SPECIAL_EFFECTS[id].deadlyBalance);
+    S.hp=4;var origin=a.place,guarded=weakestGuardedPvpHit(a,S,now);Math.random=()=>.9999;`);
+  assert(r('guarded>S.hp'));
+  assert.equal(r('evaluateCombat(a,S,now).action'),lastStand?'retreat':'attack');
+  r('a.pvpAction={targetId:S.id,dueAt:now};comFightOpponent(a,now)');
+  assert(r(lastStand?'a.place!==origin&&S.hp===4&&a.matchStats.retreats===1':'a.place===origin&&S.hp===0&&a.matchStats.guardedAttacks===1'));
+ }
+});
