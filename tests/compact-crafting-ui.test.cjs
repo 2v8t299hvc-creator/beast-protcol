@@ -155,3 +155,38 @@ test('if material is still missing, its original button regains focus without sc
  assert.equal(r('focusReturnedCraftMaterial("steel_hammer")'),true);
  assert.match(r('touched[0]'),/steel_hammer.*data-craft-missing-link/);assert.equal(r('touched.length'),1);
 });
+
+
+function localMissingFixture(){
+ const h=harness();h.run(`startSelectedCharacter();comActors.length=0;
+ matchClock.section=2;matchClock.competitive=false;matchClock.sectionEndsAt=gameNow()+600000;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place=craftTargetSources('scissors').areas[0];S.enemy=false;S.busy=false;S.bag=[];S.equipment.weapon='glove';syncInventory();
+ S.st=100;selectRegularCraftTab('weapon','fist');showMaterialSource('scissors','reinforced',true);`);
+ return h.run;
+}
+test('missing material sheet starts the same paid search as the field, with no hidden item guarantee',()=>{
+ const r=localMissingFixture(),base=localMissingFixture(),snapshot="JSON.stringify([S.place,S.hp,S.st,S.busy,S.bag,S.equipment,S.enemy,S.matchStats])";
+ assert.match(r("$('modalBody').innerHTML"),/id="materialSourceLocalSearch" onclick="searchFromMaterialSource\(\d+\)">⌕ 現在地を探索/);
+ assert.equal(r(snapshot),base(snapshot));
+ r("var ticket=materialSourceReturn.searchTicket,stBefore=S.st,cost=searchStaminaCost(S);");
+ assert.equal(r("searchFromMaterialSource(ticket)"),true);
+ base("closeModal();primary()");
+ assert.equal(r(snapshot),base(snapshot));
+ assert.equal(r("S.st"),r("stBefore-cost"));
+ assert.equal(r("searchFromMaterialSource(ticket)"),false);
+ assert.equal(r(snapshot),base(snapshot));
+});
+test('stale, unsafe, already found and non-local source rows never search',()=>{
+ for(const patch of [
+  "S.enemy=true","S.busy=true","S.pendingFound={id:'wood'}","S.st=0","S.recoveryMode='hp'",
+  "matchClock.nextBlocked=[S.place]","observedDryAreas.add(S.place)","receive('scissors',1)",
+  "S.locationVersion=(S.locationVersion||0)+1","S.place='山岳区画'","S.injuryUntil=gameNow()+5000",
+  "showMaterialSource('scissors','reinforced',true)","showBag()",
+ ]){
+  const r=localMissingFixture();
+  r("var ticket=materialSourceReturn.searchTicket;"+patch);
+  const before=r('JSON.stringify([S.place,S.st,S.hp,S.bag,S.matchStats])');
+  assert.equal(r("searchFromMaterialSource(ticket)"),false,patch);
+  assert.equal(r('JSON.stringify([S.place,S.st,S.hp,S.bag,S.matchStats])'),before,patch);
+ }
+});
