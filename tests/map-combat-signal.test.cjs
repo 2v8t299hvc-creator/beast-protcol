@@ -111,7 +111,7 @@ test('a map tap can withdraw once when only stamina is due; losing stamina befor
  assert.doesNotMatch(fatal("$('modalBody').innerHTML"),/移動して脱落/);
 });
 
-test('closure retreat puts just future-open destinations before tools and blocked tiles; normal map stays ordered',()=>{
+test('closing current zone puts future-open destinations first; PvP keeps explicit retreat labels',()=>{
  const {run}=harness();
  run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;
  S.place='森林区画';S.st=50;S.hp=180;S.starterWeapon='practice_gauntlet';var enemy=comActors[0];
@@ -122,7 +122,10 @@ test('closure retreat puts just future-open destinations before tools and blocke
  const html=()=>run("$('modalBody').innerHTML");
  const order=s=>[...s.matchAll(/data-map-index="(\d+)"/g)].map(x=>+x[1]);
  const harbor=run("Object.keys(regionStock).indexOf('港湾区画')");
- assert.equal(order(run('normal'))[0],0);
+ assert.equal(order(run('normal'))[0],harbor);
+ assert.match(run('normal'),/id="mapExitHeading"[^>]*>次も開く移動先（1区画）/);
+ assert.match(run('normal'),/onclick="move\('港湾区画'\)"/);
+ assert.equal(new Set(order(run('normal'))).size,18);
  assert.equal(order(html())[0],harbor);
  assert.match(html(),/id="mapExitHeading"[^>]*>撤退先（1区画）/);
  assert.ok(html().indexOf('mapExitHeading')<html().indexOf('id="mapNextOpen"'));

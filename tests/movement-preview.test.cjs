@@ -129,3 +129,22 @@ test('rest offer rechecks at click and is unavailable during encounters, treatme
  run("matchClock.nextBlocked=['海岸区画'];matchClock.sectionEndsAt=gameNow()+950;showLethalMove('海岸区画',4);");
  assert.doesNotMatch(run("$('modalBody').innerHTML"),/id="mapMoveRest"/);
 });
+
+test('map prioritizes actual next-open destinations only in the current closing zone, never on a materials route',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;
+ S.place='山岳区画';S.st=50;S.hp=100;S.starterWeapon='practice_gauntlet';S.bag=[];syncInventory();
+ matchClock.blocked=['工業区画'];matchClock.nextBlocked=['海岸区画'];
+ var html=()=>$('modalBody').innerHTML;var order=()=>[...html().matchAll(/data-map-index="(\\d+)"/g)].map(m=>+m[1]);
+ showMap(false);var original=JSON.stringify(order());`);
+ assert.doesNotMatch(run('html()'),/mapExitHeading/);
+ run(`matchClock.nextBlocked.push(S.place);showMap(false);`);
+ assert.match(run('html()'),/mapExitHeading[^>]*>次も開く移動先/);
+ assert(run(`JSON.stringify(order())!==original&&new Set(order()).size===18&&S.st===50&&S.hp===100&&S.place==='山岳区画'`));
+ run(`setCraftTarget('medical_stone');openCraftTargetMap();chooseMapMaterial('cell')`);
+ assert.doesNotMatch(run('html()'),/mapExitHeading/);
+ assert(run(`JSON.stringify(order())===original&&$('mapCraftHeaderReturn').hidden===false`));
+ run(`closeModal();matchClock.ended=true;showMap(false)`);
+ assert.doesNotMatch(run('html()'),/mapExitHeading/);
+ assert(run(`JSON.stringify(order())===original`));
+});
