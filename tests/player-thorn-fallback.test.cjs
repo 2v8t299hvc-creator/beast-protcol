@@ -129,3 +129,39 @@ test('empty ranged thorn shortcut stays off with multiple valid spares and rejec
  assert.equal(r('S.equipment.weapon'),'practice_gun');
  assert.equal(r('S.inventory.bullets'),3);
 });
+
+function wearScene(){
+ const {run}=harness();
+ run(`Math.random=()=>.5;startSelectedCharacter();matchClock.competitive=true;matchClock.section=4;matchClock.sectionEndsAt=gameNow()+900000;matchClock.nextBlocked=[];
+ var foe=comActors[0];comActors.splice(1);S.place=foe.place='商業区画';foe.hp=120;foe.equipment={};foe.nextActionAt=gameNow()+999999;
+ S.equipment={weapon:'practice_bow'};S.equipmentAmmo={weapon:2};S.equipmentEffects={weapon:{id:'practice_bow',durability:1,wearAttacks:78}};
+ S.bag=[{id:'practice_hammer',count:1,effects:{id:'practice_hammer',durability:6}},{id:'arrows',count:3}];syncInventory();discoverOpponent(foe);
+ var before=JSON.stringify([S.hp,S.st,foe.hp,S.inventory.arrows,matchStats(S).reloads||0,matchStats(S).pvpAttacks||0,`+
+ `matchClock.sectionEndsAt,S.enemyPlayerId]);`);
+ return run;
+}
+test('a worn weapon can fire or reload, or the named ready spare can be equipped in one action',()=>{
+ const r=wearScene();
+ assert.equal(r('combatDirectGear.reason'),'wear');
+ assert.match(r("$('combatFallbackBtn').textContent"),/^持替：/);
+ assert.match(r("$('mainBtn').textContent"),/攻撃/);
+ assert.equal(r("$('combatReloadBtn').textContent"),'装填 +3');
+ r('activateCombatFallback()');
+ assert.equal(r('S.equipment.weapon'),'practice_hammer');
+ assert.equal(r('S.equipmentEffects.weapon.durability'),6);
+ assert.equal(r("S.bag.find(e=>e.id==='practice_bow').ammo"),2);
+ assert.equal(r("S.bag.find(e=>e.id==='practice_bow').effects.durability"),1);
+ assert.equal(r('JSON.stringify([S.hp,S.st,foe.hp,S.inventory.arrows,matchStats(S).reloads||0,matchStats(S).pvpAttacks||0,matchClock.sectionEndsAt,S.enemyPlayerId])'),r('before'));
+});
+test('repair, stale bag or new visit invalidates the direct control; several ready spares remain a choice',()=>{
+ for(const patch of ["S.equipmentEffects.weapon.durability=2","S.bag[0]={...S.bag[0]}","(S.locationVersion=(S.locationVersion||0)+1)","S.busy=true"]){
+  const r=wearScene();
+  r(patch+';activateCombatFallback()');
+  assert.equal(r('S.equipment.weapon'),'practice_bow',patch);
+ }
+ const r=wearScene();
+ r("receive('frying_pan',1,null,S);renderCombat();activateCombatFallback()");
+ assert.equal(r('combatDirectGear'),null);
+ assert.equal(r("$('modalTitle').textContent"),'⚔ すぐに使える予備武器');
+ assert.equal(r('S.equipment.weapon'),'practice_bow');
+});
