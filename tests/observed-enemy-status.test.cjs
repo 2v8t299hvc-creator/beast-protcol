@@ -211,3 +211,20 @@ test('open equipment tabs invalidate on contact loss or a replaced observation o
  assert.match(contents.innerHTML,/開き直せます/);
  assert.equal(run('currentOpponentEquipmentView()'),false);
 });
+
+
+test('compact enemy equipment count uses the observed snapshot and changes only when observation changes',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';S.busy=false;var enemy=comActors[0];enemy.place=S.place;enemy.equipment={weapon:'azusa_bow'};
+ discoverOpponent(enemy);var prior=JSON.stringify([S.hp,S.st,S.actionToken,matchClock.sectionEndsAt]);`);
+ const has=c=>run("$("+JSON.stringify("enemy")+").classList.contains("+JSON.stringify(c)+")");
+ assert(has('gear-single'));
+ run("enemy.equipment.body='rubber_suit';renderCombat()");
+ assert(has('gear-single'));assert.doesNotMatch(run("$('enemyEquipment').innerHTML"),/ラバースーツ/);
+ run("S.encounterSnapshot=captureEncounter(enemy);renderCombat()");assert(!has('gear-single'));assert(has('gear-tray-one'));
+ run("enemy.equipment={};S.encounterSnapshot=captureEncounter(enemy);renderCombat()");assert(has('gear-empty'));
+ assert.match(run("$('enemyEquipment').innerHTML"),/bp-no-observed-gear[^>]*>装備なし/);
+ assert.equal(run("JSON.stringify([S.hp,S.st,S.actionToken,matchClock.sectionEndsAt])===prior"),true);
+ run("clearPlayerEncounter();renderCombat()");assert.equal(run("$('enemyEquipment').hidden"),true);assert(!has('gear-empty'));
+});
