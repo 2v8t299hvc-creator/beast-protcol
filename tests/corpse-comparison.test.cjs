@@ -159,3 +159,20 @@ test('occupied, full, stale and out-of-context direct clicks cannot swap or coll
   assert.equal(r('S.inventory.handgun||0'),0,change);
  }
 });
+
+test('the victory loot list keeps comparison and taking, but never shows an unusable equip button',()=>{
+ const r=open();
+ r("S.equipment={};matchClock.ended=true;matchClock.result='win';renderCorpse()");
+ const html=()=>r("$('modalBody').innerHTML");
+ assert.doesNotMatch(html(),/data-loot-equip-empty/);
+ assert.match(html(),/compareCorpseGear\(1,/);
+ assert.match(html(),/quickTakeCorpse\(1,/);
+ assert.equal(r('equipEmptyCorpseGear(1,token)'),false);
+ r('compareCorpseGear(1,token)');
+ assert.doesNotMatch(html(),/data-loot-equip/);
+ assert.match(html(),/この装備を取る/);
+ r('confirmCorpseGear(1,token)');
+ assert.equal(r('body.items.length'),2);
+ assert.equal(r('S.bag[0].id'),'handgun');
+ assert.equal(r('S.equipment.weapon'),undefined);
+});
