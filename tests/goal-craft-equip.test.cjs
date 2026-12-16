@@ -123,3 +123,24 @@ test('equipment screens show reserve shortage separately from a full magazine wi
  r("S.equipmentAmmo.weapon=1;receive('bullets',2);showEquipment()");
  assert.match(html(),/aria-label="装填、装填済み 1\/\d+、予備 2" >装填/);
 });
+
+test('bag reload is available only for compatible reserved ammo; the displayed number is the real refill',()=>{
+ const r=scene(), html=()=>r("$('modalBody').innerHTML");
+ r(`S.bag=[];syncInventory();receive('bullets',20);receive('arrows',10);
+  S.equipment.weapon='handgun';S.equipmentAmmo.weapon=3;showBag();`);
+ assert.equal((html().match(/data-bag-reload/g)||[]).length,1);
+ assert.match(html(),/reloadWeapon\('bullets'\).*装填 ＋5/);
+ assert.doesNotMatch(html(),/reloadWeapon\('arrows'\)/);
+ assert.match(html(),/data-bag-drop/);
+ r(`showItemStack(1)`);assert.doesNotMatch(html(),/data-bag-reload/);
+ r(`showItemStack(0)`);assert.match(html(),/装填 ＋5/);
+ r(`var reloadCount=matchStats(S).reloads||0;reloadWeapon('bullets');showBag();`);
+ assert(r(`weaponAmmo()===8&&S.inventory.bullets===15&&S.inventory.arrows===10&&matchStats(S).reloads===reloadCount+1`));
+ assert.match(html(),/data-bag-reload type="button" disabled .*満装填/);
+ r(`S.equipment.weapon='japanese_bow';S.equipmentAmmo.weapon=6;showBag()`);
+ assert.match(html(),/reloadWeapon\('arrows'\).*装填 ＋2/);
+ assert.doesNotMatch(html(),/reloadWeapon\('bullets'\)/);
+ r(`S.equipment.weapon='glove';showBag()`);
+ assert.doesNotMatch(html(),/data-bag-reload/);
+ assert.match(html(),/data-bag-drop/);
+});
