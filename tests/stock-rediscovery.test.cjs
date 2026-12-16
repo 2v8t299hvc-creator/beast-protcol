@@ -42,3 +42,25 @@ dropped();run('closeModal();reclaimStock(mine.uid)');eq('S.st',120);eq('S.busy',
 dropped();run('mine.area="森林区画";reclaimStock(mine.uid)');eq('S.st',120);
 dropped();run('mine.id="practice_bow";showStock();reclaimStock(mine.uid)');assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-stock-reclaim/);eq('S.st',120);
 console.log('PASS: direct own-drop reclaim spends exactly one existing search and transfers one selected instance, never an unknown, equipped, remote, interrupted or newly full stack.');
+
+function droppedAmmo(id,bagCount=0,pileCount=7){
+ fixture();run(`S.bag=[{id:'${id}',count:${pileCount}}];syncInventory();
+ placeBagStack(S.bag.shift());if(${bagCount}>0)S.bag=[{id:'${id}',count:${bagCount}}];syncInventory();
+ S.equipment.weapon='${id==='arrows'?'practice_bow':'practice_gun'}';S.equipmentAmmo.weapon=2;
+ globalThis.mine=S.found[0];showStock();`);
+}
+for(const id of ['arrows','bullets']){
+ droppedAmmo(id,5);run('takeFound(0)');h.tickAction();run('decideFound(true)');
+ const two=JSON.stringify([snapshot(),run('S.equipmentAmmo.weapon')]);
+ droppedAmmo(id,5);assert.match(run("$('modalBody').innerHTML"),/data-stock-reclaim[^>]*>✓ 回収/);
+ run('reclaimStock(mine.uid);reclaimStock(mine.uid)');
+ eq('S.st',117);eq('S.equipmentAmmo.weapon',2);eq('mine.taken',false);h.tickAction();
+ assert.equal(JSON.stringify([snapshot(),run('S.equipmentAmmo.weapon')]),two);
+ eq('S.inventory["'+id+'"]',12);eq('S.equipmentAmmo.weapon',2);eq('S.ticks',1);
+ const max=run('AMMO_LIMITS["'+id+'"]');
+ droppedAmmo(id,max-6);assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-stock-reclaim/);run('reclaimStock(mine.uid)');eq('S.st',120);
+ droppedAmmo(id,max-7);assert.match(run("$('modalBody').innerHTML"),/data-stock-reclaim/);
+ run('reclaimStock(mine.uid);receive(mine.id,1)');h.tickAction();eq('mine.taken',false);eq('S.pendingFound.uid',run('mine.uid'));
+ eq('S.inventory["'+id+'"]',max-6);eq('S.equipmentAmmo.weapon',2);
+}
+console.log('PASS: exact own-dropped ammo reclaims as one paid search; no auto-load, no double collect, and ammo cap revalidated before pickup.');
