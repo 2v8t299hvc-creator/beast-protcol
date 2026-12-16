@@ -68,7 +68,7 @@ test('single choice remains a menu when a shot or reload remains; a stale direct
  assert.equal(g('S.equipment.weapon'),'practice_bow');assert.equal(g("$('back').classList.contains('on')"),true);
  g("closeModal();S.equipmentAmmo.weapon=0;renderCombat();S.bag[0]={id:'practice_hammer',count:1};syncInventory();activateCombatFallback()");
  assert.equal(g('S.equipment.weapon'),'practice_bow');
- g("S.bag.push({id:combatReloadOption().id,count:1});syncInventory();renderCombat()");
+ g("S.encounterSnapshot.equipment.body=null;S.bag.push({id:combatReloadOption().id,count:1});syncInventory();renderCombat()");
  assert.equal(g('combatDirectGear'),null);
 });
 
@@ -96,4 +96,36 @@ test('multiple thorn-safe spares still show a choice; stale named control never 
  const contact=scene();
  contact('clearPlayerEncounter();activateCombatFallback()');
  assert.equal(contact('S.equipment.weapon'),'practice_gauntlet');
+});
+
+
+test('known thorns: reload and the one ready non-fist spare remain separate direct choices',()=>{
+ for(const act of ['activateCombatFallback()','reloadCombatWeapon()']){
+  const r=scene();
+  r("S.equipment.weapon='practice_bow';S.equipmentEffects={weapon:{id:'practice_bow',durability:7}};S.equipmentAmmo.weapon=0;receive('arrows',3);renderCombat();");
+  assert.equal(r("$('combatReloadBtn').hidden"),false);
+  assert.match(r("$('combatFallbackBtn').textContent"),/^対トゲ持替：/);
+  const hp=r('S.hp'),enemy=r('a.hp'),st=r('S.st'),end=r('matchClock.sectionEndsAt');
+  r(act);
+  const moved=act.startsWith('activate');
+  assert.equal(r('S.equipment.weapon'),moved?'practice_hammer':'practice_bow');
+  assert.equal(r('S.inventory.arrows||0'),moved?3:0);
+  assert.equal(r('S.equipmentAmmo.weapon||0'),moved?0:3);
+  assert.equal(r('matchStats(S).reloads||0'),moved?0:1);
+  assert.equal(r('S.hp'),hp);assert.equal(r('a.hp'),enemy);assert.equal(r('S.st'),st);assert.equal(r('matchClock.sectionEndsAt'),end);
+  assert.equal(r('S.enemy'),true);assert.equal(r("$('back').classList.contains('on')"),false);
+ }
+});
+
+test('empty ranged thorn shortcut stays off with multiple valid spares and rejects a stale visit',()=>{
+ const r=scene();
+ r("S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=0;receive('bullets',3);renderCombat()");
+ assert.notEqual(r('combatDirectGear'),null);
+ r("S.locationVersion=(S.locationVersion||0)+1;activateCombatFallback()");
+ assert.equal(r('S.equipment.weapon'),'practice_gun');
+ r("S.bag[0].ammo=2;renderCombat();activateCombatFallback()");
+ assert.equal(r('combatDirectGear'),null);
+ assert.equal(r("$('back').classList.contains('on')"),true);
+ assert.equal(r('S.equipment.weapon'),'practice_gun');
+ assert.equal(r('S.inventory.bullets'),3);
 });
