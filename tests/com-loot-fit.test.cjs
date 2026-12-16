@@ -135,3 +135,33 @@ test('recovery and ready spare stay ahead of final corpse ammunition',()=>{
  assert.equal(spare('a.inventory.arrows'),undefined);
  assert.equal(spare('a.searches'),spare('search0'));
 });
+
+
+test('ordinary corpse favors fitting compatible ammo with no spare on the body; pickup and reload stay separate',()=>{
+ for(const [id,weapon,type] of [['arrows','azusa_bow','bow'],['bullets','practice_gun','gun']]){
+  const r=dryLoot(`a.equipment.weapon='${weapon}';a.preferredWeaponType='${type}';a.equipmentEffects={};
+   body.items=[{id:'dragon_scale',count:1},{id:'${id}',count:4}];plan.missing['${id}']=4;
+   var before=JSON.stringify([a.st,a.hp,a.searches,a.hpRegenTotal]);`);
+  assert.equal(r('comLoot(a,now,plan)'),true);
+  assert.equal(r(`a.inventory.${id}`),4);
+  assert.equal(r('a.equipmentAmmo.weapon'),0);
+  assert.equal(r('body.items.map(x=>x.id).join(",")'),'dragon_scale');
+  assert(r('JSON.stringify([a.st,a.hp,a.searches,a.hpRegenTotal])===before'));
+  assert.equal(r('reloadActor(a,now+3000)'),4);
+  assert.equal(r('a.equipmentAmmo.weapon'),4);assert.equal(r(`a.inventory.${id}||0`),0);
+ }
+});
+test('ammo-only priority preserves the normal pickup order with a loaded spare, loose reserve, wrong ammo, or low HP',()=>{
+ for(const patch of [
+  "a.bag[3]={id:'practice_bow',count:1,ammo:4};syncInventory(a)",
+  "a.bag[3]={id:'arrows',count:1};syncInventory(a)",
+  "a.equipmentAmmo.weapon=1",
+  "body.items[1].id='bullets';plan.missing.bullets=2",
+  "a.hp=actorMax(a,'hp')*.4"
+ ]){
+  const r=dryLoot(`body.items=[{id:'dragon_scale',count:1},{id:'arrows',count:4}];plan.missing.arrows=4;${patch}`);
+  assert.equal(r('comLoot(a,now,plan)'),true,patch);
+  assert.equal(r('a.inventory.dragon_scale'),1,patch);
+  assert.equal(r('body.items.length'),1,patch);
+ }
+});
