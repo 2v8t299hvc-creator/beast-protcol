@@ -172,3 +172,25 @@ console.log('PASS: after retaliation Bjorn retreats instead of pressing, but saf
  assert.equal(r('comShouldPressInjury(a,at+1)'),false);
  console.log('PASS: isolated leg injury at high HP allows one paid search, reserves retreat stamina, and never combines recovery.');
 }
+
+
+{
+ const r=harness();
+ r(`var a=target, at=1000000;Object.assign(a,{character:'bjorn',level:15,place:S.place,st:100,locationVersion:0,bodyInjuries:{},equipment:{weapon:'steel_hammer'},equipmentAmmo:{weapon:0},equipmentEffects:{},damageNotice:null,opponent:null,loot:null,bag:[]});
+ a.hp=actorMax(a,'hp');matchClock.section=9;matchClock.competitive=true;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);matchClock.nextBlocked=[];a.st=100;
+ var fullHp=a.hp, stock=a.st, cost=searchStaminaCost(a), recordedCount=a.matchStats.searches||0;
+ a.injuryPressure={at,area:a.place,visit:0,incoming:1};chooseLocalOpponent=()=>null;Math.random=()=>.5;`);
+ assert.equal(r('pvpEnabled()&&comFinalArea()&&comShouldPressInjury(a,at)'),true);
+ r('stepCom(a,at)');
+ assert(r('a.hp===fullHp&&a.st===stock-cost&&a.matchStats.searches===recordedCount+1&&!a.opponent'));
+ assert.equal(r('a.injuryPressure.searched'),true);
+ assert.equal(r('comShouldPressInjury(a,at+1)'),false);
+ r('stepCom(a,at+2000)');
+ assert(r('a.hp===fullHp&&a.st===stock-cost*2&&a.matchStats.searches===recordedCount+2'));
+ // An actual standalone recovery consumes inventory, not the unused opening.
+ r(`a.injuryPressure={at,area:a.place,visit:0,incoming:1};a.hp=Math.floor(fullHp*.6);a.recoveryReadyAt={};receive('fried_garlic',2,null,a);stock=a.st;recordedCount=a.matchStats.searches;
+ stepCom(a,at+3000);`);
+ assert.equal(r('a.injuryPressure.searched'),undefined);
+ assert(r('a.hp>fullHp*.6&&a.st===stock&&a.matchStats.searches===recordedCount&&a.inventory.fried_garlic===1'));
+ console.log('PASS: Bjorn spends the final-zone opening on one actual search, not on separate recovery; ordinary search remains.');
+}
