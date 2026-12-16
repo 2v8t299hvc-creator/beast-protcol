@@ -45,3 +45,31 @@ test('does not outrank a bigger carried heal or affect manual and ordinary enemi
  run("S.character='jerk';S.place=a.place;S.level=15;S.hp=30;S.characterSkillReadyAt=0;var manual=strikeDrone(S,d,now,'outlaw_bite')");
  assert.equal(run('manual.marineHealing'),150);assert.equal(run('S.characterSkillReadyAt'),run('now+90000'));
 });
+
+function finalArea(r){
+ r(`Object.assign(matchClock,{competitive:true,section:9,blocked:Object.keys(regionStock).filter(x=>x!==a.place),nextBlocked:[],sectionEndsAt:now+60000});
+  S.place=a.place;for(const x of comActors)if(x!==a)x.place='待機所';
+  a.hp=actorMax(a,'hp')-110;var food=Object.keys(RECOVERY_ITEMS).find(k=>RECOVERY_ITEMS[k].group==='hp'&&RECOVERY_ITEMS[k].amount===100);
+  a.bag=[{id:food,count:1}];syncInventory(a);d.hp=normal;
+  var searchBefore=matchStats(a).searches||0;`);
+}
+test('in the final area one known fish attack can substitute for a meal, not combine with a search',()=>{
+ for(const boundary of ['normal','bite']){
+  const r=scene();finalArea(r);r(`d.hp=${boundary};stepCom(a,now)`);
+  assert.equal(r('d.spawned'),false);
+  assert.equal(r("a.hp"),r("actorMax(a,'hp')"));
+  assert.equal(r('a.inventory[food]'),1);
+  assert.equal(r('matchStats(a).searches||0'),r('searchBefore'));
+  assert.equal(r('a.characterSkillReadyAt'),boundary==='normal'?0:r('now+90000'));
+  r('stepCom(a,now+1000)');
+  assert.equal(r('matchStats(a).searches'),r('searchBefore+1'));
+  assert.equal(r('a.inventory[food]'),1);
+ }
+});
+test('the last-area fish exception cannot act on an unknown fish, under fire or too near the deadline',()=>{
+ for(const block of ['a.enemy=null','a.enemy.generation++','a.leaveDanger=true','d.hp=bite+1',
+  'a.damageNotice={at:now,area:a.place}','a.hp=actorMax(a,"hp")-40','matchClock.sectionEndsAt=now+500',
+  'a.frozenUntil=now+500','d.area="港湾区画"','a.character="kaito"']){
+  const r=scene();finalArea(r);r(block+';stepCom(a,now)');assert.equal(r('d.spawned'),true,block);
+ }
+});
