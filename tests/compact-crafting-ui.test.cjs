@@ -214,3 +214,29 @@ test('normal sourcing remains available and an unavailable material shortcut saf
  assert.match(r("$('modalTitle').textContent"),/^🔎 .*の入手方法$/);
  assert.equal(r('S.matchStats?.crafts||0'),0);
 });
+
+test('carried gear comparison preserves its bag return through one-action derived crafting',()=>{
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='工業区画';S.bag=[{id:'wood_hammer',count:1},{id:'steel',count:1}];S.equipment={weapon:'practice_hammer'};syncInventory();showBag(true);showItemStack(0,'gear');`);
+ const state=()=>r('JSON.stringify([S.hp,S.st,S.bag,S.equipment,S.matchStats])'),before=state();
+ assert.match(r("$('modalBody').innerHTML"),/data-bag-detail-craft onclick="showBagDetailRecipes/);
+ assert.equal(r("showBagDetailRecipes(0,'wood_hammer')"),true);assert.equal(state(),before);
+ assert.equal(r("$('bagCompareHeaderReturn').hidden"),false);
+ assert.match(r("$('modalBody').innerHTML"),/data-request-craft="steel_hammer"/);
+ r("requestCraft('steel_hammer','')");
+ assert.equal(r('S.matchStats.crafts'),1);assert.equal(r('S.inventory.steel_hammer'),1);
+ assert.equal(r('S.equipment.weapon'),'practice_hammer');
+ assert.equal(r("$('bagCompareHeaderReturn').hidden"),false);
+ assert.equal(r('returnFromBagComparison()'),true);
+ assert.match(r("$('modalTitle').textContent"),/^🎒 所持品/);
+ assert.equal(r("$('gearBagHeaderReturn').hidden"),false);
+ assert.equal(r('S.matchStats.crafts'),1);
+});
+test('bag-detail recipe button refuses a replaced copy and a stale location without doing work',()=>{
+ for(const patch of ["S.bag[0]={...S.bag[0]};syncInventory()", "S.locationVersion=(S.locationVersion||0)+1","S.busy=true"]){
+  const {run:r}=harness();
+  r("startSelectedCharacter();S.place='工業区画';S.bag=[{id:'wood_hammer',count:1},{id:'steel',count:1}];syncInventory();showBag(true);showItemStack(0,'gear');"+patch);
+  assert.equal(r("showBagDetailRecipes(0,'wood_hammer')"),false,patch);assert.equal(r('S.matchStats?.crafts||0'),0);
+ }
+});
