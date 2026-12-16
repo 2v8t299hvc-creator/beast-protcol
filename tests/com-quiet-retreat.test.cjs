@@ -206,3 +206,23 @@ test('under-fire supply selection keeps HP priority, ST cooldown, and the old ch
   if(expected)assert.equal(r('a.matchStats.moves||0'),0,change);
  }
 });
+
+test('a denied movement leaves COM treatment uninterrupted; actual movement cancels it and pays once',()=>{
+ for(const mode of ['no exit','remembered danger','materials absent','live exit']){
+  const r=setup();
+  r(`a.bodyInjuries={leg:{at:now}};beginBodyTreatment(a,'leg',now);
+     var before=a.bodyTreatment,oldHp=a.hp,oldSt=a.st,cost=movementStaminaCost(a,now),moves=a.matchStats.moves||0;
+     ${mode==='no exit'?"matchClock.nextBlocked=[loud,quiet];":
+       mode==='remembered danger'?"a.dangerAreas[loud]=a.dangerAreas[quiet]=now+30000;":
+       mode==='materials absent'?"plan.missing={unavailable_test_material:1};":''}
+     var moved=comMove(a,now+1000,'目標へ移動',plan);`);
+  const expected=mode==='live exit';
+  assert.equal(r('moved'),expected,mode);
+  assert.equal(r('a.matchStats.moves||0'),r('moves')+Number(expected),mode);
+  assert.equal(r('a.hp'),r('oldHp'),mode);
+  assert.equal(r('a.st'),r('oldSt')-(expected?r('cost'):0),mode);
+  assert.equal(r('a.bodyTreatment===before'),!expected,mode);
+  assert.equal(r('updateBodyTreatment(a,before.dueAt)'),!expected,mode);
+  assert.equal(r('hasBodyInjury(a,"leg")'),expected,mode);
+ }
+});
