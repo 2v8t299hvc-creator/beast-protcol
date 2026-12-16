@@ -14,7 +14,7 @@ test('visible thorn armor exposes a one-tap sidegrade; only ready non-fist weapo
  const g=scene();
  assert.equal(g('combatThornCounter()'),true);
  assert.equal(g("$('combatFallbackBtn').hidden"),false);
- assert.equal(g("$('combatFallbackBtn').textContent"),'対トゲ装備');
+ assert.match(g("$('combatFallbackBtn').textContent"),/^対トゲ持替：.+/);
  assert.equal(g('combatFallbackRows().map(x=>x.i).join()'),'2');
  g('showCombatFallback()');
  assert.match(g("$('modalBody').innerHTML"),/拳で当てると反撃/);
@@ -70,4 +70,30 @@ test('single choice remains a menu when a shot or reload remains; a stale direct
  assert.equal(g('S.equipment.weapon'),'practice_bow');
  g("S.bag.push({id:combatReloadOption().id,count:1});syncInventory();renderCombat()");
  assert.equal(g('combatDirectGear'),null);
+});
+
+test('the single named thorn-safe spare equips from battle with no extra action or attack',()=>{
+ const r=scene();
+ const hp=r('S.hp'),enemy=r('a.hp'),end=r('matchClock.sectionEndsAt'),token=r('S.actionToken');
+ r('activateCombatFallback()');
+ assert.equal(r('S.equipment.weapon'),'practice_hammer');
+ assert.equal(r('S.equipmentEffects.weapon.durability'),6);
+ assert.equal(r('S.actionToken'),token);
+ assert.equal(r('S.hp'),hp);assert.equal(r('a.hp'),enemy);assert.equal(r('matchClock.sectionEndsAt'),end);
+ assert.equal(r("$('back').classList.contains('on')"),false);
+ assert.equal(r('S.enemy'),true);
+});
+test('multiple thorn-safe spares still show a choice; stale named control never equips a replacement instance',()=>{
+ const r=scene();
+ r("S.bag[0].ammo=2;syncInventory();renderCombat()");
+ assert.equal(r('combatDirectGear'),null);
+ r('activateCombatFallback()');
+ assert.equal(r("$('back').classList.contains('on')"),true);
+ assert.equal(r('S.equipment.weapon'),'practice_gauntlet');
+ const stale=scene();
+ stale('S.bag[2]={...S.bag[2]};syncInventory();activateCombatFallback()');
+ assert.equal(stale('S.equipment.weapon'),'practice_gauntlet');
+ const contact=scene();
+ contact('clearPlayerEncounter();activateCombatFallback()');
+ assert.equal(contact('S.equipment.weapon'),'practice_gauntlet');
 });
