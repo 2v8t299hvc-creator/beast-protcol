@@ -402,3 +402,28 @@ test('COM does not spend a spare turn against unobserved, stale or too strong dr
   assert.equal(r('a.equipment.weapon'),'practice_gun',mode);
  }
 });
+
+test('a ruined spare never wins a fight or final-area preparation over a usable fallback',()=>{
+ for(const encounter of [true,false]){
+  const old=scene(s=>s.replace('  if(effects.durability<=0&&!EQUIPMENT_SPECIAL_EFFECTS[entry.id]?.durabilityLossImmune)return [];','').replace('  if(effects.durability<=0&&!immune)return [];',''));
+  const next=scene();
+  for(const r of [old,next])r(`if(!${encounter}){a.opponent=null;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);}
+   a.bag[1]={id:'diamond_jade_club',count:1,effects:{durability:0}};a.bag.push({id:'steel_hammer',count:1,effects:{durability:10}});
+   syncInventory(a);var taps=[a.hp,S.hp,a.st,a.matchStats.searches||0,matchClock.sectionEndsAt].join();`);
+  const action=encounter?"handleComCombatDecision(a,S,now,'player')":'comPrepareFinalSpare(a,now)';
+  assert.equal(old(action),true);assert.equal(old('a.equipment.weapon'),'diamond_jade_club');
+  assert.equal(next(action),true);assert.equal(next('a.equipment.weapon'),'steel_hammer');
+  assert(next("[a.hp,S.hp,a.st,a.matchStats.searches||0,matchClock.sectionEndsAt].join()===taps"));
+  assert.equal(next('a.preferredWeaponType'),'gun');
+ }
+});
+test('a risky emergency spare is rejected from a multi-hit fight based on visible armor only',()=>{
+ const old=scene(s=>s.replace(/  if\(comVisibleCounterWear\(trial,target\)&&\(wear[\s\S]*?deadlyBalance\)\)return \[\];/,"  if(wear&&comVisibleCounterWear(trial,target))return [];"));
+ const next=scene();
+ for(const r of [old,next])r(`a.bag=[{id:'golden_axe',count:1,effects:{durability:1,bonusAttack:24}},
+  {id:'steel_hammer',count:1,effects:{durability:9}}];a.masteryAttacks.slash=275;a.hp=280;S.equipment={arm:'steel_armguard'};S.hp=200;
+  syncInventory(a);`);
+ for(const r of [old,next])r("handleComCombatDecision(a,S,now,'player')");
+ assert.equal(old('a.equipment.weapon'),'golden_axe');
+ assert.equal(next('a.equipment.weapon'),'steel_hammer');
+});
