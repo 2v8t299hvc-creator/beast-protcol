@@ -344,3 +344,31 @@ test('an actual guarded finish remains available at critical HP, but visible las
   assert(r(lastStand?'a.place!==origin&&S.hp===4&&a.matchStats.retreats===1':'a.place===origin&&S.hp===0&&a.matchStats.guardedAttacks===1'));
  }
 });
+
+test('final-area COM prefers a solid close substitute to a heavily worn one-point spare',()=>{
+ const r=scene();
+ r(`a.opponent=null;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);
+ a.bag=[{id:'diamond_jade_club',count:1,effects:{durability:1,wearAttacks:94}},
+ {id:'steel_hammer',count:1,effects:{durability:9,wearAttacks:21}}];syncInventory(a);
+ var p=JSON.stringify([a.hp,a.st,S.hp,a.matchStats.searches||0,matchClock.sectionEndsAt]);`);
+ assert.equal(r('comPrepareFinalSpare(a,now)'),true);
+ assert.equal(r('a.equipment.weapon'),'steel_hammer');
+ assert.equal(r('JSON.stringify([a.hp,a.st,S.hp,a.matchStats.searches||0,matchClock.sectionEndsAt])'),r('p'));
+ assert.equal(r('a.opponent'),null);
+ assert.equal(r('a.bag.find(x=>x.id==="diamond_jade_club").effects.durability'),1);
+ assert.equal(r('a.preferredWeaponType'),'gun');
+});
+test('new, sturdier, sole useful and wear-immune weapons keep presearch value',()=>{
+ for(const [patch,expected] of [
+   ['a.bag[0].effects.wearAttacks=9','diamond_jade_club'],
+   ['a.bag[0].effects.durability=2','diamond_jade_club'],
+   ['a.bag.pop()','diamond_jade_club'],
+   ["a.bag[0].id='drag_eater'",'drag_eater']
+ ]){
+  const r=scene();r(`a.opponent=null;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);
+   a.bag=[{id:'diamond_jade_club',count:1,effects:{durability:1,wearAttacks:94}},
+   {id:'steel_hammer',count:1,effects:{durability:9,wearAttacks:21}}];`+patch+';syncInventory(a)');
+  assert.equal(r('comPrepareFinalSpare(a,now)'),true,patch);
+  assert.equal(r('a.equipment.weapon'),expected,patch);
+ }
+});
