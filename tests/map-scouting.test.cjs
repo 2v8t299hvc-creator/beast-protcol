@@ -53,7 +53,7 @@ test('a focused material can be searched from the map filter, using exactly the 
  }
 });
 test('the unfiltered pinned-goal map can search a useful current area without extra material selection',()=>{
- const show=`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;matchClock.blocked=[];matchClock.nextBlocked=[];
+ const show=`Math.random=()=>.61;startSelectedCharacter();S.bag=[];syncInventory();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;matchClock.blocked=[];matchClock.nextBlocked=[];
  S.place=craftTargetSources('cell').areas[0];for(const c of comActors)c.place='待機所';S.st=20;S.hp=80;gameSetTimeout=()=>{};setCraftTarget('medical_stone');showMap(false);
  var idx=Object.keys(regionStock).indexOf(S.place),cost=searchStaminaCost(S),place=S.place;`;
  const {run}=harness();run(show);

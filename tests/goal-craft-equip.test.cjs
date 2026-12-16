@@ -48,7 +48,7 @@ test('the equipment shortcut lists gear first without reordering the actual bag'
  r('showItemStack(4,true)');assert(r("!$('bagCompareHeaderReturn').hidden&&returnFromBagComparison()"));assert.deepEqual(indices(),[0,1,2,3,4,5]);
  r('showBag()');assert.deepEqual(indices(),[0,1,2,3,4,5]);
  r("showBag(true);");assert(r('original===JSON.stringify(S.bag)&&token===S.actionToken&&hp===S.hp&&st===S.st&&priorClock===matchClock.sectionEndsAt'));
- assert.match(r("$('modalBody').innerHTML"),/equip\('reinforced',4\)/);
+ assert.match(r("$('modalBody').innerHTML"),/equipFromGearBag\('reinforced',4\)/);
  r("equip('reinforced',4)");assert.equal(r('S.equipment.weapon'),'reinforced');
  assert(r("S.inventory.stone===1&&S.inventory.boots===1&&S.inventory.glove===1&&!$('back').classList.contains('on')"));
 });

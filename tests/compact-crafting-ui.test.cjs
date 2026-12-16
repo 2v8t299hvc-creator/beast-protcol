@@ -240,3 +240,22 @@ test('bag-detail recipe button refuses a replaced copy and a stale location with
   assert.equal(r("showBagDetailRecipes(0,'wood_hammer')"),false,patch);assert.equal(r('S.matchStats?.crafts||0'),0);
  }
 });
+
+test('equipping from the gear bag stays in that bag for a second item; regular bag still closes',()=>{
+ for(const gear of [true,false]){
+  const {run:r}=harness();r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+  S.place='工業区画';S.hp=120;S.st=90;S.equipment={weapon:'practice_hammer'};S.bag=[{id:'wood_hammer',count:1},{id:'cloth',count:1}];syncInventory();showBag(${gear});`);
+  assert.match(r("$('modalBody').innerHTML"),gear?/equipFromGearBag\('wood_hammer',0\)/:/onclick="equip\('wood_hammer',0\)/);
+  r(gear?"equipFromGearBag('wood_hammer',0)":"equip('wood_hammer',0)");
+  assert.equal(r('S.equipment.weapon'),'wood_hammer');assert.equal(r('S.inventory.practice_hammer'),1);
+  assert.equal(r('S.hp'),120);assert.equal(r('S.st'),90);
+  assert.equal(r("$('back').classList.contains('on')"),gear);
+  if(gear){assert.equal(r("$('gearBagHeaderReturn').hidden"),false);assert.match(r("$('modalBody').innerHTML"),/equipFromGearBag\('practice_hammer'/);}
+ }
+});
+test('gear bag equip refuses outside its originating screen or during other actions',()=>{
+ for(const patch of ['showBag(false)','closeModal()','S.enemy=true','S.corpseVisit={id:"qa"}','S.busy=true']){
+  const {run:r}=harness();r(`startSelectedCharacter();S.place='工業区画';S.equipment={weapon:'practice_hammer'};S.bag=[{id:'wood_hammer',count:1}];syncInventory();showBag(true);`+patch);
+  r("equipFromGearBag('wood_hammer',0)");assert.equal(r('S.equipment.weapon'),'practice_hammer',patch);
+ }
+});

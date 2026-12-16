@@ -284,3 +284,31 @@ test('HP-funded withdrawal does not move into known danger or a closing route, o
   assert(r('ok&&a.place===room&&a.matchStats.recoveryItems===1&&!(a.matchStats.moves||0)&&!(a.matchStats.pvpAttacks||0)'),condition);
  }
 });
+
+test('COM retreat and closure preserve a large HP supply when a ration can fund the next move',()=>{
+ for(const kind of ['drone','closure']){
+  const r=setup();
+  r(`a.hp=2;a.st=0;receive('ration',1,null,a);receive('steak',1,null,a);
+  var before=a.place,cost=movementStaminaCost(a,now+1800),small=recoveryAmount(a,'ration'),
+  preferred=comSelectRecovery(a,'hp',now,true).id;
+  var retreating=()=>comContinueDroneRetreat(a,plan,now);
+  ${kind==='drone'?"a.leaveDanger=true;retreating();":"matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+9000;stepCom(a,now);"}
+  var prepared=a.place===before&&a.hp===2+small&&a.inventory.steak===1&&!a.inventory.ration&&!a.matchStats.moves&&a.matchStats.recoveryItems===1;
+  ${kind==='drone'?"now+=1800;retreating();":"stepCom(a,now+1800);"}`);
+  assert.equal(r('preferred'),'steak');
+  assert(r('prepared'),kind);
+  assert(r('a.place!==before&&a.hp===2+small-cost&&a.hp>0&&a.inventory.steak===1&&a.matchStats.moves===1&&a.matchStats.recoveryItems===1'),kind);
+ }
+});
+test('strictly survivable HP recovery keeps cooldown and requires more than the exact lethal amount',()=>{
+ const r=setup();
+ r(`a.hp=2;a.st=0;receive('ration',1,null,a);receive('steak',1,null,a);var small=recoveryAmount(a,'ration');`);
+ assert.equal(r('comExitHpSupply(a,now,small+1,false)?.id'),'ration');
+ assert.equal(r('comExitHpSupply(a,now,small+2,false)?.id'),'steak');
+ assert.equal(r('comExitHpSupply(a,now,actorMax(a,"hp"),true)'),null);
+ assert.equal(r('comExitHpSupply(a,now,1,true)'),null);
+ r('a.recoveryReadyAt.hp=now+1');
+ assert.equal(r('comExitHpSupply(a,now,small+1,true)'),null);
+ r('a.recoveryReadyAt.hp=now;a.frozenUntil=now+1');
+ assert.equal(r('comExitHpSupply(a,now,small+1,true)'),null);
+});
