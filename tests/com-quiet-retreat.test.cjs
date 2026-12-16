@@ -175,3 +175,34 @@ test('drone escape respects stamina cooldown and does not use the same turn to m
   comContinueDroneRetreat(a,plan,now);`);
  assert(r('a.inventory.drink===1&&a.inventory.stamina_soup===1&&a.place===from&&!a.matchStats.moves&&!a.matchStats.recoveryItems'));
 });
+
+test('under fire, the cheaper sufficient drink prepares one later retreat, even with an injured leg or expiring breeze',()=>{
+ for(const mode of ['normal','leg','breeze','both']){
+  const r=setup();
+  r(`a.hp=35;a.st=0;
+     if(${JSON.stringify(mode)}==='leg'||${JSON.stringify(mode)}==='both')a.bodyInjuries={leg:{at:now,sourceId:'QA'}};
+     if(${JSON.stringify(mode)}==='breeze'||${JSON.stringify(mode)}==='both'){a.character='hayate';a.breezeStacks=2;a.breezeUntil=now+300;}
+     receive('drink',1,null,a);receive('stamina_soup',1,null,a);
+     a.damageNotice={area:a.place,at:now};var hp=a.hp,from=a.place,next=now+COM_ACTION_MS+actionDelayMs(a,now),cost=movementStaminaCost(a,next);
+     var first=comLeaveUnderFire(a,plan,now);`);
+  assert(r('first&&a.place===from&&a.hp===hp&&!a.matchStats.moves&&!a.matchStats.retreats'),mode);
+  assert(r('a.st===recoveryAmount(a,"drink")&&a.inventory.stamina_soup===1&&!a.inventory.drink&&a.matchStats.recoveryItems===1'),mode);
+  r('comLeaveUnderFire(a,plan,next)');
+  assert(r('a.place!==from&&a.hp===hp&&a.st===recoveryAmount(a,"drink")-cost&&a.inventory.stamina_soup===1&&a.matchStats.moves===1&&a.matchStats.retreats===1'),mode);
+ }
+});
+test('under-fire supply selection keeps HP priority, ST cooldown, and the old choice if escape is not imminent',()=>{
+ for(const [change,expected] of [
+  ["receive('fried_garlic',1,null,a)",'fried_garlic'],
+  ['a.moveDecisionReadyAt=now+10000','stamina_soup'],
+  ['a.recoveryReadyAt.stamina=now+4000',null],
+  ['takeFromBag("drink",1,a)','stamina_soup']
+ ]){
+  const r=setup();
+  r(`a.hp=30;a.st=0;receive('drink',1,null,a);receive('stamina_soup',1,null,a);
+     a.damageNotice={area:a.place,at:now};${change};var old={...a.inventory};comLeaveUnderFire(a,plan,now);
+     var consumed=['fried_garlic','drink','stamina_soup'].find(id=>(old[id]||0)>(a.inventory[id]||0))??null;`);
+  assert.equal(r('consumed'),expected,change);
+  if(expected)assert.equal(r('a.matchStats.moves||0'),0,change);
+ }
+});
