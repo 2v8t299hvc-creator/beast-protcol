@@ -265,3 +265,54 @@ test('an already-loaded same-ammo upgrade can replace a reload before the last-a
   assert.equal(r('a.equipment.weapon'),'practice_gun',setup);
  }
 });
+
+function counterWearTrial(isGun,mode,legacy=false){
+ const r=scene(legacy?s=>s.replace(" const wear=decision.action==='attack'&&decision.turns>1&&comVisibleCounterWear(actor,target);"," const wear=false;"):undefined);
+ const weapon=isGun?'practice_gun':'steel_sword',armor=isGun?"body:'charged_suit'":"arm:'steel_armguard'";
+ const change={
+  default:'',sound:'a.opponent=null',safe:'a.equipmentEffects.weapon.durability=4',unarmored:'S.equipment={}',
+  finisher:'S.hp=5',weak:"a.bag=[{id:'practice_hammer',count:1}];a.masteryAttacks.hammer=0",
+  same:"a.bag=[{id:'"+weapon+"',count:1,ammo:7,effects:{durability:1}}]",
+  enemyTimer:"S.equipmentEffects={"+(isGun?"body:{id:'charged_suit'":"arm:{id:'steel_armguard'")+",readyAt:now+60000}}",
+  heal:"a.hp=Math.floor(actorMax(a,'hp')*.6);receive('ration',2,null,a)"
+ }[mode];
+ r(`a.preferredWeaponType='${isGun?'gun':'slash'}';a.equipment={weapon:'${weapon}'};
+ a.equipmentAmmo=${isGun?'{weapon:20}':'{}'};a.equipmentEffects={weapon:{id:'${weapon}',durability:1}};
+ a.bag=[{id:'steel_hammer',count:1,effects:{id:'steel_hammer',durability:8}}];
+ a.masteryAttacks={fist:0,hammer:220,gun:80,slash:80};S.equipment={${armor}};S.hp=125;
+ ${change};syncInventory(a);Math.random=()=>.05;var before=[a.hp,S.hp,a.st,a.actionToken,matchClock.sectionEndsAt].join();`);
+ return {r,weapon};
+}
+test('observed enemy counter armor can force a worn gun or sword out, but swapping is its own turn',()=>{
+ for(const isGun of [true,false]){
+  const old=counterWearTrial(isGun,'default',true),now=counterWearTrial(isGun,'default');
+  for(const {r} of [old,now]) assert.equal(r("evaluateCombat(a,S,now,'player').action"),'attack');
+  assert.equal(old.r("handleComCombatDecision(a,S,now,'player')"),false);
+  assert.equal(old.r('actorAttack(a,S,now).durabilityLoss'),1);
+  assert.equal(old.r('a.equipment.weapon'),null);
+  assert.equal(now.r("handleComCombatDecision(a,S,now,'player')"),true);
+  assert.equal(now.r('a.equipment.weapon'),'steel_hammer');
+  assert.equal(now.r('a.lastDecision.action'),'swap');
+  assert.match(now.r('a.lastDecision.reason'),/壊されるおそれ/);
+  assert(now.r("[a.hp,S.hp,a.st,a.actionToken,matchClock.sectionEndsAt].join()===before"));
+  assert.equal(now.r(`a.bag.find(x=>x.id==='${now.weapon}').effects.durability`),1);
+  assert.equal(now.r("actorAttack(a,S,now+3000).durabilityLoss"),0);
+  assert(now.r("S.hp<125&&a.equipment.weapon==='steel_hammer'"));
+ }
+});
+test('counter armor only matters for a renewable fight with a safe alternative and uses no opponent hidden timer',()=>{
+ for(const isGun of [true,false]){
+  for(const mode of ['sound','safe','unarmored','finisher','weak','same','heal','enemyTimer']){
+   const {r,weapon}=counterWearTrial(isGun,mode);
+   const old=counterWearTrial(isGun,mode,true).r;
+   for(const q of [r,old])q("handleComCombatDecision(a,S,now,'player')");
+   if(mode==='enemyTimer')assert.equal(r('a.equipment.weapon'),'steel_hammer');
+   else{
+    assert.equal(r('a.equipment.weapon'),weapon,mode);
+    for(const k of ['a.hp','S.hp','a.st','a.matchStats.recoveryItems||0','a.inventory.ration||0'])
+     assert.equal(r(k),old(k),mode);
+   }
+   if(mode==='heal'){assert.equal(r('a.matchStats.recoveryItems'),1);assert.equal(r('a.inventory.ration'),1);}
+  }
+ }
+});
