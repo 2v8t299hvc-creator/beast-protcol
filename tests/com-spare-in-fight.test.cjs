@@ -232,3 +232,36 @@ test('the optional swap never beats an already sufficient gun, a lethal turn or 
   assert.equal(r('a.equipment.weapon'),'practice_gun',extra);
  }
 });
+
+
+test('an already-loaded same-ammo upgrade can replace a reload before the last-area search',()=>{
+ const init=transform=>{
+  const r=scene(transform);
+  r(`a.opponent=null;a.damageNotice=null;a.hp=actorMax(a,'hp');a.bag=[];
+  receive('bullets',7,null,a);a.bag.push({id:'magma_blaster',count:1,ammo:4,effects:{id:'magma_blaster',durability:7}});
+  matchClock.section=9;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);syncInventory(a);
+  var initial={hp:a.hp,st:a.st,place:a.place,enemyHp:S.hp,search:a.matchStats.searches||0};`);
+  return r;
+ };
+ const before=init(s=>s.replace('if(!urgent&&comPrepareFinalLoadedUpgrade(actor,now))return;',''));
+ const after=init();
+ for(const r of [before,after]){
+  r('comFinalSearch(a,now)');
+  assert(r('a.hp===initial.hp&&a.st===initial.st&&a.place===initial.place&&S.hp===initial.enemyHp&&!a.opponent&&(a.matchStats.searches||0)===initial.search'));
+ }
+ assert.equal(before('a.equipment.weapon'),'practice_gun');
+ assert(before('(a.inventory.bullets||0)<7'));
+ assert.equal(after('a.equipment.weapon'),'magma_blaster');
+ assert.equal(after('a.inventory.bullets'),7);
+ assert.equal(after('a.equipmentAmmo.weapon'),4);
+ assert.equal(after('a.bag.find(x=>x.id==="practice_gun").effects.durability'),3);
+ for(const r of [before,after]){
+  r('Math.random=()=>.05;comFinalSearch(a,now+1000)');
+  assert(r('a.matchStats.searches===initial.search+1&&a.opponent?.id===S.id&&S.hp===initial.enemyHp'));
+ }
+ assert(after('attackStatForType(a,actorWeaponType(a),now)')>before('attackStatForType(a,actorWeaponType(a),now)'));
+ for(const setup of ['a.bag[1].ammo=1','a.bag[1].effects.durability=3','a.bag[1].id="practice_gun";a.bag[1].effects={id:"practice_gun",durability:7}','a.damageNotice={at:now,area:a.place}','a.frozenUntil=now+1000','matchClock.blocked.pop()']){
+  const r=init();r(setup+';syncInventory(a);comFinalSearch(a,now)');
+  assert.equal(r('a.equipment.weapon'),'practice_gun',setup);
+ }
+});
