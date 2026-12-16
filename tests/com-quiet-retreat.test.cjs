@@ -247,7 +247,7 @@ test('under observed fire, COM spends a single move instead of a dose too small 
  assert(r('a.matchStats.moves===1&&a.matchStats.retreats===1&&(a.matchStats.pvpAttacks||0)===0'));
  assert(r('a.lastDecision.action==="retreat"&&a.dangerAreas[room]>now'));
 });
-test('stale damage, insufficient stamina, no exit, movement lock and effective recovery retain the single heal action',()=>{
+test('stale damage, lethal move, no exit, movement lock and effective recovery retain the single heal action',()=>{
  for(const code of [
   'a.damageNotice.at=now-8001','delete a.observedOpponents[S.id]','a.observedOpponents[S.id].at=now-1','a.st=0','matchClock.blocked=Object.keys(regionStock).filter(x=>x!==room)',
   'a.biteUntil=now+5000','a.moveDecisionReadyAt=now+5000','receive("steak",1,null,a)'
@@ -256,5 +256,31 @@ test('stale damage, insufficient stamina, no exit, movement lock and effective r
   assert(r('ok&&a.hp>baseHp&&a.place===room&&a.st===baseSt&&S.hp===enemyHP'),code);
   assert(r('!(a.matchStats.moves||0)&&!(a.matchStats.retreats||0)&&!(a.dangerAreas?.[room]>now)'),code);
   assert(r('(a.recoveryReadyAt.hp||0)>now'),code);
+ }
+});
+test('under a recent observed lethal hit, COM can spend survivable HP on a safe exit rather than waste a small heal',()=>{
+ for(let st=0;st<=5;st++)for(const gear of ['practice_hammer','practice_bow'])for(const threat of [52,70,90]){
+  const r=healEscapeScene(`a.st=${st};S.equipment.weapon='${gear}';a.observedOpponents[S.id].weapon='${gear}';a.observedOpponents[S.id].damage=${threat}`);
+  const expected=st>0;
+  assert(r('decision.action==="retreat"&&baseHp+heal.heal<=decision.incoming'));
+  r("var paid=movementCostBreakdown(a,now),ok=handleComCombatDecision(a,S,now,'player')");
+  assert(r('ok'));
+  if(expected){
+   assert(r('a.hp===baseHp-paid.hpCost&&a.place!==room&&a.st===0&&(a.inventory.ration||0)===2&&S.hp===enemyHP'));
+   assert(r('a.matchStats.moves===1&&a.matchStats.retreats===1&&!(a.matchStats.recoveryItems||0)&&!(a.matchStats.pvpAttacks||0)'));
+  }else assert(r('a.place===room&&a.inventory.ration===1&&a.matchStats.recoveryItems===1&&!(a.matchStats.moves||0)'));
+ }
+});
+test('HP-funded withdrawal does not move into known danger or a closing route, or after the observed hit goes stale',()=>{
+ for(const condition of [
+  "for(const area of Object.keys(regionStock))if(area!==room)a.dangerAreas[area]=now+5000",
+  "matchClock.nextBlocked=Object.keys(regionStock).filter(area=>area!==room)",
+  'a.damageNotice.at=now-8001',
+  'a.moveDecisionReadyAt=now+1000',
+  'receive("steak",1,null,a)'
+ ]){
+  const r=healEscapeScene("a.st=2;a.dangerAreas={};"+condition);
+  r("var ok=handleComCombatDecision(a,S,now,'player')");
+  assert(r('ok&&a.place===room&&a.matchStats.recoveryItems===1&&!(a.matchStats.moves||0)&&!(a.matchStats.pvpAttacks||0)'),condition);
  }
 });
