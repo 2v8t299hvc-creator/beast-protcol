@@ -148,3 +148,23 @@ test('map prioritizes actual next-open destinations only in the current closing 
  assert.doesNotMatch(run('html()'),/mapExitHeading/);
  assert(run(`JSON.stringify(order())===original`));
 });
+
+test('the map explains a movement lock in-place and direct moves return on expiry',()=>{
+ const h=harness(),{run}=h;
+ run("var now=1000000;gameNow=()=>now;startSelectedCharacter();matchClock.section=2; S.place='山岳区画'; S.st=20; S.hp=90; S.biteUntil=gameNow()+3000;var keyBefore=mapViewKey();showMap(false);");
+ const card=()=>run("($('modalBody').innerHTML.match(/<button[^>]*aria-label=\"海岸区画[^>]*>/)||[])[0]");
+ assert.match(card(),/disabled/);assert.match(card(),/移動待ち/);
+ assert.match(run('movementGuide()'),/あと3秒で移動可能/);
+ run("move('海岸区画');");
+ assert.equal(run("S.place"),'山岳区画');assert.equal(run('S.st'),20);
+ run('now=1002000');
+ assert.match(run('movementGuide()'),/あと1秒で移動可能/);
+ assert.equal(run('keyBefore===mapViewKey()'),true);
+ run('now=1003000');
+ assert.equal(run('keyBefore===mapViewKey()'),false);
+ run("showMap(false);");
+ assert.doesNotMatch(card(),/disabled|移動待ち/);assert.match(card(),/へ移動/);
+ assert.match(run('movementGuide()'),/スタミナ −5/);
+ run("move('海岸区画')");
+ assert.equal(run("S.place"),'海岸区画');assert.equal(run('S.st'),15);assert.equal(run('S.hp'),90);
+});
