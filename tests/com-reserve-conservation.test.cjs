@@ -51,3 +51,28 @@ test('using recovery in a drone encounter does not attack or discard the active 
  assert.equal(r('a.matchStats.droneAttacks||0'),0);
  assert.equal(r('a.enemy.generation'),7);
 });
+
+test('after three safe blind misses a breather funds the next search without drinking a large combat reserve',()=>{
+ const r=setup();
+ r(`matchClock.section=9;a.hp=actorMax(a,'hp')*.8;a.st=0;a.emptyPvpSearches=3;
+ receive('energy_drink',1,null,a);var cost=searchStaminaCost(a),oldHp=a.hp,oldPlace=a.place;
+ var beforeDrink=comSelectRecovery(a,'stamina',now,false);
+ comFinalSearch(a,now);`);
+ assert.equal(r('beforeDrink.id'),'energy_drink');
+ assert(r('a.st>=cost&&a.hp===oldHp&&a.place===oldPlace&&a.inventory.energy_drink===1'));
+ assert(r('!a.matchStats?.searches&&!a.matchStats?.recoveryItems&&!a.opponent&&a.restMode===null'));
+ r('comFinalSearch(a,now+1800)');
+ assert(r('a.matchStats.searches===1&&a.st===restRecoveryRate(a)-cost&&a.inventory.energy_drink===1'));
+});
+test('active pressure, a drink smaller than 50, a nearing deadline and a recent breather preserve the usual separate recovery action',()=>{
+ for(const v of [
+  "a.damageNotice={area:a.place,at:now};",
+  "matchClock.sectionEndsAt=now+500;",
+  "a.searchBreatherReadyAt=now+1;",
+  "takeFromBag('energy_drink',1,a);receive('stamina_soup',1,null,a);"
+ ]){
+  const r=setup();r(`matchClock.section=9;a.hp=actorMax(a,'hp')*.8;a.st=0;a.emptyPvpSearches=3;
+   receive('energy_drink',1,null,a);${v} comFinalSearch(a,now);`);
+  assert(r('a.matchStats.recoveryItems===1&&!a.matchStats.searches&&!a.opponent'),v);
+ }
+});
