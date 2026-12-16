@@ -65,3 +65,28 @@ test('fallback does not replace compatible ammo, usable gear, emergency healing,
  const r=dryLoot("a.bag.push({id:'kit',count:1});syncInventory(a);body.items.unshift({id:'ration',count:1})");
  assert(r('comLoot(a,now,plan)'));assert.equal(r('a.inventory.ration'),2);
 });
+test('a dry COM ranks two fitting ready spares by equipped-instance value, not corpse order',()=>{
+ for(const rev of [false,true]){
+  const r=dryLoot(`a.masteryAttacks.bow=180;
+   var ideal={id:'mighty_bow',count:1,ammo:4,effects:{durability:10}},weak=body.items[1];
+   body.items=${rev?'[ideal,weak]':'[weak,ideal]'};var st0=a.st,hp0=a.hp;`);
+  assert(r('comWeaponValue(a,ideal.id,equipmentInstanceEffects(ideal.id,ideal.effects))>comWeaponValue(a,weak.id,equipmentInstanceEffects(weak.id,weak.effects))'));
+  assert.equal(r('comLoot(a,now,plan)'),true);
+  assert.equal(r('a.bag.at(-1).id'),'mighty_bow');
+  assert.equal(r('a.bag.at(-1).ammo'),4);
+  assert.equal(r('body.items.length'),1);
+  assert.equal(r('body.items[0].id'),'practice_bow');
+  assert.equal(r('a.equipment.weapon'),'azusa_bow');
+  assert.equal(r('a.st'),r('st0'));assert.equal(r('a.hp'),r('hp0'));
+  assert.equal(r('comEquipBetter(a,now+1000)'),true);
+  assert.equal(r('a.equipment.weapon'),'mighty_bow');
+  assert.equal(r('a.equipmentAmmo.weapon'),4);
+ }
+});
+test('matching loose ammunition still wins over two fitting alternatives',()=>{
+ const r=dryLoot("body.items.push({id:'mighty_bow',count:1,ammo:4},{id:'arrows',count:4});plan.missing.arrows=4");
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('a.inventory.arrows'),4);
+ assert.equal(r('a.equipment.weapon'),'azusa_bow');
+ assert.equal(r('body.items.filter(x=>x.ammo>0).length'),2);
+});
