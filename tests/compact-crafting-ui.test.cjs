@@ -259,3 +259,29 @@ test('gear bag equip refuses outside its originating screen or during other acti
   r("equipFromGearBag('wood_hammer',0)");assert.equal(r('S.equipment.weapon'),'practice_hammer',patch);
  }
 });
+
+test('equip from a gear bag comparison continues to the gear bag, ordinary bag comparison still closes',()=>{
+ for(const gear of [true,false]){
+  const {run:r}=harness();r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+   S.place='工業区画';S.hp=120;S.st=90;S.bag=[{id:'wood_hammer',count:1},{id:'wood_sword',count:1}];
+   S.equipment={weapon:'practice_hammer'};syncInventory();showBag(${gear});showItemStack(0,${gear?"'gear'":"true"});`);
+  assert.match(r("$('modalBody').innerHTML"),gear?/equipFromGearComparison\('wood_hammer',0\)/:/onclick="equip\('wood_hammer',0\)/);
+  r(gear?"equipFromGearComparison('wood_hammer',0)":"equip('wood_hammer',0)");
+  assert.equal(r('S.equipment.weapon'),'wood_hammer');assert.equal(r('S.inventory.practice_hammer'),1);
+  assert(r('S.hp===120&&S.st===90&&!(S.matchStats?.crafts)'));
+  assert.equal(r("$('back').classList.contains('on')"),gear);
+  if(gear){
+   assert.equal(r("$('bagCompareHeaderReturn').hidden"),true);
+   assert.equal(r("$('gearBagHeaderReturn').hidden"),false);
+   assert.match(r("$('modalBody').innerHTML"),/equipFromGearBag\('wood_sword'/);
+  }
+ }
+});
+test('a stale compared item, changed region or combat cannot use the gear compare shortcut',()=>{
+ for(const patch of ["S.bag[0]={...S.bag[0]}","S.locationVersion=(S.locationVersion||0)+1","S.enemy=true","S.busy=true","showBag(true)"]){
+  const {run:r}=harness();r(`startSelectedCharacter();S.place='工業区画';
+   S.bag=[{id:'wood_hammer',count:1}];S.equipment={weapon:'practice_hammer'};syncInventory();showBag(true);showItemStack(0,'gear');`+patch);
+  assert.equal(r("equipFromGearComparison('wood_hammer',0)"),false,patch);
+  assert.equal(r('S.equipment.weapon'),'practice_hammer');
+ }
+});
