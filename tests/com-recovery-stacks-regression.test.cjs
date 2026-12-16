@@ -55,3 +55,34 @@ test('ordinary care stays first if HP is not critical, frozen, locked, or a smal
   assert(run('a.hp===before[0]&&a.inventory.ration===before[1]'),patch);
  }
 });
+
+test('one safe care window can prioritize an injured leg when evacuation would otherwise spend one HP',()=>{
+ const run=setup();
+ run(`a.bodyInjuries={head:true,leg:true};matchClock.nextBlocked=[a.place];
+  var cadence=COM_ACTION_MS+actionDelayMs(a,now),care=Math.ceil(bodyTreatmentDuration(a)/cadence)*cadence;
+  var warningAt=now+care+cadence;matchClock.sectionEndsAt=warningAt+COM_POLICY.warningMs;
+  a.st=movementStaminaCost(a,warningAt)-1;
+  var before=[a.hp,a.st,a.place,matchClock.sectionEndsAt];
+  stepCom(a,now);`);
+ assert.equal(run('a.bodyTreatment.part'),'leg');
+ assert(run('a.hp===before[0]&&a.st===before[1]&&a.place===before[2]'));
+ run('updateBodyTreatment(a,a.bodyTreatment.dueAt)');
+ assert(run("!hasBodyInjury(a,'leg')&&hasBodyInjury(a,'head')"));
+ assert.equal(run('comInjuryTreatmentFits(a,now+care)'),false);
+ assert.equal(run('movementCostBreakdown(a,warningAt).hpCost'),0);
+ run('stepCom(a,warningAt)');
+ assert(run('a.place!==before[2]&&a.hp===before[0]&&a.st===0&&matchClock.sectionEndsAt===before[3]'));
+});
+test('ordinary injury order is retained without exactly one evacuation care window or an exact stamina shortfall',()=>{
+ for(const tweak of [
+  'matchClock.nextBlocked=[]','a.st++','a.st--','delete a.bodyInjuries.leg',
+  'matchClock.sectionEndsAt=now+COM_POLICY.warningMs+care*2+1',
+  'matchClock.sectionEndsAt=now+COM_POLICY.warningMs+care',
+ ]){
+  const run=setup();
+  run(`a.bodyInjuries={head:true,leg:true};matchClock.nextBlocked=[a.place];var care=bodyTreatmentDuration(a);
+    matchClock.sectionEndsAt=now+COM_POLICY.warningMs+care+2000;
+    a.st=movementStaminaCost(a,matchClock.sectionEndsAt-COM_POLICY.warningMs)-1;`+tweak);
+  assert.equal(run('comInjuryCarePart(a,now)'),'head',tweak);
+ }
+});
