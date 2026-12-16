@@ -372,3 +372,33 @@ test('new, sturdier, sole useful and wear-immune weapons keep presearch value',(
   assert.equal(r('a.equipment.weapon'),expected,patch);
  }
 });
+
+function knownDroneSpareScene(mode='ready',old=false){
+ const r=scene(old?s=>s.replace(" if(kind==='drone'&&comKnownDroneSpare(actor,target,now,decision))return true;",""):undefined);
+ r(`var d=drones.dog;a.place='公園区画';S.place=a.place;d.area=a.place;d.hp=90;d.spawned=true;d.generation=3;
+ a.enemy={kind:'dog',generation:3};a.characterSkillReadyAt=now+50000;
+ Math.random=()=>.999;var initial=[a.hp,a.st,d.hp,a.place].join();
+ `+({
+  ready:'',distant:"d.area='森林区画'",hidden:'a.enemy=null',stale:'a.enemy={kind:"dog",generation:2}',
+  ammo:'receive("bullets",8,null,a)',fists:'d.hp=1',fragile:'a.hp=2',
+  broken:'a.bag[1].effects.durability=0',tooStrong:'d.hp=1000',frozen:'a.frozenUntil=now+10000',
+  danger:'a.damageNotice={at:now,area:a.place}'
+ })[mode]+';syncInventory(a);');
+ return r;
+}
+test('COM readies an existing spare in its own turn, then finishes the discovered drone even on a guard',()=>{
+ const old=knownDroneSpareScene('ready',true),r=knownDroneSpareScene();
+ for(const q of [old,r])q("comFight(a,now)");
+ assert.equal(old('a.equipment.weapon'),'practice_gun');
+ assert(r("a.equipment.weapon==='super_wild_hammer'&&a.lastDecision.action==='swap'&&a.preferredWeaponType==='gun'"));
+ assert(r("[a.hp,a.st,d.hp,a.place].join()===initial&&a.enemy.generation===3"));
+ assert(r("a.bag.find(x=>x.id==='practice_gun').effects.durability===3&&(a.matchStats.recoveryItems||0)===0"));
+ r("comFight(a,now+3000)");
+ assert(r("d.hp===0&&a.loot&&a.enemy===null&&a.matchStats.guardedAttacks===1&&a.hp===Number(initial.split(',')[0])"));
+});
+test('COM does not spend a spare turn against unobserved, stale or too strong drones, under fire or with ready reload',()=>{
+ for(const mode of ['hidden','distant','stale','ammo','fists','fragile','broken','tooStrong','frozen','danger']){
+  const r=knownDroneSpareScene(mode);r("handleComCombatDecision(a,d,now,'drone')");
+  assert.equal(r('a.equipment.weapon'),'practice_gun',mode);
+ }
+});
