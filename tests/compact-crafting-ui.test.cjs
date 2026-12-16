@@ -285,3 +285,16 @@ test('a stale compared item, changed region or combat cannot use the gear compar
   assert.equal(r('S.equipment.weapon'),'practice_hammer');
  }
 });
+
+test('equipment only lays out occupied gear cards; empty slot names stay available on demand',()=>{
+ const {run}=harness(),body=()=>run("$('modalBody').innerHTML");
+ run("startSelectedCharacter();S.equipment={};showEquipment()");
+ assert.match(body(),/data-equip-bag/);
+ assert.match(body(),/data-empty-equipment><summary>空き枠 6/);
+ assert.doesNotMatch(body(),/bp-equip-grid|bp-equip-card/);
+ run("S.equipment.weapon='wood_hammer';showEquipment()");
+ assert.equal((body().match(/class="bp-equip-card"/g)||[]).length,1);
+ assert.match(body(),/data-equip-craft="weapon"/);
+ assert.match(body(),/data-empty-equipment><summary>空き枠 5/);
+ assert.doesNotMatch(unfolded(body()),/未装備/);
+});
