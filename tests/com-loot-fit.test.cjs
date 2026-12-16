@@ -90,3 +90,48 @@ test('matching loose ammunition still wins over two fitting alternatives',()=>{
  assert.equal(r('a.equipment.weapon'),'azusa_bow');
  assert.equal(r('body.items.filter(x=>x.ammo>0).length'),2);
 });
+
+function lastAmmo(extra=''){
+ const r=dryLoot();
+ r(`matchClock.competitive=true;matchClock.section=8;matchClock.sectionEndsAt=now+60000;
+ matchClock.blocked=Object.keys(regionStock).filter(k=>k!==a.place);matchClock.nextBlocked=[];
+ S.place=a.place;a.st=100;a.opponent=null;body.items=[{id:'dragon_scale',count:1},{id:'bullets',count:4},{id:'arrows',count:4}];
+ var h0=a.hp,st0=a.st,search0=a.searches;Math.random=()=>0;${extra}`);
+ return r;
+}
+test('COM refills from its known final-zone body, then reloads and searches on separate turns',()=>{
+ const r=lastAmmo();
+ r('stepCom(a,now)');
+ assert.equal(r('a.inventory.arrows'),4);assert.equal(r('a.equipmentAmmo.weapon'),0);
+ assert.equal(r('body.items.length'),2);assert.equal(r('a.st'),r('st0'));assert.equal(r('a.hp'),r('h0'));
+ assert.equal(r('a.opponent'),null);assert.equal(r('a.searches'),r('search0'));
+ r('stepCom(a,now+3000)');
+ assert.equal(r('a.equipmentAmmo.weapon'),4);assert.equal(r('a.opponent'),null);assert.equal(r('a.searches'),r('search0'));
+ r('stepCom(a,now+6000)');
+ assert.equal(r('a.searches'),r('search0+1'));
+ assert.equal(r('a.opponent?.id'),r('S.id'));
+ assert.equal(r('a.equipmentAmmo.weapon'),4);
+});
+test('known final-zone ammo never opens an unknown, contested, stale or unusable corpse',()=>{
+ for(const extra of [
+  "a.loot=null","body.area='住宅区画'","body.expiresAt=now","S.corpseVisit={id:body.id}",
+  "a.equipmentAmmo.weapon=1","a.inventory.arrows=2","body.items.pop()",
+  "a.bag.push({id:'kit',count:1});syncInventory(a)","a.hp*=.4","a.frozenUntil=now+1000",
+  "a.opponent={id:S.id}","matchClock.blocked.pop()"
+ ]){
+  const r=lastAmmo(extra),before=r('JSON.stringify([a.bag,body.items,a.st,a.hp,a.searches])');
+  assert.equal(r('comTakeKnownFinalAmmo(a,now)'),false,extra);
+  assert.equal(r('JSON.stringify([a.bag,body.items,a.st,a.hp,a.searches])'),before,extra);
+ }
+});
+test('recovery and ready spare stay ahead of final corpse ammunition',()=>{
+ const emergency=lastAmmo("a.hp=Math.floor(a.hp*.3)");
+ emergency('stepCom(a,now)');
+ assert.equal(emergency('a.inventory.arrows'),undefined);
+ assert(emergency('a.hp>h0*.3'));assert.equal(emergency('a.searches'),emergency('search0'));
+ const spare=lastAmmo("a.bag[3]={id:'mighty_bow',count:1,ammo:3};a.masteryAttacks.bow=220;syncInventory(a)");
+ spare('stepCom(a,now)');
+ assert.equal(spare('a.equipment.weapon'),'mighty_bow');
+ assert.equal(spare('a.inventory.arrows'),undefined);
+ assert.equal(spare('a.searches'),spare('search0'));
+});
