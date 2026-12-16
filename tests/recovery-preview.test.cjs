@@ -218,3 +218,49 @@ test('a temporary freeze or cooldown leaves the genuine recovery menu in place a
  assert(run("$('back').classList.contains('on')"));
  assert.equal(run("$('modalBody').innerHTML"),'維持');
 });
+
+function fullGaugeFight(group){
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];S.equipment={};syncInventory();
+ receive('ration',2);receive('drink',2);S.enemy=true;S.enemyKind='bird';S.enemyPlayerId=null;
+ S.hp=maxHp()-${group==='hp'?8:0};S.st=maxSt()-${group==='hp'?0:7};$('restBtn').dataset={};
+ var turnTimers=[],oldHP=S.hp,oldST=S.st,deadline=matchClock.sectionEndsAt;
+ syncMatchClock=()=>renderRecoveryMode();gameSetTimeout=(fn,delay)=>turnTimers.push({fn,delay});renderRecoveryMode();`);
+ return run;
+}
+test('only the item that can restore a non-full gauge uses one tap, exactly one combat action',()=>{
+ for(const [group,item,other,label] of [['hp','ration','drink','HP+8'],['stamina','drink','ration','ST+7']]){
+  const r=fullGaugeFight(group);
+  assert.equal(r('combatRecoveryShortcut?.id'),item);
+  assert.equal(r("$('restBtn').dataset.recoveryMenu"),undefined);
+  assert(r("$('restBtn').innerHTML").includes(label));
+  assert.equal(r('rest()'),true);
+  assert.equal(r(`S.inventory.${item}`),1);assert.equal(r(`S.inventory.${other}`),2);
+  assert.equal(r("S.hp===maxHp()&&S.st===maxSt()"),true);
+  assert.equal(r("$('back').classList.contains('on')"),false);
+  assert.equal(r('S.busy'),true);
+  assert.equal(r('turnTimers.length'),1);assert.equal(r('turnTimers[0].delay'),1000);
+  assert.equal(r('matchClock.sectionEndsAt'),r('deadline'));
+  r('rest()');assert.equal(r(`S.inventory.${item}`),1);
+  r('turnTimers[0].fn()');assert.equal(r('S.busy'),false);
+ }
+});
+test('a cooldown never silently picks another item; stale direct prompts cannot spend',()=>{
+ const r=fullGaugeFight('stamina');
+ r("S.hp=maxHp()-20;S.recoveryReadyAt.hp=gameNow()+2000");
+ assert.equal(r('rest()'),false);
+ assert.equal(r('S.inventory.drink'),2);
+ r('renderRecoveryMode()');assert.equal(r('combatRecoveryShortcut'),null);
+ assert.equal(r("$('restBtn').dataset.recoveryMenu"),'true');
+ assert.equal(r('rest()'),true);
+ assert.match(r("$('modalBody').innerHTML"),/スタミナ回復.*HP回復/s);
+ assert.equal(r('S.inventory.drink'),2);
+ const another=fullGaugeFight('hp');
+ another("receive('fried_garlic',1);renderRecoveryMode()");assert.equal(another('combatRecoveryShortcut'),null);
+ assert.equal(another('rest()'),true);assert.equal(another('S.inventory.ration'),2);
+ const wait=fullGaugeFight('stamina');
+ wait("S.frozenUntil=gameNow()+3000;renderRecoveryMode()");
+ assert.equal(wait('combatRecoveryShortcut?.id'),'drink');assert.equal(wait("$('restBtn').disabled"),true);
+ assert.equal(wait('rest()'),false);assert.equal(wait('S.inventory.drink'),2);
+});
