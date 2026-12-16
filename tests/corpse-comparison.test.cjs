@@ -135,3 +135,27 @@ test('take-and-equip is not offered with a full bag and cannot claim changed or 
  r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);compareCorpseGear(1,token)`);
  assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-loot-equip/);
 });
+
+test('empty equipment slots show one-tap equip beside the unchanged take action',()=>{
+ const r=open(),html=()=>r("$('modalBody').innerHTML");
+ r("S.equipment={};renderCorpse()");
+ assert.match(html(),/data-loot-quick="1"[\s\S]*?data-loot-equip-empty[\s\S]*?equipEmptyCorpseGear\(1,/);
+ assert.equal(r('equipEmptyCorpseGear(1,token)'),true);
+ assert.equal(r('equipEmptyCorpseGear(1,token)'),false);
+ assert.equal(r('S.equipment.weapon'),'handgun');
+ assert.equal(r('S.equipmentAmmo.weapon'),3);
+ assert.equal(r('S.equipmentEffects.weapon.durability'),7);
+ assert.equal(r('body.items.length'),2);
+ assert.equal(r('S.bag.length'),0);
+ assert.equal(r('S.corpseVisit'),null);
+});
+test('occupied, full, stale and out-of-context direct clicks cannot swap or collect loot',()=>{
+ for(const change of ["S.equipment.weapon='practice_bow'","S.bag=['fur','cloth','wire','wood','stone','steak'].map(id=>({id,count:1}));syncInventory()","body.items.shift()","compareCorpseGear(1,token)","S.enemy=true","S.locationVersion++;S.place='海岸区画'"]){
+  const r=open();r("S.equipment={};renderCorpse();"+change);
+  const n=r('body.items.length');
+  assert.equal(!!r('equipEmptyCorpseGear(1,token)'),false,change);
+  assert.equal(r('body.items.length'),n,change);
+  assert.notEqual(r('S.equipment.weapon'),'handgun',change);
+  assert.equal(r('S.inventory.handgun||0'),0,change);
+ }
+});
