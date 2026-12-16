@@ -190,3 +190,27 @@ test('stale, unsafe, already found and non-local source rows never search',()=>{
   assert.equal(r('JSON.stringify([S.place,S.st,S.hp,S.bag,S.matchStats])'),before,patch);
  }
 });
+test('one missing ingredient ready to craft opens its recipe without spending an action',()=>{
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='工業区画';S.bag=[];S.equipment.weapon='wood_hammer';syncInventory();receive('iron',2);
+ selectRegularCraftTab('weapon','hammer');`);
+ const state=()=>r('JSON.stringify([S.hp,S.st,S.bag,S.equipment,S.matchStats])');
+ assert.match(r("$('modalBody').innerHTML"),/data-craft-missing-maker onclick="showMaterialSource\('steel','steel_hammer',true,true\)"/);
+ const before=state();
+ r("showMaterialSource('steel','steel_hammer',true,true)");
+ assert.match(r("$('modalTitle').textContent"),/^🔧 .*の製作$/);
+ assert.match(r("$('modalBody').innerHTML"),/data-request-craft="steel"/);assert.equal(state(),before);
+ r("requestCraft('steel','');returnFromMaterialSource()");
+ assert.equal(r('S.inventory.steel'),1);
+ assert.equal(r('S.equipment.weapon'),'wood_hammer');assert.equal(r('S.matchStats.crafts'),1);
+ assert.match(r("craftRecipeHTML(recipes.find(x=>x.id==='steel_hammer'),'list')"),/data-request-craft="steel_hammer"[^>]*>🔧 装備中の/);
+});
+test('normal sourcing remains available and an unavailable material shortcut safely opens its sources',()=>{
+ const {run:r}=harness();r(`startSelectedCharacter();S.bag=[];S.equipment.weapon='wood_hammer';syncInventory();
+ receive('iron',2);showCraft('weapon','hammer');showMaterialSource('steel','steel_hammer');`);
+ assert.match(r("$('modalTitle').textContent"),/^🔎 .*の入手方法$/);
+ r("returnFromMaterialSource();S.bag=[];syncInventory();showMaterialSource('steel','steel_hammer',true,true)");
+ assert.match(r("$('modalTitle').textContent"),/^🔎 .*の入手方法$/);
+ assert.equal(r('S.matchStats?.crafts||0'),0);
+});
