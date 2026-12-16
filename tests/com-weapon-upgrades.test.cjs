@@ -93,3 +93,31 @@ test('known ammo and an owned usable backup prevent duplicate emergency pickups'
  run("a.bag=[{id:'arrows',count:1}];syncInventory(a)");assert(!run('comWantsReadyFallback(a,entry.id,entry)'));
  run('a.bag=[];a.equipmentAmmo.weapon=1;syncInventory(a)');assert(!run('comWantsReadyFallback(a,entry.id,entry)'));
 });
+
+test('an out-of-ammo COM arms itself before a bigger armor upgrade, still one equip per turn',()=>{
+ const {run}=setup('hayate','azusa_bow');
+ run(`a.st=80;a.equipmentAmmo.weapon=0;
+ var now=Date.now(),armor=Object.keys(EQUIPMENT_DEFS).filter(id=>['body','arm'].includes(equipmentDef(id).slot))
+  .sort((x,y)=>comEquipmentValue(a,y)-comEquipmentValue(a,x))[0],slot=equipmentDef(armor).slot;
+ var armorEntry={id:armor,count:1},spare={id:'practice_bow',count:1,ammo:7};
+ a.bag=[armorEntry,spare];syncInventory(a);`);
+ assert(run('comEquipmentValue(a,armor)>comWeaponSwapGain(a,spare)'));
+ run('stepCom(a,now)');
+ assert.equal(run('a.equipment.weapon'),'practice_bow');assert.equal(run('a.equipmentAmmo.weapon'),7);
+ assert.equal(run('a.equipment[slot]??null'),null);
+ assert.equal(run('a.st'),80);
+ assert.equal(run("a.bag.find(x=>x.id==='azusa_bow').ammo"),0);
+ run('stepCom(a,now+1500)');
+ assert.equal(run('a.equipment[slot]'),run('armor'));assert.equal(run('a.equipmentAmmo.weapon'),7);
+});
+test('normal armor ordering is unchanged if reload is possible or the spare is also empty',()=>{
+ for(const how of ['loose','loaded','drySpare']){
+  const {run}=setup('hayate','azusa_bow');
+  run(`var armor=Object.keys(EQUIPMENT_DEFS).filter(id=>['body','arm'].includes(equipmentDef(id).slot))
+   .sort((x,y)=>comEquipmentValue(a,y)-comEquipmentValue(a,x))[0],slot=equipmentDef(armor).slot;
+   a.equipmentAmmo.weapon=${how==='loaded'?3:0};
+   a.bag=[{id:armor,count:1},{id:'practice_bow',count:1,ammo:${how==='drySpare'?0:7}}${how==='loose'?",{id:'arrows',count:4}":""}];syncInventory(a);
+  `);
+  assert(run('comEquipBetter(a,Date.now())'));assert.equal(run('a.equipment.weapon'),'azusa_bow');assert.equal(run('a.equipment[slot]'),run('armor'));
+ }
+});
