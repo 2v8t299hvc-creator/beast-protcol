@@ -65,3 +65,19 @@ test('the unfiltered pinned-goal map can search a useful current area without ex
   assert(q(`S.st===20&&!$('modalBody').innerHTML.includes('data-map-search-current')`),block);
  }
 });
+
+test('urgent map refresh preserves expanded guide, scrolling and the same viable control',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=3;matchClock.sectionEndsAt=gameNow()+40000;
+ S.place='森林区画';setCraftTarget('medical_stone');showMap(false);
+ var oldGuide={open:true},newGuide={open:false},box={scrollTop:112},oldCard={dataset:{mapIndex:'5'}},newCard={disabled:false},focuses=[];
+ var selectBody=$('modalBody'),phase=0;
+ document.activeElement=oldCard;
+ selectBody.querySelector=sel=>sel==='.bp-map-guidance'?(phase?newGuide:oldGuide):sel==='[data-map-index="5"]'?(phase?newCard:oldCard):null;
+ document.querySelector=sel=>sel==='.modal'?box:null;
+ newCard.focus=opts=>focuses.push(['card',opts.preventScroll]);$('modalCloseBtn').focus=opts=>focuses.push(['close',opts.preventScroll]);
+ var renderMapOriginal=showMap;showMap=(sync)=>{if(sync!==false)throw Error('must not advance clock');renderMapOriginal(sync);phase=1;box.scrollTop=0;};refreshOpenMap();`);
+ assert(run(`newGuide.open&&box.scrollTop===112&&JSON.stringify(focuses)==='[["card",true]]'`));
+ run(`phase=0;newGuide.open=false;newCard.disabled=true;refreshOpenMap();`);
+ assert(run(`newGuide.open&&box.scrollTop===112&&JSON.stringify(focuses)==='[["card",true],["close",true]]'`));
+});
