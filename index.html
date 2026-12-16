@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.213"><title>BEAST PROTOCOL | 試作 v1.213</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.214"><title>BEAST PROTOCOL | 試作 v1.214</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -8382,7 +8382,8 @@ function returnFromBagComparison(){
     (S.locationVersion||0)!==ctx.visit||S.pendingFound||S.corpseVisit!==ctx.corpse)return false;
  const index=S.bag.indexOf(ctx.entry);
  showBag(ctx.gearFirst);
- const sameSlot=index>=0?document.querySelector('[data-bag-stack="'+index+'"] [data-bag-compare-return]'):null;
+ const selector=ctx.kind==='craft'?'[data-bag-craft]':'[data-bag-compare-return]';
+ const sameSlot=index>=0?document.querySelector('[data-bag-stack="'+index+'"] '+selector):null;
  if(sameSlot){sameSlot.scrollIntoView?.({block:'nearest',inline:'nearest'});sameSlot.focus?.({preventScroll:true});}
  return true;
 }
@@ -8421,7 +8422,17 @@ function equipCraftedGear(ticket){
  const index=S.bag.indexOf(offer.entry);if(index<0)return;
  equip(offer.entry.id,index,()=>craftedEquipOffer===offer&&S.bag[index]===offer.entry);
 }
-function showRecipesFor(id,equipmentOnly=false,craftedEntry=null){
+function bagCraftShortcutAvailable(id){
+ return !S.pendingFound&&!S.corpseVisit&&!S.enemy&&S.place!=='待機所'&&!equipmentDef(id)&&!RECOVERY_ITEMS[id]&&!AMMO_LIMITS[id]&&recipes.some(r=>Object.hasOwn(r.need,id));
+}
+function showBagCraft(index,expected,gearFirst=false){
+ const entry=S.bag[index];
+ if(entry?.id!==expected||!bagCraftShortcutAvailable(expected)||S.busy||
+    !$('back').classList.contains('on')||!$('modalTitle').textContent.startsWith('🎒 所持品 '))return false;
+ const origin={kind:'craft',entry,owner:S,place:S.place,visit:S.locationVersion||0,corpse:S.corpseVisit,gearFirst};
+ showRecipesFor(expected,false,null,origin);return true;
+}
+function showRecipesFor(id,equipmentOnly=false,craftedEntry=null,bagOrigin=null){
  const list=recipes.filter(r=>Object.hasOwn(r.need,id)&&(!equipmentOnly||equipmentDef(r.id))).sort(compareCraftRecipes);
  const offer=makeCraftEquipOffer(craftedEntry),receipt=craftEquipReceipt(offer);
  const cards=list.map(r=>craftRecipeHTML(r,'list')).join('')||'<p>製作先はありません</p>';
@@ -8429,6 +8440,10 @@ function showRecipesFor(id,equipmentOnly=false,craftedEntry=null){
  modal('🔧 '+names[id]+'から製作',body);
  derivedRecipeSource=id;derivedRecipeEquipmentOnly=equipmentOnly;
  $('gearBagHeaderReturn').hidden=!equipmentOnly||!!S.corpseVisit||!!S.pendingFound;
+ if(bagOrigin?.owner===S&&bagOrigin.place===S.place&&bagOrigin.visit===(S.locationVersion||0)&&!S.corpseVisit&&!S.pendingFound){
+  bagComparisonReturn={...bagOrigin,title:$('modalTitle').textContent};
+  $('bagCompareHeaderReturn').hidden=false;
+ }
  craftedEquipOffer=offer;
  if(offer){const view=document.querySelector('.modal');if(view)view.scrollTop=0;}
 }
@@ -8487,10 +8502,11 @@ function showBag(gearFirst=false){
   const equipButton=def?`<button data-bag-equip onclick="equip('${k}',${i})">装備</button>`:'';
   const compare=def?`<button data-bag-compare-return ${def.slot==='weapon'?'data-weapon-compare':'data-armor-compare'} onclick="showItemStack(${i},${gearFirst?'\'gear\'':'true'})">比較</button>`:'';
   const drop=`<button class="dropbtn" data-bag-drop aria-label="${label}を${here?'廃棄':'足元に置く'}" onclick="discardStack(${i})">${here?'廃棄':'置く'}</button>`;
+  const material=bagCraftShortcutAvailable(k)?`<button data-bag-craft type="button" aria-label="${label}から作れるレシピ" onclick="showBagCraft(${i},'${k}',${gearFirst})">製作</button>`:'';
   const condition=[ammoLabel(k,stack.ammo),weaponDurabilityLabel(k,stack.effects)].filter(Boolean).join(' ');
   return `<div class="slot bp-bag-slot" data-bag-stack="${i}"><div class="bp-bag-line"><strong>${label}</strong><small>${v}/${stackLimit(k)}</small></div>
    ${condition?'<small class="bp-bag-condition">'+escapeCorpseText(condition)+'</small>':''}
-   <div class="bp-bag-actions">${use}${equipButton}${compare}${drop}</div></div>`;
+   <div class="bp-bag-actions">${use}${equipButton}${compare}${material}${drop}</div></div>`;
  });
  while(slots.length<BAG_SLOTS)slots.push('<div class="slot empty bp-bag-slot">空き枠</div>');
  modal('🎒 所持品 '+occupied()+'/'+BAG_SLOTS+'枠','<div class="bp-bag-layout">'+
@@ -8855,13 +8871,14 @@ function craft(id,category){
  if(!allowMatchAction())return;
  if(S.busy||S.pendingFound)return toast('ほかの行動中です');
  const r=recipes.find(x=>x.id===id);if(!r)return;const readiness=craftReadiness(r);if(readiness!=='ready')return toast(readiness==='capacity'?'完成品の全量がバッグに入らない':'素材が不足しています');
+ const bagOrigin=bagComparisonReturn?.kind==='craft'?bagComparisonReturn:null;
  const source=derivedRecipeSource,fromEquipment=derivedRecipeEquipmentOnly,related=craftOrigin&&document.querySelector('#modalBody [data-related-source]'),regular=$('modalTitle').textContent==='🔧 製作',target=craftTargetView,craftXp=craftExperience(S,r);if(!craftActor(S,r))return toast('完成品が全量入らない');
  // Gear stacks have size one, so the final matching entry is the new result,
  // even if a worn or already-carried copy was used or another copy remains.
  const result=(source||related||regular||target)&&equipmentDef(id)?S.bag.findLast(entry=>entry.id===id):null;
  addLog(r.name+'を製作した！ (+'+craftXp+'XP)');toast('🔧 '+r.name+'完成！');refresh();
  if($('back').classList.contains('on')&&$('modalTitle').textContent.includes('製作')){
-  if(result&&target&&craftTargetView&&S.bag.includes(result))showCraftTarget(result);else if(result&&source&&derivedRecipeSource===source&&S.bag.includes(result))showRecipesFor(source,fromEquipment,result);else if(result&&related&&S.bag.includes(result))focusRelatedRecipe(related.dataset.relatedSource,result);else if(result&&regular&&$('modalTitle').textContent==='🔧 製作'&&S.bag.includes(result))showCraft(r.category,recipeSubcategory(r),result);else refreshCraftCards();
+  if(result&&target&&craftTargetView&&S.bag.includes(result))showCraftTarget(result);else if(result&&source&&derivedRecipeSource===source&&S.bag.includes(result))showRecipesFor(source,fromEquipment,result,bagOrigin);else if(result&&related&&S.bag.includes(result))focusRelatedRecipe(related.dataset.relatedSource,result);else if(result&&regular&&$('modalTitle').textContent==='🔧 製作'&&S.bag.includes(result))showCraft(r.category,recipeSubcategory(r),result);else refreshCraftCards();
  }
 }
 
