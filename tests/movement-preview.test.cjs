@@ -143,7 +143,7 @@ test('map prioritizes actual next-open destinations only in the current closing 
  assert(run(`JSON.stringify(order())!==original&&new Set(order()).size===18&&S.st===50&&S.hp===100&&S.place==='山岳区画'`));
  run(`setCraftTarget('medical_stone');openCraftTargetMap();chooseMapMaterial('cell')`);
  assert.doesNotMatch(run('html()'),/mapExitHeading/);
- assert(run(`JSON.stringify(order())===original&&$('mapCraftHeaderReturn').hidden===false`));
+ assert(run(`new Set(order()).size===18&&$('mapCraftHeaderReturn').hidden===false`));
  run(`closeModal();matchClock.ended=true;showMap(false)`);
  assert.doesNotMatch(run('html()'),/mapExitHeading/);
  assert(run(`JSON.stringify(order())===original`));

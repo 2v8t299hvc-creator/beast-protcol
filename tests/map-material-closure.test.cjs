@@ -87,3 +87,21 @@ test('a closing source cannot be revealed from a different modal or after the ma
  r(`matchClock.ended=false;closeModal();`);
  assert.equal(r(`revealClosingMaterialAreas()`),false);
 });
+
+test('actual focused sources are first in the same grid without duplicates and never depend on live stock',()=>{
+ const r=setup();
+ r(`S.place=Object.keys(regionStock).find(a=>!sources.includes(a));var recent=sources[0];var closing=sources.at(-1);
+ matchClock.blocked=sources.slice(1,-1);matchClock.nextBlocked=[closing];showMap(false);
+ var h=()=>$('modalBody').innerHTML,ordered=()=>[...h().matchAll(/data-map-index="(\\d+)"/g)].map(m=>Object.keys(regionStock)[+m[1]]);
+ var previous=JSON.stringify(ordered()),state0=JSON.stringify([S.place,S.hp,S.st,S.bag,S.craftTarget]);chooseMapMaterial('cell');`);
+ assert.equal(r('ordered()[0]'),r('recent'));
+ assert(r('ordered().length===18&&new Set(ordered()).size===18&&ordered()[0]!==closing'));
+ r(`var before=h();for(const obj of Object.values(regionObjects).flat())obj.taken=true;showMap(false)`);
+ assert(r('h()===before&&JSON.stringify([S.place,S.hp,S.st,S.bag,S.craftTarget])===state0'));
+ r(`observedDryAreas.add(recent);showMap(false);`);
+ assert(r('JSON.stringify(ordered())===previous&&h().includes("source-spent")'));
+ r(`observedDryAreas.clear();showMap(false);toggleMapNextOpen();`);
+ assert(r('ordered()[0]===recent&&!ordered().includes(closing)&&ordered().includes(S.place)'));
+ r(`chooseMapMaterial("");toggleMapNextOpen();`);
+ assert(r('JSON.stringify(ordered())===previous'));
+});
