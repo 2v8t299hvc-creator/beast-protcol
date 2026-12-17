@@ -427,3 +427,22 @@ test('a risky emergency spare is rejected from a multi-hit fight based on visibl
  assert.equal(old('a.equipment.weapon'),'golden_axe');
  assert.equal(next('a.equipment.weapon'),'steel_hammer');
 });
+
+test('one loaded round that cannot finish a known drone is preserved when a carried spare can safely finish',()=>{
+ const r=knownDroneSpareScene(),old=knownDroneSpareScene('ready',true);
+ for(const q of [r,old])q("a.equipmentAmmo.weapon=1;d.hp=120;a.masteryAttacks.gun=0;var totals=[a.hp,a.st,d.hp].join();");
+ assert(r("evaluateCombat(a,d,now,'drone').ammoShort"));
+ assert(r("!comCertainKnownDroneFinish(a,d,now)"));
+ for(const q of [r,old])q("comFight(a,now)");
+ assert.equal(old('a.equipment.weapon'),'practice_gun');
+ assert(r("a.equipment.weapon==='super_wild_hammer'&&a.bag.find(x=>x.id==='practice_gun').ammo===1&&a.lastDecision.reason.startsWith('残弾では倒し切れない')"));
+ assert(r("[a.hp,a.st,d.hp].join()===totals"));
+ r("comFight(a,now+3000)");
+ assert(r("!a.enemy&&d.hp===0&&a.matchStats.guardedAttacks===1&&a.loot"));
+});
+test('the partly loaded shortcut does not override an adequate shot, reload, or serious injury',()=>{
+ for(const patch of ["d.hp=1","receive('bullets',8,null,a)","a.hp=12","a.damageNotice={at:now,area:a.place}"]){
+  const r=knownDroneSpareScene();r("a.equipmentAmmo.weapon=1;"+patch+";handleComCombatDecision(a,d,now,'drone')");
+  assert.equal(r('a.equipment.weapon'),'practice_gun',patch);
+ }
+});
