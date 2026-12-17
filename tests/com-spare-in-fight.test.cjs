@@ -592,3 +592,27 @@ test('unarmed COM spends a separate swap turn before a long known drone fight, t
   assert.equal(q('a.equipment.weapon'),undefined,mod);
  }
 });
+
+test('a known drawn-out drone fight uses a durable ready spare rather than risk a worn weapon',()=>{
+ const setup=`a.equipment.weapon='practice_sword';a.equipmentAmmo={};
+ a.equipmentEffects.weapon={id:'practice_sword',durability:1,wearAttacks:135};
+ a.masteryAttacks.slash=0;a.bag[1]={id:"steel_hammer",count:1,effects:{id:"steel_hammer",bonusAttack:60}};
+ d.hp=110;syncInventory(a);var first=[a.hp,a.st,d.hp,a.matchStats.droneAttacks||0,a.matchStats.recoveryItems||0].join();`;
+ const r=knownDroneSpareScene(),old=knownDroneSpareScene('ready',true);
+ for(const q of [r,old])q(setup);
+ assert(r("evaluateCombat(a,d,now,'drone').action==='attack'&&evaluateCombat(a,d,now,'drone').turns>=3"));
+ for(const q of [r,old])q('comFight(a,now)');
+ assert.equal(old('a.equipment.weapon'),'practice_sword');
+ assert(old('a.hp<200&&d.hp<110'));
+ assert(r("a.equipment.weapon==='steel_hammer'&&a.lastDecision.action==='swap'&&a.enemy.generation===3"));
+ assert.equal(r('[a.hp,a.st,d.hp,a.matchStats.droneAttacks||0,a.matchStats.recoveryItems||0].join()'),r('first'));
+ assert(r("a.bag.some(x=>x.id==='practice_sword'&&x.effects.durability===1&&x.effects.wearAttacks===135)"));
+ r('comFight(a,now+3000)');
+ assert(r("d.hp===0&&a.loot&&a.matchStats.guardedAttacks===1&&a.hp===200"));
+ for(const patch of ['a.equipmentEffects.weapon.durability=2','a.equipmentEffects.weapon.wearAttacks=1',
+  'a.bag[1].effects.durability=1','a.damageNotice={at:now,area:a.place}','a.frozenUntil=now+10000',
+  'a.enemy.generation=2','d.hp=1','d.hp=1000','a.hp=120']){
+  const q=knownDroneSpareScene();q(setup+patch+";syncInventory(a);handleComCombatDecision(a,d,now,'drone')");
+  assert.equal(q('a.equipment.weapon'),'practice_sword',patch);
+ }
+});
