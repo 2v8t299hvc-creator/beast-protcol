@@ -353,3 +353,37 @@ test('under fire and locked, still use one drink if a breath will not cover the 
     var first=comLeaveUnderFire(a,plan,now);`);
  assert(r('leadCost>restRecoveryRate(a)&&first&&a.place===from&&!a.matchStats.moves&&a.matchStats.recoveryItems===1&&!a.inventory.drink'));
 });
+
+test('COM anticipates losing the breeze discount while waiting to leave a closing area',()=>{
+ for(const phase of ['expires','still active','deadline','can move now']){
+  const r=setup();
+  r(`a.character='hayate';a.hp=2;a.st=3;a.bodyInjuries={leg:{at:now,sourceId:'QA'}};
+   a.breezeStacks=2;a.breezeUntil=now+${phase==='still active'?8000:1800};a.moveDecisionReadyAt=now+${phase==='can move now'?0:3500};
+   matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+${phase==='deadline'?3500:9000};
+   receive('drink',1,null,a);var from=a.place,dep=now+3500,need=movementStaminaCost(a,dep);
+   var immediatelySafe=a.hp>movementCostBreakdown(a,now).hpCost;
+   var actual=comMove(a,now,'退避',plan,true);
+   var prep=!actual&&comPrepareClosureEscape(a,now);`);
+  assert(r('immediatelySafe'),phase);
+  if(phase==='expires'){
+   assert(r('prep&&a.place===from&&a.hp===2&&a.st>=need&&a.inventory.drink===1&&!a.matchStats.recoveryItems&&!a.matchStats.moves'));
+   r("comMove(a,dep,'退避',plan,true)");
+   assert(r('a.place!==from&&a.hp===2&&a.matchStats.moves===1&&a.inventory.drink===1'));
+  }else{
+   assert(!r('prep'),phase);
+   assert.equal(r('actual'),phase==='can move now',phase);
+   assert.equal(r('a.inventory.drink'),1,phase);
+  }
+ }
+});
+test('if one breath is not enough for a forced wait, COM takes one recovery and leaves later',()=>{
+ const r=setup();
+ r(`a.character='hayate';a.hp=2;a.st=0;a.bodyInjuries={leg:{at:now,sourceId:'QA'}};a.breezeStacks=2;a.breezeUntil=now+1800;
+   a.moveDecisionReadyAt=now+3500;matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+9000;
+   receive('drink',1,null,a);var from=a.place;
+   var oldRest=restRecoveryRate;restRecoveryRate=()=>1;
+   var prep=comPrepareClosureEscape(a,now);restRecoveryRate=oldRest;`);
+ assert(r('prep&&a.place===from&&a.hp===2&&!a.inventory.drink&&a.matchStats.recoveryItems===1&&!a.matchStats.moves'));
+ r("comMove(a,now+3500,'退避',plan,true)");
+ assert(r('a.place!==from&&a.hp===2&&a.matchStats.recoveryItems===1&&a.matchStats.moves===1'));
+});
