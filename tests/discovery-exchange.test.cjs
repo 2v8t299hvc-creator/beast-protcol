@@ -155,3 +155,25 @@ test('exchange return focuses the current direct acquisition control if the bag 
  assert.equal(r('S.pendingFound===bow&&S.discoveryQueue[0]===stone'),true);
  assert.equal(r('returnFromDiscoveryExchange(resume)'),false);
 });
+
+test('a found item can fill an empty equipment slot with one tap and no second search',()=>{
+ const r=foundGear();r('S.equipment.weapon=null;showDiscovery(); bow.uid="test-bow";regionObjects[S.place].push(bow);var start=[S.st,S.hp,S.ticks].join();');
+ assert.match(r("$('modalBody').innerHTML"),/data-discovery-equip-empty[^>]*>装備/);
+ assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-discovery-compare=/);
+ assert.equal(r('equipEmptyDiscoveryGear(tok)'),true);
+ assert.equal(r('S.equipment.weapon'), 'strong_bow');
+ assert.equal(r('S.equipmentAmmo.weapon'),3);
+ assert.equal(r('S.equipmentEffects.weapon.durability'),7);
+ assert.equal(r('S.inventory.strong_bow||0'),0);
+ assert.equal(r('bow.taken&&S.pendingFound===stone&&S.discoveryQueue.length===0'),true);
+ assert.equal(r('[S.st,S.hp,S.ticks].join()'),r('start'));
+ assert.equal(r('equipEmptyDiscoveryGear(tok)'),false);
+});
+test('direct discovery equip never replaces newly worn gear or bypasses capacity, combat or an old modal',()=>{
+ for(const mutation of ["S.equipment.weapon='practice_bow'", "S.enemy=true", "S.busy=true",
+  "S.bag=Array.from({length:6},()=>({id:'cloth',count:10}));syncInventory()", "$('back').classList.remove('on')"]){
+  const r=foundGear();r('S.equipment.weapon=null;showDiscovery();'+mutation+';var prev=snap();');
+  assert.equal(r('equipEmptyDiscoveryGear(tok)'),false);
+  assert.equal(r('snap()'),r('prev'));assert.equal(r('S.pendingFound===bow&&!bow.taken'),true);
+ }
+});
