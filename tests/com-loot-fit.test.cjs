@@ -279,3 +279,44 @@ test('field COM leaves a reliable bow alone and does not force an empty or incom
   assert.equal(r('a.equipment.weapon'),'azusa_bow');
  }
 });
+
+function emptyWeaponLoot(extra=''){
+ const r=scene();
+ r(`a.character='hayate';a.preferredWeaponType='bow';a.equipment.weapon=null;delete a.equipmentAmmo.weapon;
+ a.masteryAttacks.bow=180;var weak={id:'practice_bow',count:1,ammo:3,effects:{durability:8,wearAttacks:30}},
+ ideal={id:'mighty_bow',count:1,ammo:4,effects:{durability:10,wearAttacks:12}};
+ body.items=[{id:'dragon_scale',count:1},weak,ideal];${extra}
+ var before=JSON.stringify([a.hp,a.st,a.bag,a.place,a.searches,regionObjects[p].length]);`);
+ return r;
+}
+test('unarmed full-bag COM can equip the best ready compatible observed loot without discarding its build',()=>{
+ for(const order of ['', 'body.items.reverse();']){
+  const r=emptyWeaponLoot(order);
+  assert(r("comWants(a,ideal.id,plan,ideal)&&comWeaponValue(a,ideal.id,ideal.effects)>comWeaponValue(a,weak.id,weak.effects)"));
+  assert.equal(r('comLoot(a,now,plan)'),true);
+  assert.equal(r('a.equipment.weapon'),'mighty_bow');
+  assert.equal(r('a.equipmentAmmo.weapon'),4);
+  assert.equal(r('a.equipmentEffects.weapon.durability'),10);
+  assert.equal(r('a.equipmentEffects.weapon.wearAttacks'),12);
+  assert(r('body.items.includes(weak)&&!body.items.includes(ideal)&&body.items.length===2'));
+  assert.equal(r('JSON.stringify([a.hp,a.st,a.bag,a.place,a.searches,regionObjects[p].length])'),r('before'));
+  assert.equal(r('a.matchEvents.filter(x=>x.type==="equip").length'),1);
+  assert.equal(r('comLoot(a,now+1200,plan)'),false);
+ }
+});
+test('full-bag direct weapon recovery does not preempt fitting supplies, an owned working weapon, or live danger',()=>{
+ const fitting=emptyWeaponLoot("body.items.push({id:'ration',count:1})");
+ assert(fitting('comLoot(a,now,plan)'));assert.equal(fitting('a.equipment.weapon'),null);assert.equal(fitting('a.inventory.ration'),2);
+ for(const edit of [
+  "a.equipment.weapon='azusa_bow'","S.corpseVisit={id:body.id}","a.opponent={id:S.id}","a.enemy={kind:'dog',generation:1}",
+  "a.damageNotice={at:now,area:a.place}","body.expiresAt=now-1","weak.ammo=ideal.ammo=0",
+  "weak.effects={durability:1,wearAttacks:160};ideal.effects={durability:0,wearAttacks:160}",
+  "body.items[1].count=body.items[2].count=2","plan.needed[weak.id]=plan.needed[ideal.id]=1",
+  "a.bag[0]={...weak};syncInventory(a);plan.needed[weak.id]=1",
+  "a.character='nox';a.preferredWeaponType='gun'"
+ ]){
+  const r=emptyWeaponLoot(edit);r('var worn=a.equipment.weapon;comLoot(a,now,plan)');
+  assert.equal(r('a.equipment.weapon'),r('worn'),edit);
+  assert.equal(r('(a.matchEvents||[]).filter(x=>x.type==="equip").length'),0,edit);
+ }
+});
