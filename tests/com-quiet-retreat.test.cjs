@@ -387,3 +387,28 @@ test('if one breath is not enough for a forced wait, COM takes one recovery and 
  r("comMove(a,now+3500,'退避',plan,true)");
  assert(r('a.place!==from&&a.hp===2&&a.matchStats.recoveryItems===1&&a.matchStats.moves===1'));
 });
+
+test('a trapped COM uses the smallest heal that survives an observed hit instead of a ration that cannot',()=>{
+ for(const [mode,patch,expected] of [
+  ['locked','a.biteUntil=now+5000','steak'],
+  ['no exit','matchClock.blocked=Object.keys(regionStock).filter(x=>x!==room)','steak'],
+  ['can leave','','move'],
+  ['stale','a.damageNotice.at=now-8001','ration'],
+  ['none suffice','a.biteUntil=now+5000;a.observedOpponents[S.id].damage=180','ration'],
+  ['small suffices','a.biteUntil=now+5000;a.observedOpponents[S.id].damage=125','ration']
+ ]){
+  const r=healEscapeScene(`a.hp=actorMax(a,'hp')-40;receive('steak',1,null,a);
+   a.observedOpponents[S.id].damage=145;`+patch);
+  assert.equal(r('heal.id'),'ration',mode);
+  r("var ok=handleComCombatDecision(a,S,now,'player')");
+  assert(r('ok&&S.hp===enemyHP&&!(a.matchStats.pvpAttacks||0)'),mode);
+  if(expected==='move'){
+   assert(r('a.place!==room&&a.hp===baseHp&&a.matchStats.moves===1&&!(a.matchStats.recoveryItems||0)&&a.inventory.steak===1&&a.inventory.ration===2'),mode);
+  }else{
+   assert(r('a.place===room&&a.st===baseSt&&a.matchStats.recoveryItems===1&&!(a.matchStats.moves||0)&&!(a.matchStats.retreats||0)'),mode);
+   assert.equal(r('a.inventory.steak||0'),expected==='steak'?0:1,mode);
+   assert.equal(r('a.inventory.ration||0'),expected==='steak'?2:1,mode);
+   assert.equal(r('a.hp'),r(expected==='steak'?"actorMax(a,'hp')":'baseHp+20'),mode);
+  }
+ }
+});
