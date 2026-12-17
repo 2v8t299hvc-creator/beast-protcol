@@ -431,3 +431,29 @@ test('three ready carried options stay compact and a stale direct action does no
  assert.equal(r('S.inventory.boots'),1);
  assert.equal(r('S.matchStats?.crafts||0'),0);
 });
+
+function craftedGoalFixture(){
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.competitive=false;matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;matchClock.blocked=[];matchClock.nextBlocked=[];
+   S.place='工業区画';S.busy=false;S.enemy=false;S.equipment.weapon='practice_hammer';S.bag=[{id:'wood_hammer',count:1},{id:'steel',count:1}];syncInventory();
+   setCraftTarget('keraunos_hammer');requestCraft('steel_hammer','');
+   var receipt=craftedEquipOffer,craftCount=S.matchStats.crafts;`);
+ assert(r('receipt&&receipt.entry.id==="steel_hammer"&&S.craftTarget==="keraunos_hammer"&&S.equipment.weapon==="practice_hammer"'));
+ return r;
+}
+test('a real intermediate weapon craft keeps its one-tap equip receipt after a render and a closure announcement',()=>{
+ const r=craftedGoalFixture();
+ assert.equal(r('craftCount'),1);
+ r("renderCraftTarget();matchClock.nextBlocked=['海岸区画'];renderCraftTarget();");
+ assert(r("craftedEquipOffer===receipt"));
+ assert.match(r("$('craftTargetContent').innerHTML"),/data-craft-equip/);
+ r('equipCraftedGear(receipt.ticket)');
+ assert(r('S.equipment.weapon==="steel_hammer"&&S.inventory.practice_hammer===1&&!S.inventory.steel_hammer&&S.matchStats.crafts===craftCount'));
+});
+test('an expired receipt cannot equip a same-name replacement or survive moving to another area',()=>{
+ for(const mutate of ["S.bag=S.bag.map(x=>({...x}));syncInventory()","S.actionToken=(S.actionToken||0)+1","S.place='森林区画'","S.craftTarget='bone_crusher'","S.locationVersion=(S.locationVersion||0)+1"]){
+  const r=craftedGoalFixture();
+  r(mutate+";renderCraftTarget();equipCraftedGear(receipt.ticket);");
+  assert(r('S.equipment.weapon==="practice_hammer"&&S.inventory.steel_hammer===1&&S.matchStats.crafts===craftCount'),mutate);
+ }
+});
