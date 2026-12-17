@@ -298,3 +298,26 @@ test('equipment only lays out occupied gear cards; empty slot names stay availab
  assert.match(body(),/data-empty-equipment><summary>空き枠 5/);
  assert.doesNotMatch(unfolded(body()),/未装備/);
 });
+
+test('a uniquely ready worn upgrade is crafted from the equipment overview in exactly one paid action',()=>{
+ const {run:r}=harness();r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='工業区画';S.equipment={weapon:'wood_hammer'};S.bag=[{id:'steel',count:1}];syncInventory();showEquipment();`);
+ assert.match(r("$('modalBody').innerHTML"),/data-equip-direct-craft="weapon"[^>]*装備中の[^"]+を使って[^"]+を製作/);
+ assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer')"),true);
+ assert.equal(r('S.matchStats.crafts'),1);
+ assert.equal(r('S.inventory.steel_hammer'),1);
+ assert.equal(r('S.inventory.steel||0'),0);
+ assert.equal(r('!!S.equipment.weapon'),false);
+ assert.match(r("$('modalBody').innerHTML"),/data-craft-equip/);
+ assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer')"),false);
+ assert.equal(r('S.matchStats.crafts'),1);
+});
+test('a ready-looking upgrade cannot consume changed ingredients, bag copies, or other worn gear silently',()=>{
+ for(const patch of ["S.bag=[];syncInventory()","receive('wood_hammer',1)","S.enemy=true","closeModal()","S.equipment.weapon='wood_sword'"]){
+  const {run:r}=harness();r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+  S.place='工業区画';S.bag=[{id:'steel',count:1}];S.equipment={weapon:'wood_hammer'};syncInventory();showEquipment();`+patch);
+  const before=r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])');
+  assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer')"),false,patch);
+  assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])'),before);
+ }
+});
