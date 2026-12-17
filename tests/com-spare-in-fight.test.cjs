@@ -616,3 +616,19 @@ test('a known drawn-out drone fight uses a durable ready spare rather than risk 
   assert.equal(q('a.equipment.weapon'),'practice_sword',patch);
  }
 });
+
+test('a pinned COM can finish with a guarded ordinary hit rather than spend a lethal turn on healing',()=>{
+ for(const [mode,patch] of [['qualified',''],['can move','a.biteUntil=0'],['other pressure','a.damageNotice.at=now-1'],
+  ['last stand','S.equipment.accessory=Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(id=>EQUIPMENT_SPECIAL_EFFECTS[id].deadlyBalance)'],
+  ['too strong','S.hp=120'],['heal enough','a.hp=90'],['not lethal','a.hp=130']]){
+  const r=finishing();
+  r(`a.masteryAttacks.hammer=275;a.hp=5;a.biteUntil=now+5000;
+   a.damageNotice={area:a.place,at:now};
+   a.observedOpponents={[S.id]:{at:now,weapon:S.equipment.weapon,level:S.level,defense:totalStat("defense",a,now),body:a.equipment.body,head:a.equipment.head,damage:100}};
+   `+patch);
+  assert.equal(r('comSafePvpFinish(a,S,now)'),mode==='qualified',mode);
+  if(mode!=='qualified')continue;
+  r('var priorSt=a.st,priorHp=a.hp,origin=a.place;comFightOpponent(a,now)');
+  assert(r('S.hp===0&&a.hp===priorHp&&a.place===origin&&a.inventory.ration===n&&a.characterSkillReadyAt===oldSkill&&a.matchStats.guardedAttacks===1&&!(a.matchStats.recoveryItems||0)'));
+ }
+});
