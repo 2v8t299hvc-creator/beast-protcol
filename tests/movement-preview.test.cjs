@@ -187,3 +187,28 @@ test('a lethal cost is visible on the enabled destination itself, and normal mov
  run("move('海岸区画');");
  assert.equal(run("S.hp===4&&S.st===0&&S.place==='海岸区画'"),true);
 });
+
+test('preparing the chosen map move returns to its exact card without a second action or changing location',()=>{
+ for(const wait of [false,true]){
+  const r=recoveryMoveScene();
+  r(`var seen=[],fixtureCard={disabled:false,scrollIntoView(){seen.push('scroll')},focus(){seen.push('focus')}};
+   $('modalBody').querySelector=sel=>{seen.push(sel);return fixtureCard;};
+   var token=moveRecoveryPrompt.token,from=S.place,at=Object.keys(regionStock).indexOf('海岸区画');`);
+  if(wait)r('startMoveRest(token)');
+  else r('useMoveRecovery(token,0)');
+  assert.equal(r('S.place===from'),true);
+  assert.deepEqual(JSON.parse(r('JSON.stringify(seen)')),[`[data-map-index="${r('at')}"]`,'scroll','focus']);
+  assert.equal(r('S.inventory.drink'),wait?2:1);
+ }
+});
+test('returning to the map does not focus or scroll to a closed, disabled, hidden, or stale combat card',()=>{
+ const r=recoveryMoveScene();
+ r(`var called=0,spy={disabled:true,scrollIntoView(){called++},focus(){called++}};
+   $('modalBody').querySelector=()=>spy;
+   returnToMoveCard('海岸区画');spy=null;returnToMoveCard('海岸区画');`);
+ assert.equal(r('called'),0);
+ r(`$('modalBody').querySelector=()=>({scrollIntoView(){called++},focus(){called++}});
+  matchClock.blocked.push('海岸区画');returnToMoveCard('海岸区画');
+  matchClock.blocked=[];returnToMoveCard('海岸区画','stale-pvp-contact');`);
+ assert.equal(r('called'),0);
+});
