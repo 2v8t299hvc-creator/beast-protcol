@@ -333,3 +333,23 @@ test('a locked drone retreat still drinks if catching breath would not cover the
  assert(r('nowCost<=restRecoveryRate(a)&&nextCost>restRecoveryRate(a)'));
  assert(r('a.place===from&&!a.matchStats.moves&&a.matchStats.recoveryItems===1&&!a.inventory.drink'));
 });
+
+test('under fire, an unavoidable short wait can cover the exit with a breath instead of a drink',()=>{
+ for(const lock of ['moveDecisionReadyAt']){
+  const r=setup();
+  r(`a.hp=35;a.st=0;a.${lock}=now+2500;receive('drink',1,null,a);
+    a.damageNotice={area:a.place,at:now};var from=a.place, next=now+3000, cost=movementStaminaCost(a,next);
+    var first=comLeaveUnderFire(a,plan,now);`);
+  assert(r('first&&a.place===from&&a.st===cost&&a.inventory.drink===1&&!a.matchStats.recoveryItems&&!a.matchStats.moves'),lock);
+  r('comLeaveUnderFire(a,plan,next)');
+  assert(r('a.place!==from&&a.hp===35&&a.st===0&&a.inventory.drink===1&&a.matchStats.moves===1&&a.matchStats.retreats===1'),lock);
+ }
+});
+test('under fire and locked, still use one drink if a breath will not cover the true post-breeze move',()=>{
+ const r=setup();
+ r(`a.hp=35;a.st=0;a.moveDecisionReadyAt=now+2500;a.character='hayate';
+    a.bodyInjuries={leg:{at:now,sourceId:'QA'}};a.breezeStacks=2;a.breezeUntil=now+1800;
+    receive('drink',1,null,a);a.damageNotice={area:a.place,at:now};var from=a.place,leadCost=movementStaminaCost(a,now+2500);
+    var first=comLeaveUnderFire(a,plan,now);`);
+ assert(r('leadCost>restRecoveryRate(a)&&first&&a.place===from&&!a.matchStats.moves&&a.matchStats.recoveryItems===1&&!a.inventory.drink'));
+});
