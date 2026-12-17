@@ -488,3 +488,28 @@ test('a finisher, low wear or unsafe spare is not displaced by a premature swap'
   const r=longWornFight(patch);r("handleComCombatDecision(a,S,now,'player')");assert.equal(r('a.equipment.weapon'),'practice_hammer',patch);
  }
 });
+
+function kankanSetupScene(transform){
+ const r=scene(transform);
+ r(`Object.assign(a,{character:'kankan',level:10,st:100,equipment:{weapon:'practice_gauntlet'},equipmentEffects:{},equipmentAmmo:{},masteryAttacks:{fist:150},bag:[{id:'premium_ration',count:3}],recoveryReadyAt:{hp:now+2900},bodyInjuries:{},characterFieldReadyAt:0});
+ a.hp=actorMax(a,'hp');S.level=3;S.hp=174;S.equipment={weapon:'practice_gauntlet'};syncInventory(a);observeOpponent(a,S,now);Math.random=()=>.5;`);
+ return r;
+}
+test('Kankan spends a separate observed PvP action on Burning Spirit: no attack or supply is bundled',()=>{
+ const r=kankanSetupScene();
+ assert.equal(r('comShouldBurnSpirit(a,now,S)'),true);
+ const before=r('JSON.stringify([a.hp,S.hp,a.inventory.premium_ration,matchClock.sectionEndsAt])');
+ r('a.pvpAction={targetId:S.id,dueAt:now};comFightOpponent(a,now)');
+ assert.equal(r('a.burningSpiritPower'),85);assert.equal(r('S.hp'),174);
+ assert.deepEqual(JSON.parse(r('JSON.stringify([a.hp,S.hp,a.inventory.premium_ration,matchClock.sectionEndsAt])')),[129,...JSON.parse(before).slice(1)]);
+ assert.deepEqual(JSON.parse(r('JSON.stringify(a.matchEvents.slice(-1).map(x=>x.type))')),['fieldSkill']);
+ // With the next scheduled action ready and healing not yet available,
+ // the boosted strike can happen, but only now.
+ r('var later=now+2800;a.pvpAction={targetId:S.id,dueAt:later};comFightOpponent(a,later)');
+ assert.equal(r('S.hp'),0);assert.equal(r('a.inventory.premium_ration'),3);
+});
+test('not using a combat setup skill still allows the normal attack',()=>{
+ const r=kankanSetupScene();r('a.characterFieldReadyAt=now+10000; a.pvpAction={targetId:S.id,dueAt:now};comFightOpponent(a,now)');
+ assert.equal(r('a.burningSpiritPower||0'),0);
+ assert(r('S.hp>0&&S.hp<174'));
+});
