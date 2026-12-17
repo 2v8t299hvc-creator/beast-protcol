@@ -169,9 +169,9 @@ test('a found item can fill an empty equipment slot with one tap and no second s
  assert.equal(r('[S.st,S.hp,S.ticks].join()'),r('start'));
  assert.equal(r('equipEmptyDiscoveryGear(tok)'),false);
 });
-test('direct discovery equip never replaces newly worn gear or bypasses capacity, combat or an old modal',()=>{
+test('direct discovery equip never replaces newly worn gear or bypasses combat or an old modal',()=>{
  for(const mutation of ["S.equipment.weapon='practice_bow'", "S.enemy=true", "S.busy=true",
-  "S.bag=Array.from({length:6},()=>({id:'cloth',count:10}));syncInventory()", "$('back').classList.remove('on')"]){
+  "$('back').classList.remove('on')"]){
   const r=foundGear();r('S.equipment.weapon=null;showDiscovery();'+mutation+';var prev=snap();');
   assert.equal(r('equipEmptyDiscoveryGear(tok)'),false);
   assert.equal(r('snap()'),r('prev'));assert.equal(r('S.pendingFound===bow&&!bow.taken'),true);
@@ -204,4 +204,26 @@ test('direct compare equip cannot use stale equipment, a full bag or an interven
  }
  const r=foundGear();r("S.bag=['fur','cloth','wire','wood','stone','steak'].map(id=>({id,count:1}));syncInventory();openDiscoveryCompare(tok)");
  assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-discovery-compare-equip/);
+});
+
+
+test('full-bag discovered gear fills an empty slot directly, without removing anything or advancing the next pick',()=>{
+ const r=foundGear();
+ r(`S.equipment.weapon=null;for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);
+    bow.uid='test-bow';regionObjects[S.place].push(bow);showDiscovery();
+    var beforeGround=JSON.stringify([S.bag,S.st,S.hp,S.ticks,S.found]);`);
+ const html=r("$('modalBody').innerHTML");
+ assert.match(html,/data-discovery-equip-empty[^>]*>装備/);
+ assert.match(html,/持ち物と入れ替える/);
+ assert(html.indexOf('data-discovery-equip-empty')<html.indexOf('入れ替える'));
+ assert.equal(r('equipEmptyDiscoveryGear(tok)'),true);
+ assert.equal(r('equipEmptyDiscoveryGear(tok)'),false);
+ assert.equal(r('JSON.stringify([S.bag,S.st,S.hp,S.ticks,S.found])'),r('beforeGround'));
+ assert(r("S.equipment.weapon==='strong_bow'&&S.equipmentAmmo.weapon===3&&S.equipmentEffects.weapon.durability===7"));
+ assert(r('bow.taken&&S.pendingFound===stone&&S.discoveryQueue.length===0&&!stone.taken'));
+ const shifted=foundGear();
+ shifted(`S.equipment.weapon=null;for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);
+   showDiscovery();S.equipment.weapon='practice_bow';`);
+ assert.equal(shifted('equipEmptyDiscoveryGear(tok)'),false);
+ assert(shifted("S.pendingFound===bow&&!bow.taken&&S.equipment.weapon==='practice_bow'&&S.bag.length===6"));
 });
