@@ -312,3 +312,24 @@ test('strictly survivable HP recovery keeps cooldown and requires more than the 
  r('a.recoveryReadyAt.hp=now;a.frozenUntil=now+1');
  assert.equal(r('comExitHpSupply(a,now,small+1,true)'),null);
 });
+
+test('drone retreat recovers stamina without spending a drink when movement is still locked',()=>{
+ for(const lock of ['biteUntil','moveDecisionReadyAt']){
+  const r=setup();
+  r(`a.hp=2;a.st=0;a.leaveDanger=true;a.${lock}=now+2500;receive('drink',1,null,a);
+    var from=a.place, next=now+3000, cost=movementStaminaCost(a,next);
+    var first=comContinueDroneRetreat(a,plan,now);`);
+  assert(r('first&&a.place===from&&a.st===cost&&a.inventory.drink===1&&!a.matchStats.recoveryItems&&!a.matchStats.moves'),lock);
+  r('comContinueDroneRetreat(a,plan,next)');
+  assert(r('a.place!==from&&a.hp===2&&a.st===0&&a.inventory.drink===1&&a.matchStats.moves===1'),lock);
+ }
+});
+test('a locked drone retreat still drinks if catching breath would not cover the actual departure cost',()=>{
+ const r=setup();
+ r(`a.hp=2;a.st=0;a.leaveDanger=true;a.biteUntil=now+2500;a.character='hayate';
+   a.bodyInjuries={leg:{at:now,sourceId:'QA'}};a.breezeStacks=2;a.breezeUntil=now+1800;
+   receive('drink',1,null,a);var from=a.place, nowCost=movementStaminaCost(a,now), nextCost=movementStaminaCost(a,now+2500);
+   comContinueDroneRetreat(a,plan,now);`);
+ assert(r('nowCost<=restRecoveryRate(a)&&nextCost>restRecoveryRate(a)'));
+ assert(r('a.place===from&&!a.matchStats.moves&&a.matchStats.recoveryItems===1&&!a.inventory.drink'));
+});
