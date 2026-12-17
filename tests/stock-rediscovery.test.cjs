@@ -106,3 +106,26 @@ const oldStringHTML=run("$('modalBody').innerHTML");
 assert.match(oldStringHTML,new RegExp('装填 '+run("equipmentDef('practice_gun').capacity")+'発'));
 assert.equal((oldStringHTML.match(/data-stock-ammo=/g)||[]).length,1);
 console.log('PASS: stock shows the exact loaded rounds, including 0/default; rediscovery and acquisition still charge one search.');
+
+function armoryStock(patch=''){
+ fixture();
+ run(`S.bag=Array.from({length:6},()=>({id:'cloth',count:10}));
+ S.found=[{uid:'open-weapon',id:'practice_gun',count:1,area:S.place,ammo:3,effects:{durability:7}}];
+ delete S.equipment.weapon;syncInventory();${patch};showStock();`);
+ return run("$('modalBody').innerHTML");
+}
+const openSlotHTML=armoryStock();
+assert.match(openSlotHTML,/data-stock-open-slot>発見後に装備可/);
+assert.match(openSlotHTML,/practice_gun|装填 3発/);
+assert.doesNotMatch(openSlotHTML,/バッグ満杯|data-stock-reclaim/);
+run('searchStockRow(0,stockViewSerial)');h.tickAction();
+eq('S.ticks',1);eq('equipped("weapon")',null);
+assert.match(run("$('modalBody').innerHTML"),/data-discovery-equip-empty/);
+run('equipEmptyDiscoveryGear(discoveryChoiceToken(S.pendingFound))');
+eq('equipped("weapon")','practice_gun');eq('S.equipmentAmmo.weapon',3);eq('S.equipmentEffects.weapon.durability',7);
+eq('S.ticks',1);eq('S.inventory.cloth',60);eq('S.st',117);
+for(const patch of ['S.equipment.weapon="practice_bow"','S.found[0].area="森林区画";S.found[0].dropped=true',
+ 'S.found[0].count=2','matchClock.blocked=[S.place]','S.bag.pop();syncInventory()','S.enemy=true','S.busy=true','S.hp=0']){
+ assert.doesNotMatch(armoryStock(patch),/data-stock-open-slot|発見後に装備可/,patch);
+}
+console.log('PASS: a full bag with an empty equipment slot previews the existing legal stock path; search and explicit gear pickup preserve exact rounds and wear.');
