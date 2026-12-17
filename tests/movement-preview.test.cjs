@@ -168,3 +168,22 @@ test('the map explains a movement lock in-place and direct moves return on expir
  run("move('海岸区画')");
  assert.equal(run("S.place"),'海岸区画');assert.equal(run('S.st'),15);assert.equal(run('S.hp'),90);
 });
+
+test('a lethal cost is visible on the enabled destination itself, and normal movement returns when recovery makes it safe',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;S.place='山岳区画';S.hp=4;S.st=1;
+ matchClock.blocked=['工業区画'];matchClock.nextBlocked=[];showMap(false);
+ var before=mapViewKey();var cards=()=>$('modalBody').innerHTML;`);
+ assert.match(run('cards()'),/aria-label="海岸区画\s+へ移動すると脱落・確認"/);
+ assert.match(run('cards()'),/data-map-lethal>移動で脱落</);
+ assert.doesNotMatch(run('cards()'),/aria-label="工業区画[^"]*脱落/);
+ run("move('海岸区画');");
+ assert.match(run('cards()'),/残りHP 4 に対して HP 4 消費/);
+ assert.equal(run("S.hp===4&&S.st===1&&S.place==='山岳区画'"),true);
+ run("S.st=5;var changed=mapViewKey()!==before;showMap(false);");
+ assert.equal(run('changed'),true);
+ assert.doesNotMatch(run('cards()'),/data-map-lethal/);
+ assert.match(run('cards()'),/aria-label="海岸区画\s+へ移動"/);
+ run("move('海岸区画');");
+ assert.equal(run("S.hp===4&&S.st===0&&S.place==='海岸区画'"),true);
+});
