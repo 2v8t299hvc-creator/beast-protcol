@@ -235,3 +235,26 @@ test('dry COM prefers compatible rounds over a backup that must also reload',()=
  assert.equal(r('a.bag.at(-1).id'),'arrows');
  assert.equal(r('a.equipmentAmmo.weapon'),r('before'));
 });
+
+test('a full-bag COM can wear one useful armor from an observed corpse into an empty slot without dropping materials',()=>{
+ const r=scene();
+ r(`a.equipment.arm=null;
+ body.items=[{id:'dragon_scale',count:1},{id:'steel_armguard',count:1,effects:{defenseMark:2}},{id:'basic_armguard',count:1}];
+ var old=JSON.stringify(a.bag),hp=a.hp,st=a.st;
+ var took=comLoot(a,now,plan);`);
+ assert(r('took&&a.equipment.arm==="steel_armguard"&&a.equipmentEffects.arm.defenseMark===2'));
+ assert(r('a.bag.length===6&&JSON.stringify(a.bag)===old&&a.hp===hp&&a.st===st&&regionObjects[p].length===world'));
+ assert(r('body.items.length===2&&body.items[0].id==="dragon_scale"&&a.loot===body.id'));
+ assert(r('a.matchEvents.filter(x=>x.type==="equip").length===1&&!(a.matchStats.moves||0)&&!(a.matchStats.recoveryItems||0)'));
+});
+test('fitting food, occupied armor, multiple copies, stale and unsafe loot never use the empty-arm shortcut',()=>{
+ for(const edit of [
+  "body.items.push({id:'ration',count:1})","a.equipment.arm='basic_armguard'","body.items[1].count=2",
+  "body.expiresAt=now-1","S.corpseVisit={id:body.id}","a.opponent={id:S.id}",
+  "a.enemy={kind:'dog',generation:1}","a.damageNotice={at:now,area:a.place}","plan.needed.steel_armguard=1"
+ ]){
+  const r=scene();r("a.equipment.arm=null;body.items=[{id:'dragon_scale',count:1},{id:'steel_armguard',count:1}];"+edit+";comLoot(a,now,plan)");
+  assert.notEqual(r('a.equipment.arm'),'steel_armguard',edit);
+  if(edit.includes("push"))assert(r('a.inventory.ration===2'));
+ }
+});
