@@ -285,3 +285,25 @@ test('five recovery items give the group with three a wider row without changing
   assert.equal(run('matchStats(S).recoveryItems'),1);
  }
 });
+
+test('six recovery choices preserve separate HP and stamina groups and each remains one paid action',()=>{
+ for(const [hp,st,startSt] of [[3,3,false],[4,2,true],[2,4,false],[5,1,false]]){
+  const {run}=harness();
+  run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+   S.place='山岳区画';comActors.length=0;S.bag=[];syncInventory();
+   syncMatchClock=()=>{};var timers=[];gameSetTimeout=(fn,delay)=>timers.push({fn,delay});
+   var take=(group,n)=>Object.keys(RECOVERY_ITEMS).filter(x=>RECOVERY_ITEMS[x].group===group).slice(0,n);
+   var h=take('hp',${hp}),st=take('stamina',${st});[...h,...st].forEach(i=>receive(i,1));
+   S.enemy=true;S.enemyKind='bird';S.hp=maxHp()-30;S.st=maxSt()-30;
+   if(${startSt})S.recoveryReadyAt.hp=gameNow()+4000;
+   var deadline=matchClock.sectionEndsAt;showCombatRecovery();`);
+  const html=run("$('modalBody').innerHTML");
+  assert.equal(html.includes('data-six-split'),hp<=4);
+  assert.equal((html.match(/data-recovery-item=/g)||[]).length,6);
+  if(hp<=4)assert.match(html,new RegExp('data-recovery-size="'+(startSt?st:hp)+'"[^>]*><h3>'+(startSt?'スタミナ回復':'HP回復')));
+  assert.equal(run('matchStats(S).recoveryItems||0'),0);
+  assert(run(startSt?'useCombatRecovery(st[0])':'useCombatRecovery(h[0])'));
+  assert(run('S.enemy&&S.busy&&timers.length===1&&timers[0].delay===1000&&matchClock.sectionEndsAt===deadline'));
+  assert.equal(run('matchStats(S).recoveryItems'),1);
+ }
+});
