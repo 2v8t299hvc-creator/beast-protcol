@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.252"><title>BEAST PROTOCOL | 試作 v1.257</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.252"><title>BEAST PROTOCOL | 試作 v1.258</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -407,6 +407,9 @@ button{border-radius:2px;background:#20271e;border-color:var(--bp-line);color:va
 .bp-corpse-note{display:flex;justify-content:space-between;gap:7px;align-items:baseline}
 .bp-corpse-slot{min-width:0;display:flex;flex-direction:column;gap:3px}
 .bp-corpse-slot .bp-corpse-item{width:100%;flex:1}
+.bp-corpse-slot.bp-corpse-worn{display:grid;grid-template-columns:repeat(2,minmax(44px,1fr));align-content:start}
+.bp-corpse-slot.bp-corpse-worn>.bp-corpse-item{grid-column:1/-1}
+.modal .bp-corpse-worn [data-loot-wear]{background:#315c47;color:#f0ffd9;border-color:#a3d298}
 .bp-corpse-action{color:var(--bp-signal);font-weight:750}
 .bp-corpse-action.bp-corpse-full{color:#ffb095}
 .modal .bp-corpse-compare{min-height:44px;padding:3px 6px;width:100%;font-size:.78rem}
@@ -610,6 +613,7 @@ button{border-radius:2px;background:#20271e;border-color:var(--bp-line);color:va
 .bp-corpse-slot>button{margin:0}
 
 .bp-corpse-slot:has([data-loot-compare]){display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:stretch}
+.bp-corpse-slot.bp-corpse-worn:has([data-loot-compare]){grid-template-columns:repeat(2,minmax(44px,1fr))}
 .bp-corpse-slot:has([data-loot-compare]) .bp-corpse-item{grid-template-columns:18px minmax(0,1fr);column-gap:3px;padding:3px!important}
 .bp-corpse-slot:has([data-loot-compare]) .bp-corpse-item :is(.bp-item-art,.itemIcon){width:18px;height:18px;font-size:16px}
 .bp-corpse-slot:has([data-loot-compare]) .bp-corpse-item strong{font-size:.76rem;overflow-wrap:anywhere}
@@ -7846,17 +7850,23 @@ function corpseLifetimeText(c){
  return c.kind==='drone'?(c.droneKind==='dragon'?'区画が封鎖されるまで残ります':
   '消滅まで '+formatTime(Math.max(0,Math.ceil((c.expiresAt-gameNow())/1000)))):'試合終了まで残ります';
 }
+let corpseWearSerial=0;
 function renderCorpse(){
  const visit=S.corpseVisit,c=visit&&findCorpse(visit.id);
  if(!c||c.area!==S.place){S.corpseVisit=null;return toast('この死体は調べられません')}
- visit.visibleSlots=c.items.slice();visit.comparison=null;visit.packing=null;
+ visit.visibleSlots=c.items.slice();visit.comparison=null;visit.packing=null;visit.wearShortcuts=new Map();
  const cards=c.items.slice(0,12).map((item,i)=>{
   const room=canReceive(item.id,S.bag,item.count),gear=equipmentDef(item.id);
   const direct=gear&&item.count===1&&!equipped(gear.slot)&&!matchClock.ended&&!matchClock.result&&gamePausedAt===null&&!S.pendingFound;
   const name=escapeCorpseText(names[item.id]||item.id),label=room?'取得':'ストックへ';
-  return `<div class="bp-corpse-slot"><button type="button" class="bp-corpse-item" data-loot-quick="${i}" aria-label="${name}を${label}" onclick="quickTakeCorpse(${i},${visit.token},${room})">${itemIconHTML(item.id)}
+  const worn=gear?equipped(gear.slot):null,replace=worn&&item.count===1&&room&&groundEquipBag(item)&&
+    !matchClock.ended&&!matchClock.result&&gamePausedAt===null&&!S.pendingFound?++corpseWearSerial:null;
+  if(replace!==null)visit.wearShortcuts.set(replace,{item,worn,slot:gear.slot,metadata:JSON.stringify(equipmentMetadata(S,gear.slot)),index:i});
+  const quickWear=replace!==null?`<button type="button" class="bp-corpse-compare" data-loot-wear aria-label="${name}を装備して取る（今の装備はバッグへ）" onclick="equipWornCorpseGear(${i},${visit.token},${replace})">装備</button>`:'';
+
+  return `<div class="bp-corpse-slot${quickWear?' bp-corpse-worn':''}"><button type="button" class="bp-corpse-item" data-loot-quick="${i}" aria-label="${name}を${label}" onclick="quickTakeCorpse(${i},${visit.token},${room})">${itemIconHTML(item.id)}
    <strong>${name}</strong><small>×${item.count} ${ammoLabel(item.id,item.ammo||0)} ${weaponDurabilityLabel(item.id,item.effects)}</small><span class="bp-corpse-action ${room?'':'bp-corpse-full'}">${label}</span></button>
-   ${direct?`<button type="button" class="bp-corpse-compare" data-loot-compare="${i}" data-loot-equip-empty aria-label="${name}を装備して取る（空き枠）" onclick="equipEmptyCorpseGear(${i},${visit.token})">装備</button>`:
+   ${quickWear}${direct?`<button type="button" class="bp-corpse-compare" data-loot-compare="${i}" data-loot-equip-empty aria-label="${name}を装備して取る（空き枠）" onclick="equipEmptyCorpseGear(${i},${visit.token})">装備</button>`:
     gear?`<button type="button" class="bp-corpse-compare" data-loot-compare="${i}" aria-label="${name}を比較" onclick="compareCorpseGear(${i},${visit.token})">比較</button>`:''}</div>`;
  }).join('');
  modal('死体：'+c.name,`<div class="bp-corpse-panel"><div class="bp-corpse-note"><strong>1枠だけ取得</strong><span id="corpseLifetime" class="small">${corpseLifetimeText(c)}</span></div>
@@ -7923,6 +7933,15 @@ function equipCorpseGear(index,token){
  if(!selected||selected.item!==chosen.item||selected.item.count!==1||!equipmentDef(selected.item.id))return false;
  if(equipped(chosen.slot)===chosen.worn&&applyCorpseEquipment(selected,index))return true;
  compareCorpseGear(index,token);toast('装備やバッグの状態が変わりました');return false;
+}
+function equipWornCorpseGear(index,token,ticket){
+ if(!allowMatchAction()||S.pendingFound||!$('back').classList.contains('on')||
+    !$('modalBody').innerHTML.includes('bp-corpse-panel')||S.corpseVisit?.comparison||S.corpseVisit?.packing)return false;
+ const selected=corpseSelection(index,token),seen=selected?.visit.wearShortcuts?.get(ticket);
+ if(!seen||seen.index!==index||seen.item!==selected.item)return false;
+ if(equipped(seen.slot)===seen.worn&&equipmentDef(seen.item.id)?.slot===seen.slot&&
+    JSON.stringify(equipmentMetadata(S,seen.slot))===seen.metadata&&applyCorpseEquipment(selected,index))return true;
+ renderCorpse();toast('装備やバッグの状態が変わりました');return false;
 }
 function equipEmptyCorpseGear(index,token){
  if(!allowMatchAction()||S.pendingFound||!$('back').classList.contains('on')||

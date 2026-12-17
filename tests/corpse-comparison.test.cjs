@@ -195,3 +195,26 @@ test('at full capacity an empty slot can wear exact corpse gear without dropping
  assert.doesNotMatch(occupied("$('modalBody').innerHTML"),/data-loot-equip-empty/);
  assert.equal(occupied('equipEmptyCorpseGear(1,token)'),false);
 });
+
+test('a corpse replacement can be worn in one tap while its prior instance goes into the bag',()=>{
+ const r=open(),html=()=>r("$('modalBody').innerHTML");
+ r(`S.equipmentEffects.weapon=equipmentInstanceEffects('practice_bow',{durability:4});for(const id of ['fur','cloth','wire','stone','steak'])receive(id,1);
+ renderCorpse();var ticket=[...S.corpseVisit.wearShortcuts.keys()][0],before=[S.st,S.hp,S.ticks].join();`);
+ assert.match(html(),/data-loot-wear[^>]*今の装備はバッグへ[^>]*>装備/);
+ assert.match(html(),/compareCorpseGear\(1,/);
+ assert(r('equipWornCorpseGear(1,token,ticket)'));
+ assert(r("S.equipment.weapon==='handgun'&&S.equipmentAmmo.weapon===3&&S.equipmentEffects.weapon.durability===7"));
+ assert(r("S.bag.length===6&&S.bag.at(-1).id==='practice_bow'&&S.bag.at(-1).ammo===2&&S.bag.at(-1).effects.durability===4"));
+ assert(r("body.items.map(x=>x.id).join()==='wood,stone'&&[S.st,S.hp,S.ticks].join()===before&&S.corpseVisit===null"));
+ assert.equal(r('equipWornCorpseGear(1,token,ticket)'),false);
+});
+test('the corpse replacement shortcut cannot take a shifted instance, overwrite newly changed gear or work after victory',()=>{
+ for(const k of ['body.items.shift()','S.equipmentAmmo.weapon=1','renderCorpse()','S.enemy=true','compareCorpseGear(1,token)',
+  "matchClock.ended=true;matchClock.result='win'","for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1)"]){
+  const r=open();r('var ticket=[...S.corpseVisit.wearShortcuts.keys()][0];'+k+';var before=JSON.stringify([S.equipment,S.bag,body.items]);');
+  assert.equal(r('equipWornCorpseGear(1,token,ticket)'),false,k);
+  assert.equal(r('JSON.stringify([S.equipment,S.bag,body.items])'),r('before'),k);
+ }
+ const r=open();r("matchClock.ended=true;matchClock.result='win';renderCorpse()");
+ assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-loot-wear/);
+});
