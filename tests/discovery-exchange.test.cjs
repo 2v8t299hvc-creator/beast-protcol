@@ -227,3 +227,29 @@ test('full-bag discovered gear fills an empty slot directly, without removing an
  assert.equal(shifted('equipEmptyDiscoveryGear(tok)'),false);
  assert(shifted("S.pendingFound===bow&&!bow.taken&&S.equipment.weapon==='practice_bow'&&S.bag.length===6"));
 });
+
+test('found replacement can be equipped in one tap when the old item can be stowed',()=>{
+ const r=foundGear();
+ r(`S.equipmentAmmo.weapon=4;S.equipmentEffects.weapon=equipmentInstanceEffects('practice_bow',{durability:3});
+     for(const id of ['fur','cloth','wire','wood','steak'])receive(id,1);
+     var start=[S.st,S.hp,S.ticks].join();showDiscovery();var wear=[...discoveryWear.keys()][0];`);
+ const h=r("$('modalBody').innerHTML");
+ assert.match(h,/data-discovery-wear[^>]*今の装備はバッグへ[^>]*>装備して取る/);
+ assert.match(h,/data-discovery-compare/);
+ assert(r('equipWornDiscoveryGear(wear)'));
+ assert(r("S.equipment.weapon==='strong_bow'&&S.equipmentAmmo.weapon===3&&S.equipmentEffects.weapon.durability===7"));
+ assert(r("S.bag.length===6&&S.bag.at(-1).id==='practice_bow'&&S.bag.at(-1).ammo===4&&S.bag.at(-1).effects.durability===3"));
+ assert(r('S.pendingFound===stone&&!stone.taken&&S.discoveryQueue.length===0&&[S.st,S.hp,S.ticks].join()===start'));
+ assert.equal(r('equipWornDiscoveryGear(wear)'),false);
+});
+test('replacement shortcut rejects a full bag, stale equipment, new panels or intervening combat',()=>{
+ const extra="for(const id of ['fur','cloth','wire','wood','steak','egg'])receive(id,1);";
+ for(const mutation of [extra,"S.equipmentAmmo.weapon=1","S.equipment.weapon='handgun'","S.enemy=true",
+   "S.busy=true","showDiscovery()","openDiscoveryCompare(tok)","S.place='山岳区画'"]){
+  const r=foundGear();r('var wear=[...discoveryWear.keys()][0];'+mutation+';var prev=snap();');
+  assert.equal(r('equipWornDiscoveryGear(wear)'),false,mutation);
+  assert.equal(r('snap()'),r('prev'));assert(r('S.pendingFound===bow&&!bow.taken'));
+ }
+ const r=foundGear();r(extra+'showDiscovery()');
+ assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-discovery-wear/);
+});
