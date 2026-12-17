@@ -349,3 +349,29 @@ test('equipped-item details revert to recipe browsing if the direct craft become
   assert.equal(r('S.matchStats?.crafts||0'),0);
  }
 });
+
+test('comparison can directly build a uniquely ready carried upgrade without removing worn gear',()=>{
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='工業区画';S.equipment={weapon:'wood_hammer'};S.bag=[{id:'wood_hammer',count:1},{id:'steel',count:1}];syncInventory();showItemStack(0,'gear');`);
+ assert.match(r("$('modalBody').innerHTML"),/data-bag-direct-craft[^>]*craftDirectCarriedUpgrade\(0,'wood_hammer','steel_hammer'\)/);
+ assert.equal(r("craftDirectCarriedUpgrade(0,'wood_hammer','steel_hammer')"),true);
+ assert.equal(r('S.matchStats.crafts'),1);assert.equal(r('S.equipment.weapon'),'wood_hammer');
+ assert.equal(r('S.inventory.steel||0'),0);assert.equal(r('S.inventory.steel_hammer'),1);
+ assert.match(r("$('modalBody').innerHTML"),/data-craft-equip/);
+ assert.equal(r("craftDirectCarriedUpgrade(0,'wood_hammer','steel_hammer')"),false);
+ assert.equal(r('S.matchStats.crafts'),1);
+ assert(r('returnFromBagComparison()'));
+ assert.match(r("$('modalTitle').textContent"),/所持品/);
+});
+test('carried shortcut neither selects a duplicate instance nor survives a stale or unsafe comparison',()=>{
+ for(const tweak of ['S.bag[0]={...S.bag[0]}',"receive('wood_hammer',1)","receive('wood_hammer',1);showItemStack(0,true)","S.bag.pop();syncInventory()","S.enemy=true","closeModal()"]){
+  const {run:r}=harness();
+  r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+  S.place='工業区画';S.equipment={weapon:'wood_sword'};S.bag=[{id:'wood_hammer',count:1},{id:'steel',count:1}];syncInventory();showItemStack(0,true);`+tweak);
+  const before=r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])');
+  assert.equal(r("craftDirectCarriedUpgrade(0,'wood_hammer','steel_hammer')"),false,tweak);
+  assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])'),before);
+  assert.equal(r('S.matchStats?.crafts||0'),0);
+ }
+});

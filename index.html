@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.248"><title>BEAST PROTOCOL | 試作 v1.248</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.249"><title>BEAST PROTOCOL | 試作 v1.249</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -6828,7 +6828,7 @@ function itemQuickSummary(id){
  if(item.recovery)return (item.recovery.group==='hp'?'HP':'スタミナ')+'を'+item.recovery.amount+'回復';
  return itemClassification(id);
 }
-function itemOptionalDetailsHTML(id){return '<details class="bp-item-more"><summary>詳しい説明</summary>'+itemInformationHTML(id)+'</details>'}
+function itemOptionalDetailsHTML(id,extra=''){return '<details class="bp-item-more"><summary>詳しい説明</summary>'+extra+itemInformationHTML(id)+'</details>'}
 function compareCraftRecipes(a,b){return Number(canCraft(b))-Number(canCraft(a))||compareRecipeDisplay(a,b)}
 function itemInformationHTML(id){
  const item=ITEM_BY_ID[id];if(!item)return '';
@@ -8543,14 +8543,17 @@ function showItemStack(index,fromBag=false){
  const entry=S.bag[index];if(!entry){closeModal();refresh();return}const id=entry.id;
  const healing=!!RECOVERY_ITEMS[id];
  const related=recipes.filter(r=>Object.hasOwn(r.need,id));
+ const direct=fromBag?directCarriedUpgrade(entry):null;
+ const browse=related.length?`<button ${fromBag&&!S.corpseVisit&&!S.pendingFound?'data-bag-detail-craft ':''}onclick="${fromBag&&!S.corpseVisit&&!S.pendingFound?`showBagDetailRecipes(${index},'${id}')`:`showRecipesFor('${id}')`}">製作する（${related.length}件）</button>`:'';
  const controls=[
  AMMO_LIMITS[id]?bagReloadButton(id):'',
  healing?recoveryButtonHTML(id,'使用する'):'',
  equipmentDef(id)?`<button onclick="${fromBag==='gear'&&!S.enemy&&!S.corpseVisit&&!S.pendingFound?'equipFromGearComparison':'equip'}('${id}',${index})">装備する</button>`:'',
- related.length?`<button ${fromBag&&!S.corpseVisit&&!S.pendingFound?'data-bag-detail-craft ':''}onclick="${fromBag&&!S.corpseVisit&&!S.pendingFound?`showBagDetailRecipes(${index},'${id}')`:`showRecipesFor('${id}')`}">製作する（${related.length}件）</button>`:'',
+ direct?`<button type="button" data-bag-direct-craft aria-label="所持品の${escapeCorpseText(names[id])}を使って${escapeCorpseText(direct.name)}を製作" onclick="craftDirectCarriedUpgrade(${index},'${id}','${direct.id}')">${escapeCorpseText(direct.name)}を製作 <small>所持品を素材に</small></button>`:
+ browse,
  `<button class="dropbtn" onclick="discardStack(${index})">このスタックを捨てる</button>`
  ].filter(Boolean).join('');
- modal('📦 '+names[id],`<div class="rowItemActions">${controls}</div>${healing?recoveryContextNoticeHTML():''}${(fromBag?weaponCompareHTML(entry):"")||armorCompareHTML(id,'所持品の候補',!fromBag)||'<p>'+escapeCorpseText(itemQuickSummary(id))+'</p>'}<p>${ammoLabel(id,entry.ammo)} ${weaponDurabilityLabel(id,entry.effects)} 選択スタック：${entry.count}/${stackLimit(id)}個（同種合計：${S.inventory[id]||0}個）</p>${itemOptionalDetailsHTML(id)}`);
+ modal('📦 '+names[id],`<div class="rowItemActions">${controls}</div>${healing?recoveryContextNoticeHTML():''}${(fromBag?weaponCompareHTML(entry):"")||armorCompareHTML(id,'所持品の候補',!fromBag)||'<p>'+escapeCorpseText(itemQuickSummary(id))+'</p>'}<p>${ammoLabel(id,entry.ammo)} ${weaponDurabilityLabel(id,entry.effects)} 選択スタック：${entry.count}/${stackLimit(id)}個（同種合計：${S.inventory[id]||0}個）</p>${itemOptionalDetailsHTML(id,direct?browse:'')}`);
  if(fromBag){bagComparisonReturn={owner:S,entry,title:'📦 '+names[id],place:S.place,visit:S.locationVersion||0,corpse:S.corpseVisit,gearFirst:fromBag==='gear'};$('bagCompareHeaderReturn').hidden=false;const panel=document.querySelector('.modal');if(panel)panel.scrollTop=0;$('bagCompareHeaderReturn').focus?.({preventScroll:true});}
 }
 function showItem(id){const i=S.bag.findIndex(x=>x.id===id);if(i>=0)showItemStack(i);else {closeModal();refresh()}}
@@ -8570,6 +8573,21 @@ function bagCraftShortcutAvailable(id){
 }
 // The held equipment comparison and its derivations share one direct way
 // back to the same bag. This only navigates; crafting remains a paid action.
+function directCarriedUpgrade(entry){
+ const id=entry?.id,def=equipmentDef(id);
+ if(!def||entry.count!==1||S.bag.filter(stack=>stack.id===id).length!==1||S.place==='待機所'||S.enemy||S.busy||
+    S.pendingFound||S.corpseVisit||gamePausedAt!==null||!matchClock?.section||matchClock.ended||matchClock.result||isBlocked(S.place))return null;
+ const ready=recipes.filter(r=>r.need[id]===1&&equipmentDef(r.id)?.slot===def.slot&&canCraft(r));
+ return ready.length===1&&!craftWornInputs(ready[0]).length?ready[0]:null;
+}
+function craftDirectCarriedUpgrade(index,id,result){
+ if(!allowMatchAction())return false;
+ const ctx=currentBagComparison(),entry=S.bag[index];
+ if(!ctx||ctx.kind==='craft'||ctx.entry!==entry||entry?.id!==id)return false;
+ if(directCarriedUpgrade(entry)?.id!==result){if(!S.enemy&&!S.busy)showItemStack(index,ctx.gearFirst?'gear':true);return false;}
+ showRecipesFor(id,false,null,{...ctx,kind:'craft',fromDetail:true});
+ requestCraft(result,'');return true;
+}
 function showBagDetailRecipes(index,expected){
  const ctx=currentBagComparison(),entry=S.bag[index];
  if(!ctx||ctx.kind==='craft'||ctx.entry!==entry||entry?.id!==expected||S.busy||S.corpseVisit||
