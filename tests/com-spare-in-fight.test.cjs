@@ -572,3 +572,23 @@ test('safe drone finish prefers a healthy ammo-free spare and preserves loaded r
  assert.equal(healthy('a.matchStats.guardedAttacks'),1);
  assert.equal(worn('a.equipmentAmmo.weapon'),4);
 });
+
+test('unarmed COM spends a separate swap turn before a long known drone fight, then finishes on a guard',()=>{
+ const setup=`delete a.equipment.weapon;delete a.equipmentEffects.weapon;delete a.equipmentAmmo.weapon;
+ syncInventory(a);var first=JSON.stringify([a.hp,a.st,d.hp,a.place,a.matchStats.droneAttacks||0,a.matchStats.recoveryItems||0]);`;
+ const old=knownDroneSpareScene('ready',true),r=knownDroneSpareScene();
+ for(const q of [old,r])q(setup);
+ assert(r("evaluateCombat(a,d,now,'drone').turns>=3"));
+ for(const q of [old,r])q("comFight(a,now)");
+ assert.equal(old('a.equipment.weapon'),undefined);
+ assert(r("a.equipment.weapon==='super_wild_hammer'&&a.lastDecision.action==='swap'"));
+ assert.match(r('a.lastDecision.reason'),/武器なし/);
+ assert.equal(r('JSON.stringify([a.hp,a.st,d.hp,a.place,a.matchStats.droneAttacks||0,a.matchStats.recoveryItems||0])'),r('first'));
+ r('comFight(a,now+3000)');
+ assert(r("d.hp===0&&a.loot&&a.matchStats.guardedAttacks===1&&a.hp===JSON.parse(first)[0]"));
+ for(const mod of ['fists','hidden','stale','broken','danger','frozen','tooStrong','fragile']){
+  const q=knownDroneSpareScene(mod);q(setup);
+  q("handleComCombatDecision(a,d,now,'drone')");
+  assert.equal(q('a.equipment.weapon'),undefined,mod);
+ }
+});
