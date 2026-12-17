@@ -194,3 +194,34 @@ console.log('PASS: after retaliation Bjorn retreats instead of pressing, but saf
  assert(r('a.hp>fullHp*.6&&a.st===stock&&a.matchStats.searches===recordedCount&&a.inventory.fried_garlic===1'));
  console.log('PASS: Bjorn spends the final-zone opening on one actual search, not on separate recovery; ordinary search remains.');
 }
+
+{
+const {test}=require("node:test");
+const {harness}=require('./helpers/game-harness.cjs');
+function scene(){
+ const {run}=harness();
+ run(`Math.random=()=>.5;selectedCharacter='kaito';startSelectedCharacter();initializeComActors(PLAYABLE_CHARACTERS.length-1);
+ matchClock.section=3;matchClock.sectionEndsAt=gameNow()+900000;matchClock.blocked=[];matchClock.nextBlocked=[];
+ var a=comActors.find(x=>x.character==='bjorn'),now=gameNow(),victim=S;
+ a.place=victim.place='公園区画';a.level=15;a.hp=actorMax(a,'hp');a.st=actorMax(a,'stamina');
+ a.bag=[];a.masteryAttacks={hammer:220};a.equipment={weapon:'super_wild_hammer'};a.equipmentAmmo={};a.equipmentEffects={};a.characterSkillReadyAt=0;syncInventory(a);
+ victim.equipment={};victim.equipmentAmmo={};victim.equipmentEffects={};victim.bodyInjuries={};
+ var floor=weakestGuardedPvpHit(a,victim,now),forced=weakestGuardedPvpHit(a,victim,now,{multiplier:1.1});
+ victim.hp=floor+1;observeOpponent(a,victim,now);`);
+ return run;
+}
+test('Bjorn uses his active only to turn the weakest guarded hit into a guaranteed finish',()=>{
+ const r=scene();assert(r('forced>floor'));assert.equal(r("comCharacterSkill(a,now,victim,'player')"),'physics_blow');
+ r("Math.random=()=>.999;comFightOpponent(a,now);var act=a.pvpAction.dueAt;comFightOpponent(a,act)");
+ assert.equal(r('S.hp'),0);assert(r('a.characterSkillReadyAt>act'));assert.equal(r('a.matchStats.pvpAttacks'),1);
+});
+test('no new guarded-finisher skill on an already safe ordinary hit, lost sight, visible survival gear, or exhausted HP',()=>{
+ const r=scene();
+ r('victim.hp=floor');assert.equal(r("comCharacterSkill(a,now,victim,'player')"),null);
+ r('victim.hp=floor+1;a.opponent=null');assert.equal(r("comCharacterSkill(a,now,victim,'player')"),null);
+ r(`observeOpponent(a,victim,now);victim.equipment.accessory=Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(x=>EQUIPMENT_SPECIAL_EFFECTS[x].deadlyBalance)`);
+ assert.equal(r("comCharacterSkill(a,now,victim,'player')"),null);
+ r('delete victim.equipment.accessory;a.hp=1');assert.equal(r("comCharacterSkill(a,now,victim,'player')"),null);
+});
+
+}
