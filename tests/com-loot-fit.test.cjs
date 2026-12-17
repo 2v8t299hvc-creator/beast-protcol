@@ -258,3 +258,24 @@ test('fitting food, occupied armor, multiple copies, stale and unsafe loot never
   if(edit.includes("push"))assert(r('a.inventory.ration===2'));
  }
 });
+
+test('field COM benches a loaded last-swing bow for its intact spare and will not swap back next turn',()=>{
+ const r=dryLoot(`a.equipmentAmmo.weapon=5;
+ a.equipmentEffects={weapon:{id:'azusa_bow',durability:1,wearAttacks:160,bonusAttack:0}};
+ a.bag[0]={id:'practice_bow',count:1,ammo:4,effects:{durability:12,wearAttacks:0}};syncInventory(a);
+ var before=JSON.stringify([a.hp,a.st,a.place,a.searches,body.items]);`);
+ assert(r("comWeaponValue(a,'azusa_bow')>comWeaponValue(a,'practice_bow',a.bag[0].effects)"));
+ assert(r('comEquipBetter(a,now)'));
+ assert(r("a.equipment.weapon==='practice_bow'&&a.equipmentAmmo.weapon===4&&a.bag.some(x=>x.id==='azusa_bow'&&x.ammo===5&&x.effects.durability===1)"));
+ assert.equal(r('comEquipBetter(a,now+3000)'),false);
+ assert.equal(r('JSON.stringify([a.hp,a.st,a.place,a.searches,body.items])'),r('before'));
+});
+test('field COM leaves a reliable bow alone and does not force an empty or incompatible spare',()=>{
+ for(const [wear,spare,ammo] of [[0,'practice_bow',4],[160,'practice_bow',0],[160,'practice_gun',4]]){
+  const r=dryLoot(`a.equipmentAmmo.weapon=5;
+  a.equipmentEffects={weapon:{id:'azusa_bow',durability:1,wearAttacks:${wear}}};
+  a.bag[0]={id:'${spare}',count:1,ammo:${ammo},effects:{durability:12,wearAttacks:0}};syncInventory(a);`);
+  assert.equal(r('comEquipBetter(a,now)'),false);
+  assert.equal(r('a.equipment.weapon'),'azusa_bow');
+ }
+});
