@@ -534,3 +534,15 @@ test('Kankan reads the slow expiration, next blocked zone, and final match end s
  r('matchClock.section=FINAL_SECTION-1');assert(!r('comShouldBurnSpirit(a,now,S)'));
  r('matchClock.sectionEndsAt++');assert(r('comShouldBurnSpirit(a,now,S)'));
 });
+
+test('an equally safe and fast spare with more usable swings wins over the first nearly broken copy',()=>{
+ for(const reversed of [false,true]){
+  const r=scene();
+  r(`a.bag=[1,10].map(durability=>({id:'steel_hammer',count:1,effects:{id:'steel_hammer',durability,bonusAttack:24}}));
+    if(${reversed})a.bag.reverse();syncInventory(a);
+    var oldHp=S.hp,oldAction=a.matchStats.attacks||0,changed=handleComCombatDecision(a,S,now,'player');`);
+  assert(r('changed&&a.equipment.weapon==="steel_hammer"&&a.lastDecision.action==="swap"'));
+  assert.equal(r('a.equipmentEffects.weapon.durability'),10);
+  assert(r('a.bag.some(x=>x.id==="steel_hammer"&&x.effects.durability===1)&&S.hp===oldHp&&(a.matchStats.attacks||0)===oldAction'));
+ }
+});
