@@ -81,3 +81,21 @@ test('urgent map refresh preserves expanded guide, scrolling and the same viable
  run(`phase=0;newGuide.open=false;newCard.disabled=true;refreshOpenMap();`);
  assert(run(`newGuide.open&&box.scrollTop===112&&JSON.stringify(focuses)==='[["card",true],["close",true]]'`));
 });
+
+test('map repaint keeps a selected on-screen destination within the modal when legal exits reorder',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=3;S.place='森林区画';showMap(false);
+ var moves=[],phase=0,top=60,after=-20,rect=(t,b)=>({top:t,bottom:b,height:b-t});
+ var box={scrollTop:130,getBoundingClientRect:()=>rect(15,245)};
+ var oldCard={dataset:{mapIndex:'5'},getBoundingClientRect:()=>rect(top,top+50)};
+ var newCard={disabled:false,getBoundingClientRect:()=>rect(after,after+50),focus:o=>moves.push(o.preventScroll)};
+ document.activeElement=oldCard;document.querySelector=sel=>sel==='.modal'?box:null;
+ $('modalBody').querySelector=sel=>sel==='[data-map-index="5"]'?(phase?newCard:oldCard):null;
+ var actual=showMap;showMap=(sync)=>{if(sync!==false)throw Error('clock advanced');actual(false);phase=1;box.scrollTop=0;};`);
+ run('refreshOpenMap()');assert.equal(run('box.scrollTop'),93);assert.equal(run('moves.join()'),'true');
+ run('phase=0;box.scrollTop=130;after=225;refreshOpenMap()');assert.equal(run('box.scrollTop'),162);
+ run('phase=0;box.scrollTop=130;top=-4;refreshOpenMap()');assert.equal(run('box.scrollTop'),130);
+ run('phase=0;box.scrollTop=130;top=60;after=25;refreshOpenMap()');assert.equal(run('box.scrollTop'),130);
+ run('phase=0;box.scrollTop=130;after=225;newCard.disabled=true;refreshOpenMap()');assert.equal(run('box.scrollTop'),130);
+ assert.equal(run("S.place==='森林区画'"),true);
+});
