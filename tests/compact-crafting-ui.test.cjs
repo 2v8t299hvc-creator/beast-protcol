@@ -405,3 +405,29 @@ test('three ready worn outcomes remain in the recipe list; a gone option cannot 
  assert.equal(r('S.equipment.head'),'hat');
  assert.equal(r('S.inventory.feather'),1);
 });
+
+test('two carried upgrade choices reach a 1-action craft without touching the worn copy',()=>{
+ for(const [target,ingredient,other] of [['cloth_hat','cloth','feather'],['feather_hat','feather','cloth']]){
+  const {run:r}=harness();r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+   S.place='工業区画';S.equipment={head:'hat'};S.bag=[{id:'hat',count:1},{id:'cloth',count:1},{id:'feather',count:1}];
+   syncInventory();showBag(true);showItemStack(0,'gear');`);
+  assert.match(r("$('modalBody').innerHTML"),/bp-carried-craft-pair/);
+  assert.equal((r("$('modalBody').innerHTML").match(/data-bag-direct-craft/g)||[]).length,2);
+  assert.equal(r(`craftDirectCarriedUpgrade(0,'hat','${target}')`),true);
+  assert.equal(r('S.matchStats.crafts'),1);
+  assert.equal(r("S.equipment.head"),'hat');
+  assert.equal(r('S.inventory.hat||0'),0);
+  assert.equal(r(`S.inventory['${ingredient}']||0`),0);
+  assert.equal(r(`S.inventory['${other}']`),1);
+  assert.equal(r(`S.inventory['${target}']`),1);
+  assert.match(r("$('modalBody').innerHTML"),/data-craft-equip/);
+ }
+});
+test('three ready carried options stay compact and a stale direct action does not consume equipment',()=>{
+ const {run:r}=harness();r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+  S.place='工業区画';S.equipment={};S.bag=[{id:'boots',count:1},{id:'fur',count:1},{id:'feather',count:1},{id:'fish_scale',count:1}];syncInventory();showBag(true);showItemStack(0,'gear');`);
+ assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-bag-direct-craft/);
+ assert.equal(r("craftDirectCarriedUpgrade(0,'boots','fur_boots')"),false);
+ assert.equal(r('S.inventory.boots'),1);
+ assert.equal(r('S.matchStats?.crafts||0'),0);
+});
