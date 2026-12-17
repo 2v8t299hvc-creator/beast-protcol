@@ -457,3 +457,23 @@ test('an expired receipt cannot equip a same-name replacement or survive moving 
   assert(r('S.equipment.weapon==="practice_hammer"&&S.inventory.steel_hammer===1&&S.matchStats.crafts===craftCount'),mutate);
  }
 });
+
+test('a ready worn upgrade still leaves unavailable branches one tap away from the equipment detail',()=>{
+ const {run:r}=harness(),body=()=>r("$('modalBody').innerHTML");
+ r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ matchClock.blocked=[];S.place='工業区画';S.equipment={head:'hat'};S.bag=[{id:'cloth',count:1}];syncInventory();showEquipment();`);
+ assert.match(body(),/data-equip-direct-craft="head"/);assert.doesNotMatch(body(),/data-worn-branches/);
+ r("showEquippedDetail('head','hat')");
+ assert.match(body(),/data-equip-direct-craft="head"/);assert.match(body(),/data-worn-branches="head"/);
+ const before=r('JSON.stringify([S.bag,S.equipment,S.hp,S.st,S.matchStats])');
+ assert.equal(r("showWornBranches('head','hat')"),true);
+ assert.match(body(),/data-recipe-id="cloth_hat"/);assert.match(body(),/data-recipe-id="feather_hat"/);
+ assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st,S.matchStats])'),before);
+ assert.equal(r("showWornBranches('head','hat')"),false,'stale details button cannot reopen elsewhere');
+ r("showEquippedDetail('head','hat');S.equipment.head='cloth_hat';");
+ assert.equal(r("showWornBranches('head','hat')"),false);
+ r("S.equipment.head='hat';receive('feather',1);showEquippedDetail('head','hat')");
+ assert.doesNotMatch(body(),/data-worn-branches/,'both recipes already have direct controls');
+ assert.equal(r("craftDirectWornUpgrade('head','hat','cloth_hat',true)"),true);
+ assert.equal(r('S.matchStats.crafts'),1);assert.equal(r('S.inventory.feather'),1);
+});
