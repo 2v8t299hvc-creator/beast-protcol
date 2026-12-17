@@ -207,3 +207,31 @@ test('after pickup COM equips the intact fallback instead of a stronger last-swi
  assert(sole('comEquipBetter(a,now)'));
  assert.equal(sole('a.equipment.weapon'),'mighty_bow');
 });
+
+test('dry COM takes a ready intact spare before loose rounds for a break-prone bow',()=>{
+ for(const [durability,wear,hasSpare,expected] of [[1,160,true,'practice_bow'],[7,160,true,'arrows'],[1,0,true,'arrows'],[1,160,false,'arrows']]){
+  const r=dryLoot(`a.equipmentEffects={weapon:{durability:${durability},wearAttacks:${wear}}};
+    body.items.unshift({id:'arrows',count:4});plan.missing.arrows=4;${!hasSpare?"body.items.pop();":""}
+    var before=JSON.stringify([a.hp,a.st,a.equipment.weapon,a.equipmentAmmo.weapon,a.searches]);`);
+  assert.equal(r('comLoot(a,now,plan)'),true);
+  assert.equal(r('a.bag.at(-1).id'),expected);
+  assert.equal(r('body.items.length'),hasSpare?2:1);
+  assert.equal(r('JSON.stringify([a.hp,a.st,a.equipment.weapon,a.equipmentAmmo.weapon,a.searches])'),r('before'));
+  if(expected==='practice_bow'){
+   assert.equal(r('comEquipBetter(a,now+3000)'),true);
+   assert.equal(r('a.equipment.weapon'),'practice_bow');
+   assert.equal(r('a.equipmentAmmo.weapon'),5);
+   assert.equal(r('a.inventory.arrows'),undefined);
+  }
+ }
+});
+
+test('dry COM prefers compatible rounds over a backup that must also reload',()=>{
+ const r=dryLoot(`a.equipmentEffects={weapon:{durability:1,wearAttacks:160}};
+   a.bag[3]={id:'bullets',count:4};syncInventory(a);
+   body.items=[{id:'arrows',count:4},{id:'practice_gun',count:1,ammo:0}];plan.missing.arrows=4;
+   var before=a.equipmentAmmo.weapon;`);
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('a.bag.at(-1).id'),'arrows');
+ assert.equal(r('a.equipmentAmmo.weapon'),r('before'));
+});
