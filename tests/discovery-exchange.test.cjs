@@ -177,3 +177,31 @@ test('direct discovery equip never replaces newly worn gear or bypasses capacity
   assert.equal(r('snap()'),r('prev'));assert.equal(r('S.pendingFound===bow&&!bow.taken'),true);
  }
 });
+
+test('equip the exact item straight from discovery comparison and keep replaced gear in the bag',()=>{
+ const r=foundGear();
+ r(`S.equipmentEffects.weapon=equipmentInstanceEffects('practice_bow',{durability:3});
+ for(const id of ['fur','cloth','wire','wood','steak'])receive(id,1);
+ var start=[S.st,S.hp,S.ticks].join();openDiscoveryCompare(tok);var ticket=discoveryCompare.ticket;`);
+ assert.match(r("$('modalBody').innerHTML"),/data-discovery-compare-equip[^>]*今の装備はバッグへ[^>]*>装備して取る/);
+ assert.equal(r('equipComparedDiscovery(ticket)'),true);
+ assert.equal(r('S.equipment.weapon'),'strong_bow');
+ assert.equal(r('S.equipmentAmmo.weapon'),3);assert.equal(r('S.equipmentEffects.weapon.durability'),7);
+ assert.equal(r('S.bag.length'),6);
+ assert.equal(r('S.bag.at(-1).id'),'practice_bow');
+ assert.equal(r('S.bag.at(-1).effects.durability'),3);
+ assert.equal(r('S.pendingFound===stone&&S.discoveryQueue.length===0'),true);
+ assert.equal(r('[S.st,S.hp,S.ticks].join()'),r('start'));
+ assert.equal(r('equipComparedDiscovery(ticket)'),false);
+});
+test('direct compare equip cannot use stale equipment, a full bag or an intervening encounter',()=>{
+ for(const mutation of ["S.equipment.weapon='handgun'","S.equipmentAmmo.weapon=1", "S.enemy=true", "S.busy=true",
+  "S.bag=['fur','cloth','wire','wood','stone','steak'].map(id=>({id,count:1}));syncInventory()","S.pendingFound=stone;S.discoveryQueue=[]"]){
+  const r=foundGear();r('openDiscoveryCompare(tok);var t=discoveryCompare.ticket;'+mutation+';var prev=snap();');
+  assert.equal(r('equipComparedDiscovery(t)'),false);
+  assert.equal(r('snap()'),r('prev'));
+  assert.equal(r('!!bow.taken'),false);
+ }
+ const r=foundGear();r("S.bag=['fur','cloth','wire','wood','stone','steak'].map(id=>({id,count:1}));syncInventory();openDiscoveryCompare(tok)");
+ assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-discovery-compare-equip/);
+});
