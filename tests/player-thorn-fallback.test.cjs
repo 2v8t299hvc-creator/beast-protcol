@@ -62,11 +62,11 @@ test('one ready weapon with empty magazine and no reload can be equipped from th
  assert.equal(g('S.enemy'),true);assert.equal(g("$('back').classList.contains('on')"),false);
  assert.equal(g("S.bag.find(e=>e.id==='practice_bow').ammo"),0);
 });
-test('single choice remains a menu when a shot or reload remains; a stale direct control cannot equip',()=>{
+test('a stale direct control cannot equip after firing its last shot or replacing the spare; reserve enables reload',()=>{
  const g=scene();
- g("S.equipment.weapon='practice_bow';S.equipmentAmmo.weapon=1;S.bag=[{id:'practice_hammer',count:1}];syncInventory();renderCombat();activateCombatFallback()");
- assert.equal(g('S.equipment.weapon'),'practice_bow');assert.equal(g("$('back').classList.contains('on')"),true);
- g("closeModal();S.equipmentAmmo.weapon=0;renderCombat();S.bag[0]={id:'practice_hammer',count:1};syncInventory();activateCombatFallback()");
+ g("S.equipment.weapon='practice_bow';S.equipmentAmmo.weapon=1;S.bag=[{id:'practice_hammer',count:1}];syncInventory();renderCombat();S.equipmentAmmo.weapon=0;activateCombatFallback()");
+ assert.equal(g('S.equipment.weapon'),'practice_bow');assert.equal(g("$('back').classList.contains('on')"),false);
+ g("renderCombat();S.bag[0]={id:'practice_hammer',count:1};syncInventory();activateCombatFallback()");
  assert.equal(g('S.equipment.weapon'),'practice_bow');
  g("S.encounterSnapshot.equipment.body=null;S.bag.push({id:combatReloadOption().id,count:1});syncInventory();renderCombat()");
  assert.equal(g('combatDirectGear'),null);
@@ -164,4 +164,24 @@ test('repair, stale bag or new visit invalidates the direct control; several rea
  assert.equal(r('combatDirectGear'),null);
  assert.equal(r("$('modalTitle').textContent"),'⚔ すぐに使える予備武器');
  assert.equal(r('S.equipment.weapon'),'practice_bow');
+});
+
+test('a sole ready spare can save the last round in one tap, while Attack and Reload stay separate',()=>{
+ const setup=()=>{const r=wearScene();r("S.equipmentEffects.weapon.durability=4;S.equipmentAmmo.weapon=1;S.bag=S.bag.slice(0,1);syncInventory();renderCombat();var unchanged=JSON.stringify([S.hp,S.st,foe.hp,matchClock.sectionEndsAt,S.enemyPlayerId,S.matchStats]);");return r;};
+ const r=setup();
+ assert.equal(r('combatDirectGear.reason'),'last');
+ assert.match(r("$('mainBtn').textContent"),/攻撃/);
+ assert.equal(r("$('combatReloadBtn').hidden"),true);
+ r('activateCombatFallback()');
+ assert.equal(r('S.equipment.weapon'),'practice_hammer');
+ assert.equal(r("S.bag.find(e=>e.id==='practice_bow').ammo"),1);
+ assert.equal(r("S.bag.find(e=>e.id==='practice_bow').effects.durability"),4);
+ assert.equal(r("JSON.stringify([S.hp,S.st,foe.hp,matchClock.sectionEndsAt,S.enemyPlayerId,S.matchStats])"),r('unchanged'));
+ for(const patch of ["receive('arrows',1,null,S)","S.equipmentAmmo.weapon=0","S.equipmentAmmo.weapon=2","receive('frying_pan',1,null,S)"]){
+  const t=setup();t(patch+';activateCombatFallback()');
+  assert.equal(t('S.equipment.weapon'),'practice_bow',patch);
+ }
+ const k=setup();k("receive('frying_pan',1,null,S);renderCombat();activateCombatFallback()");
+ assert.equal(k("$('modalTitle').textContent"),'⚔ すぐに使える予備武器');
+ assert.equal(k('S.equipmentAmmo.weapon'),1);
 });
