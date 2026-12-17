@@ -513,3 +513,24 @@ test('not using a combat setup skill still allows the normal attack',()=>{
  assert.equal(r('a.burningSpiritPower||0'),0);
  assert(r('S.hp>0&&S.hp<174'));
 });
+
+test('Kankan attacks now rather than spending HP on a boost that cannot land before the evacuation window',()=>{
+ const old=kankanSetupScene(s=>s.replace('if((closingHere||matchClock.section===FINAL_SECTION-1)&&strikeAt>=cutoff)return false;',''));
+ const next=kankanSetupScene();
+ for(const r of [old,next])r('matchClock.nextBlocked=[a.place];matchClock.sectionEndsAt=now+COM_POLICY.warningMs+2*COM_ACTION_MS;a.nextActionAt=now;a.pvpAction={targetId:S.id,dueAt:now}');
+ assert(old('comShouldBurnSpirit(a,now,S)'));assert(!next('comShouldBurnSpirit(a,now,S)'));
+ for(const r of [old,next])r('updateComActors(now)');
+ assert.equal(old('S.hp'),174);assert.equal(old('a.hp'),129);
+ assert(next("S.hp>0&&S.hp<174&&a.hp===214&&a.inventory.premium_ration===3"));
+ assert.equal(next('a.matchStats.pvpAttacks'),1);
+ assert.equal(next("a.matchEvents.filter(x=>x.type==='fieldSkill').length"),0);
+});
+test('Kankan reads the slow expiration, next blocked zone, and final match end separately',()=>{
+ const r=kankanSetupScene();
+ r("matchClock.nextBlocked=[a.place];a.slowUntil=now+1000;a.slowActionDelayMs=500;matchClock.sectionEndsAt=now+COM_POLICY.warningMs+2501");
+ assert(r('comShouldBurnSpirit(a,now,S)'));
+ r('matchClock.sectionEndsAt--');assert(!r('comShouldBurnSpirit(a,now,S)'));
+ r('matchClock.nextBlocked=[];matchClock.sectionEndsAt=now+2500');assert(r('comShouldBurnSpirit(a,now,S)'));
+ r('matchClock.section=FINAL_SECTION-1');assert(!r('comShouldBurnSpirit(a,now,S)'));
+ r('matchClock.sectionEndsAt++');assert(r('comShouldBurnSpirit(a,now,S)'));
+});
