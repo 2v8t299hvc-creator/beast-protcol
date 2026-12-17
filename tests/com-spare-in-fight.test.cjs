@@ -267,7 +267,7 @@ test('an already-loaded same-ammo upgrade can replace a reload before the last-a
 });
 
 function counterWearTrial(isGun,mode,legacy=false){
- const r=scene(legacy?s=>s.replace(" const wear=decision.action==='attack'&&decision.turns>1&&comVisibleCounterWear(actor,target);"," const wear=false;"):undefined);
+ const r=scene(legacy?s=>s.replace(" const wear=counterWear||routineWear;"," const wear=false;"):undefined);
  const weapon=isGun?'practice_gun':'steel_sword',armor=isGun?"body:'charged_suit'":"arm:'steel_armguard'";
  const change={
   default:'',sound:'a.opponent=null',safe:'a.equipmentEffects.weapon.durability=4',unarmored:'S.equipment={}',
@@ -463,5 +463,28 @@ test('a ready reload still wins when the fight is short or the known swap is uns
   "a.bag[1].effects.durability=0","a.enemy={kind:'dog',generation:2}"]){
   const r=knownDroneSpareScene();r("d.hp=120;a.masteryAttacks.gun=0;receive('bullets',8,null,a);"+patch+";handleComCombatDecision(a,d,now,'drone')");
   assert.equal(r('a.equipment.weapon'),'practice_gun',patch);
+ }
+});
+
+function longWornFight(patch='',old=false){
+ const r=scene(old?s=>s.replace(" const wear=counterWear||routineWear;"," const wear=counterWear;"):undefined);
+ r(`a.equipment={weapon:'practice_hammer'};a.equipmentEffects={weapon:{id:'practice_hammer',durability:1,wearAttacks:160}};
+ a.bag=[{id:'super_wild_hammer',count:1,effects:{durability:9,bonusAttack:15}}];a.preferredWeaponType='hammer';a.masteryAttacks.hammer=220;
+ a.level=9;a.masteryAttacks.hammer=80;a.hp=220;S.level=15;S.equipment={body:'mad_doctor_gown'};S.hp=174;syncInventory(a);`+patch+`;observeOpponent(a,S,now);var result=evaluateCombat(a,S,now),before=[a.hp,S.hp,a.st,a.matchStats.searches||0,matchClock.sectionEndsAt].join();`);
+ return r;
+}
+test('in an observed long fight COM swaps a likely-to-break weapon for a genuinely safer ready spare without acting twice',()=>{
+ const r=longWornFight(),old=longWornFight('',true);
+ assert.equal(r('result.action'),'attack');assert(r('result.turns>=3'),JSON.stringify(r('result')));
+ assert.equal(old("handleComCombatDecision(a,S,now,'player')"),false);
+ assert.equal(r("handleComCombatDecision(a,S,now,'player')"),true);
+ assert.equal(r('a.equipment.weapon'),'super_wild_hammer');
+ assert.match(r('a.lastDecision.reason'),/破損寸前/);
+ assert.equal(r('a.bag[0].effects.durability'),1);
+ assert.equal(r('[a.hp,S.hp,a.st,a.matchStats.searches||0,matchClock.sectionEndsAt].join()'),r('before'));
+});
+test('a finisher, low wear or unsafe spare is not displaced by a premature swap',()=>{
+ for(const patch of ['S.hp=5','a.equipmentEffects.weapon.wearAttacks=4','a.equipmentEffects.weapon.durability=2','a.bag[0].effects.durability=0','a.bag=[]']){
+  const r=longWornFight(patch);r("handleComCombatDecision(a,S,now,'player')");assert.equal(r('a.equipment.weapon'),'practice_hammer',patch);
  }
 });
