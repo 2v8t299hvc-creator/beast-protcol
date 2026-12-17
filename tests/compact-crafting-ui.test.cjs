@@ -375,3 +375,33 @@ test('carried shortcut neither selects a duplicate instance nor survives a stale
   assert.equal(r('S.matchStats?.crafts||0'),0);
  }
 });
+
+test('two genuinely ready worn upgrades expose separate one-press results without consuming the other material',()=>{
+ for(const [target,used,kept] of [['cloth_hat','cloth','feather'],['feather_hat','feather','cloth']]){
+  const {run:r}=harness();
+  r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+    S.place='工業区画';S.equipment={head:'hat'};S.bag=[{id:'cloth',count:1},{id:'feather',count:1}];syncInventory();showEquipment();`);
+  assert.equal((r("$('modalBody').innerHTML").match(/data-equip-direct-craft="head"/g)||[]).length,2);
+  assert.equal(r(`craftDirectWornUpgrade('head','hat','${target}')`),true);
+  assert.equal(r('S.matchStats.crafts'),1);
+  assert.equal(r(`S.inventory['${target}']`),1);
+  assert.equal(r(`S.inventory['${used}']||0`),0);
+  assert.equal(r(`S.inventory['${kept}']`),1);
+  assert.equal(r('!!S.equipment.head'),false);
+  assert.match(r("$('modalBody').innerHTML"),/data-craft-equip/);
+ }
+});
+test('three ready worn outcomes remain in the recipe list; a gone option cannot be triggered',()=>{
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+  S.place='工業区画';S.equipment={legs:'boots'};S.bag=[{id:'fur',count:1},{id:'feather',count:1},{id:'fish_scale',count:1}];syncInventory();showEquipment();`);
+ const body=()=>r("$('modalBody').innerHTML");
+ assert.match(body(),/data-equip-craft="legs"/);
+ assert.doesNotMatch(body(),/data-equip-direct-craft="legs"/);
+ assert.equal(r("craftDirectWornUpgrade('legs','boots','fur_boots')"),false);
+ assert.equal(r("S.matchStats?.crafts||0"),0);
+ r("S.equipment={head:'hat'};S.bag=[{id:'cloth',count:1},{id:'feather',count:1}];syncInventory();showEquipment();takeFromBag('cloth',1);");
+ assert.equal(r("craftDirectWornUpgrade('head','hat','cloth_hat')"),false);
+ assert.equal(r('S.equipment.head'),'hat');
+ assert.equal(r('S.inventory.feather'),1);
+});
