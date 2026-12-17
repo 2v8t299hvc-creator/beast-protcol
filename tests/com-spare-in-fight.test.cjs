@@ -546,3 +546,29 @@ test('an equally safe and fast spare with more usable swings wins over the first
   assert(r('a.bag.some(x=>x.id==="steel_hammer"&&x.effects.durability===1)&&S.hp===oldHp&&(a.matchStats.attacks||0)===oldAction'));
  }
 });
+
+test('safe drone finish prefers a healthy ammo-free spare and preserves loaded rounds for the next fight',()=>{
+ const make=wear=>{
+  const r=knownDroneSpareScene();
+  r(`a.bag=[{id:'drag_energy_07',count:1,ammo:5,effects:{durability:10,bonusAttack:150}},
+    {id:'super_wild_hammer',count:1,effects:{durability:${wear},bonusAttack:24}}];
+   syncInventory(a);var before=JSON.stringify([a.hp,a.st,d.hp,a.place,a.matchStats.droneAttacks||0]);`);
+  return r;
+ };
+ const healthy=make(6),worn=make(2);
+ for(const r of [healthy,worn]){
+  assert(r("handleComCombatDecision(a,d,now,'drone')"));
+  assert.equal(r('JSON.stringify([a.hp,a.st,d.hp,a.place,a.matchStats.droneAttacks||0])'),r('before'));
+ }
+ assert.equal(healthy('a.equipment.weapon'),'super_wild_hammer');
+ assert.equal(worn('a.equipment.weapon'),'drag_energy_07');
+ assert.equal(healthy("a.bag.find(x=>x.id==='drag_energy_07'&&x.ammo===5)?.ammo"),5);
+ assert.equal(worn('a.equipmentAmmo.weapon'),5);
+ for(const r of [healthy,worn]){
+  r('comFight(a,now+3000)');
+  assert(r('d.hp===0&&a.hp===JSON.parse(before)[0]'),JSON.stringify(r('[a.equipment.weapon,d.hp,a.matchStats.guardedAttacks,a.hp,a.equipmentAmmo.weapon,a.lastDecision]')));
+ }
+ assert.equal(healthy("a.bag.find(x=>x.id==='drag_energy_07'&&x.ammo===5)?.ammo"),5);
+ assert.equal(healthy('a.matchStats.guardedAttacks'),1);
+ assert.equal(worn('a.equipmentAmmo.weapon'),4);
+});
