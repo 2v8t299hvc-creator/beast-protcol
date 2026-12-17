@@ -63,3 +63,30 @@ test('COM uses the actual equipment-adjusted heal duration and next evacuation t
  run('matchClock.nextBlocked=["山岳区画"];matchClock.sectionEndsAt=now+1000');
  assert.equal(run('comInjuryTreatmentFits(a,now)'),true);
 });
+
+test('near failure saves a ready, intact gun before an unloaded higher-power gun, without reloading or equipping',()=>{
+ const run=setup();
+ run(`a.character='snow_leopard';a.preferredWeaponType='gun';a.equipment.weapon='practice_gun';
+ a.equipmentAmmo.weapon=1;a.equipmentEffects.weapon={durability:2};
+ var loaded={id:'practice_gun',ammo:2,count:1,effects:{durability:8}},
+   empty={id:'drag_energy_07',ammo:0,count:1,effects:{durability:10}};
+ a.bag=[loaded,empty,{id:'bullets',count:1},{id:'iron',count:1},{id:'ration',count:1},{id:'drink',count:1}];syncInventory(a);
+ var plan={needed:{iron:1,bullets:1}};
+ var before=JSON.stringify([a.equipment.weapon,a.equipmentAmmo.weapon,a.equipmentEffects.weapon,a.hp,a.st,a.place]);
+ `);
+ assert(run('comWeaponValue(a,empty.id,empty.effects)>comWeaponValue(a,loaded.id,loaded.effects)'));
+ assert.equal(run('comBagReserve(a)?.id'),'practice_gun');
+ run('a.bag.reverse();syncInventory(a)');
+ assert.equal(run('comBagReserve(a)?.id'),'practice_gun');
+ run("comMakeRoom(a,'cloth',1,plan,now)");
+ assert.equal(run('regionObjects[a.place].at(-1).id'),'drag_energy_07');
+ assert.equal(run("a.bag.find(x=>x.id==='practice_gun').ammo"),2);
+ assert.equal(run('JSON.stringify([a.equipment.weapon,a.equipmentAmmo.weapon,a.equipmentEffects.weapon,a.hp,a.st,a.place])'),run('before'));
+ assert.equal(run('a.inventory.bullets'),1);
+ run("a.bag.unshift(empty);loaded.effects.durability=1;syncInventory(a)");
+ assert.equal(run('comBagReserve(a)?.id'),'drag_energy_07','a second last-swing weapon is not an intact reserve');
+ run('loaded.effects.durability=8;empty.ammo=2');
+ assert.equal(run('comBagReserve(a)?.id'),'drag_energy_07','if both are ready, preserve the stronger one');
+ run('a.equipmentAmmo.weapon=6;a.equipmentEffects.weapon.durability=9');
+ assert.equal(run('comBagReserve(a)'),null,'healthy main equipment does not hoard a spare');
+});
