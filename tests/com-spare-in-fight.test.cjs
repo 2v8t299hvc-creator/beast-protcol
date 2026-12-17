@@ -632,3 +632,29 @@ test('a pinned COM can finish with a guarded ordinary hit rather than spend a le
   assert(r('S.hp===0&&a.hp===priorHp&&a.place===origin&&a.inventory.ration===n&&a.characterSkillReadyAt===oldSkill&&a.matchStats.guardedAttacks===1&&!(a.matchStats.recoveryItems||0)'));
  }
 });
+
+test('Kankan keeps his HP and takes one guarded finishing hit even when ink lowers accuracy',()=>{
+ const setup=()=>{
+  const r=scene();
+  r(`Object.assign(a,{character:'kankan',equipment:{weapon:'super_wild_hammer'},equipmentAmmo:{},
+    equipmentEffects:{weapon:{bonusAttack:24}},bag:[],masteryAttacks:{hammer:0},characterFieldReadyAt:0});
+   a.hp=actorMax(a,'hp');syncInventory(a);receive('steak',4,null,a);
+   S.hp=1;S.equipment={};applyStatus('blackInk',now,a);
+   observeOpponent(a,S,now);a.pvpAction={targetId:S.id,dueAt:now};
+   var originalHp=a.hp,originalFood=a.inventory.steak;Math.random=()=>.9999;`);
+  return r;
+ };
+ const r=setup();
+ assert(r("evaluateCombat(a,S,now,'player').accuracy<85&&weakestGuardedPvpHit(a,S,now)>=S.hp"));
+ r('comFightOpponent(a,now)');
+ assert.equal(r('S.hp'),0);assert.equal(r('a.hp'),r('originalHp'));
+ assert.equal(r('a.characterFieldReadyAt'),0);assert.equal(r('a.inventory.steak'),r('originalFood'));
+ assert.equal(r('a.matchStats.pvpAttacks'),1);assert.equal(r('a.matchStats.guardedAttacks'),1);
+ assert.equal(r('a.matchStats.recoveryItems||0'),0);
+ const high=setup();
+ high('S.hp=weakestGuardedPvpHit(a,S,now)+1');
+ assert.equal(high('comShouldBurnSpirit(a,now,S)'),true);
+ high('var before=S.hp;comFightOpponent(a,now)');
+ assert.equal(high('S.hp'),high('before'));assert(high('a.hp<originalHp&&a.characterFieldReadyAt>now'));
+ assert.equal(high('a.matchStats.pvpAttacks||0'),0);
+});
