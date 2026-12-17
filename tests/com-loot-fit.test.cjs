@@ -165,3 +165,45 @@ test('ammo-only priority preserves the normal pickup order with a loaded spare, 
   assert.equal(r('body.items.length'),1,patch);
  }
 });
+
+test('a break-prone carried spare no longer blocks a healthy replacement when the bow runs dry',()=>{
+ for(const [durability,wear,expect] of [[0,160,'practice_bow'],[1,160,'practice_bow'],[1,0,'dragon_scale'],[7,160,'dragon_scale']]){
+  const r=dryLoot(`a.bag[3]={id:'mighty_bow',count:1,ammo:4,effects:{durability:${durability},wearAttacks:${wear}}};syncInventory(a);
+   var stats0=JSON.stringify([a.hp,a.st,a.equipmentAmmo.weapon,a.searches]);`);
+  assert.equal(r('comLoot(a,now,plan)'),true);
+  assert.equal(r('a.bag.at(-1).id'),expect);
+  assert.equal(r('a.equipment.weapon'),'azusa_bow');
+  assert.equal(r('body.items.length'),1);
+  assert.equal(r('JSON.stringify([a.hp,a.st,a.equipmentAmmo.weapon,a.searches])'),r('stats0'));
+ }
+});
+test('a break-prone corpse spare gets no emergency priority over a healthy option or ordinary loot',()=>{
+ const r=dryLoot("body.items[1].effects={durability:1,wearAttacks:160}");
+ assert.equal(r('comWantsReadyFallback(a,body.items[1].id,body.items[1])'),false);
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('a.inventory.dragon_scale'),1);
+ assert.equal(r('body.items[0].effects.durability'),1);
+ const t=dryLoot("a.bag[3]={id:'mighty_bow',count:1,ammo:5,effects:{durability:0,bonusAttack:100}};syncInventory(a)");
+ assert.equal(t('comWeaponSwapGain(a,a.bag[3])'),0);
+ assert(t('comLoot(a,now,plan)'));
+ assert.equal(t('a.equipmentAmmo.weapon'),0);
+ assert(t('comEquipBetter(a,now+3000)'));
+ assert.equal(t('a.equipment.weapon'),'practice_bow');
+ assert.equal(t('a.equipmentAmmo.weapon'),5);
+ assert.equal(t('a.bag.find(x=>x.id==="mighty_bow").effects.durability'),0);
+});
+
+
+test('after pickup COM equips the intact fallback instead of a stronger last-swing bow, but uses a sole usable spare',()=>{
+ const make=extra=>dryLoot("a.bag[3]={id:'mighty_bow',count:1,ammo:5,effects:{durability:1,wearAttacks:160,bonusAttack:100}};syncInventory(a);"+extra);
+ const safe=make("");
+ assert(safe('comLoot(a,now,plan)'));
+ assert.equal(safe('a.equipment.weapon'),'azusa_bow');
+ assert(safe('comEquipBetter(a,now+3000)'));
+ assert.equal(safe('a.equipment.weapon'),'practice_bow');
+ assert.equal(safe('a.equipmentAmmo.weapon'),5);
+ assert.equal(safe('a.bag.find(x=>x.id==="mighty_bow").effects.durability'),1);
+ const sole=make("");
+ assert(sole('comEquipBetter(a,now)'));
+ assert.equal(sole('a.equipment.weapon'),'mighty_bow');
+});
