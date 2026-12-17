@@ -86,3 +86,23 @@ for(const [change,reason] of [['matchClock.ended=true;matchClock.result="win"','
 }
 fixture();run('showStock()');assert.match(run("$('modalBody').innerHTML"),/探索1秒/);
 assert.doesNotMatch(run("$('modalBody').innerHTML"),/ disabled>/);
+
+// Ammunition shown in stock is the same normalized load as discovery and the actual stored item.
+for(const [id,load] of [['practice_bow',0],['practice_gun',3],['practice_gun',null]]){
+ fixture();
+ run(`S.found=[{uid:'ammo-card',id:'${id}',count:1,area:S.place,ammo:${JSON.stringify(load)},effects:{durability:7}}];showStock();`);
+ const rounds=run('discoveryLoadedRounds(S.found[0])');
+ const blurb=run("$('modalBody').innerHTML");
+ assert.match(blurb,new RegExp('data-stock-ammo="'+(rounds?'loaded':'empty')+'">装填 '+rounds+'発[\\s\\S]*耐久7'));
+ assert.doesNotMatch(blurb,/data-stock-reclaim/);
+ assert.equal((blurb.match(/class="bp-stock-detail"/g)||[]).length,1);
+ run('searchStockRow(0,stockViewSerial)');h.tickAction();
+ assert.match(run("$('modalBody').innerHTML"),new RegExp('data-discovery-ammo="[^"]+">装填 '+rounds+'発'));
+ run('decideFound(true)');
+ eq('S.bag.at(-1).ammo',rounds);eq('S.bag.at(-1).effects.durability',7);eq('S.ticks',1);
+}
+fixture();run("S.found=['practice_gun',{id:'stone',count:1,area:S.place}];showStock()");
+const oldStringHTML=run("$('modalBody').innerHTML");
+assert.match(oldStringHTML,new RegExp('装填 '+run("equipmentDef('practice_gun').capacity")+'発'));
+assert.equal((oldStringHTML.match(/data-stock-ammo=/g)||[]).length,1);
+console.log('PASS: stock shows the exact loaded rounds, including 0/default; rediscovery and acquisition still charge one search.');
