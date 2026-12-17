@@ -321,3 +321,31 @@ test('a ready-looking upgrade cannot consume changed ingredients, bag copies, or
   assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])'),before);
  }
 });
+
+test('from equipped-item details the same ready upgrade takes one craft press, not a recipe visit',()=>{
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='工業区画';S.equipment={weapon:'wood_hammer'};S.bag=[{id:'steel',count:1}];syncInventory();showEquippedDetail('weapon','wood_hammer');`);
+ assert.match(r("$('modalBody').innerHTML"),/data-equip-direct-craft="weapon"[^>]*craftDirectWornUpgrade\('weapon','wood_hammer','steel_hammer',true\)/);
+ assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer')"),false);
+ assert.equal(r('S.matchStats?.crafts||0'),0);
+ assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer',true)"),true);
+ assert.equal(r('S.matchStats.crafts'),1);
+ assert.equal(r('S.inventory.steel_hammer'),1);
+ assert.equal(r('S.inventory.steel||0'),0);
+ assert.match(r("$('modalBody').innerHTML"),/data-craft-equip/);
+ assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer',true)"),false);
+ assert.equal(r('S.matchStats.crafts'),1);
+});
+
+test('equipped-item details revert to recipe browsing if the direct craft becomes unsafe or stale',()=>{
+ for(const patch of ["S.bag=[];syncInventory()","receive('wood_hammer',1)","S.enemy=true","closeModal()","S.equipment.weapon='wood_sword'"]){
+  const {run:r}=harness();
+  r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+  S.place='工業区画';S.equipment={weapon:'wood_hammer'};S.bag=[{id:'steel',count:1}];syncInventory();showEquippedDetail('weapon','wood_hammer');`+patch);
+  const before=r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])');
+  assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer',true)"),false,patch);
+  assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])'),before);
+  assert.equal(r('S.matchStats?.crafts||0'),0);
+ }
+});
