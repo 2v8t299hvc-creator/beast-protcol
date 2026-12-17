@@ -253,3 +253,21 @@ test('replacement shortcut rejects a full bag, stale equipment, new panels or in
  const r=foundGear();r(extra+'showDiscovery()');
  assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-discovery-wear/);
 });
+
+test('discovered ranged weapons show their current rounds next to wear, before the one-tap decision',()=>{
+ const r=foundGear();
+ const html=()=>r("$('modalBody').innerHTML");
+ assert.match(html(),/data-discovery-ammo="loaded">装填 3発<\/span> 〔耐久7\/10〕/);
+ r('bow.ammo=0;showDiscovery()');assert.match(html(),/data-discovery-ammo="empty">装填 0発<\/span>/);
+ assert(r('openDiscoveryCompare(tok)'));assert.match(html(),/装填 0\/20/);
+ r('showDiscovery();delete bow.ammo;showDiscovery()');
+ const capacity=r('equipmentDef(bow.id).capacity');
+ assert.match(html(),new RegExp('data-discovery-ammo="loaded">装填 '+capacity+'発'));
+ assert(r('openDiscoveryCompare(tok)'));assert.match(html(),new RegExp('装填 '+capacity+'/'));
+ r('showDiscovery()');assert(r('equipWornDiscoveryGear([...discoveryWear.keys()][0])'));
+ assert.equal(r('S.equipmentAmmo.weapon'),capacity);
+ for(const id of ['stone','practice_knife','simple_armguard']){
+  assert.equal(r('discoveryLoadedRounds({id:'+JSON.stringify(id)+'})'),null);
+  assert.doesNotMatch(r('discoveryGearStatus({id:'+JSON.stringify(id)+'})'),/data-discovery-ammo/);
+ }
+});
