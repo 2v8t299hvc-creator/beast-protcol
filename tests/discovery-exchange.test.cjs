@@ -271,3 +271,19 @@ test('discovered ranged weapons show their current rounds next to wear, before t
   assert.doesNotMatch(r('discoveryGearStatus({id:'+JSON.stringify(id)+'})'),/data-discovery-ammo/);
  }
 });
+
+test('full-bag exchange keeps the incoming weapon’s actual wear and rounds beside its name',()=>{
+ for(const ammo of [3,0,null]){
+  const r=foundGear(),expected=ammo??r("equipmentDef(bow.id).capacity");r(`for(const id of ['fur','cloth','wire','wood','steak','egg'])receive(id,1);
+    ${ammo===null?'delete bow.ammo':'bow.ammo='+ammo};showDiscovery();var before=snap(),ticks=S.ticks;
+    openDiscoveryExchange(tok);`);
+  assert.equal(r('snap()'),r('before'));
+  assert.match(r("$('modalBody').innerHTML"),new RegExp('data-exchange-intake><span data-discovery-ammo="'+(expected?'loaded':'empty')+'">装填 '+expected+'発</span> 〔耐久7/10〕'));
+  r('var ticket=discoveryExchange.ticket;confirmDiscoveryExchange(ticket,0);confirmDiscoveryExchange(ticket,0)');
+  assert.equal(r('S.bag.find(x=>x.id==="strong_bow").ammo'),expected);
+  assert.equal(r('S.bag.find(x=>x.id==="strong_bow").effects.durability'),7);
+  assert(r("S.bag.length===6&&S.equipment.weapon==='practice_bow'&&S.ticks===ticks"));
+ }
+ const {run}=fixture();run('openDiscoveryExchange(token)');
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-exchange-intake/);
+});
