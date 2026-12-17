@@ -412,3 +412,17 @@ test('a trapped COM uses the smallest heal that survives an observed hit instead
   }
  }
 });
+
+test('trapped COM will take a single survivable heal even when its usual safety margin does not fit',()=>{
+ for(const [delta,expected] of [[-1,'steak'],[0,'ration'],[1,'ration']]){
+  const r=healEscapeScene(`a.hp=actorMax(a,'hp')-40;receive('steak',1,null,a);a.biteUntil=now+5000;
+   a.observedOpponents[S.id].damage=actorMax(a,'hp')+(${delta});`);
+  assert.equal(r('heal.id'),'ration');
+  assert(r('decision.action==="retreat"&&baseHp+heal.heal<=decision.incoming'));
+  assert.equal(r('decision.incoming-actorMax(a,"hp")'),delta);
+  assert(r('handleComCombatDecision(a,S,now,"player")'));
+  assert(r('a.place===room&&a.st===baseSt&&S.hp===enemyHP&&a.matchStats.recoveryItems===1&&!(a.matchStats.moves||0)&&!(a.matchStats.pvpAttacks||0)'));
+  assert.equal(r('a.inventory.steak||0'),expected==='steak'?0:1);
+  assert.equal(r('a.hp'),r(expected==='steak'?'actorMax(a,"hp")':'baseHp+20'));
+ }
+});
