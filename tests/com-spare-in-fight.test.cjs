@@ -446,3 +446,22 @@ test('the partly loaded shortcut does not override an adequate shot, reload, or 
   assert.equal(r('a.equipment.weapon'),'practice_gun',patch);
  }
 });
+
+test('reload and a guaranteed drone finish take the same preparation turn; COM can save the bullets',()=>{
+ const r=knownDroneSpareScene(),old=knownDroneSpareScene('ready',true);
+ for(const q of [r,old])q("d.hp=120;a.masteryAttacks.gun=0;receive('bullets',8,null,a);var counts=[a.hp,a.st,d.hp,a.matchStats.recoveryItems||0].join();");
+ const p=r("evaluateCombat(a,d,now,'drone')");assert.equal(p.action,'reload');assert(p.turns>=3);
+ for(const q of [r,old])q("comFight(a,now)");
+ assert.equal(old('a.equipment.weapon'),'practice_gun');assert(old('a.equipmentAmmo.weapon>0'));
+ assert(r("a.equipment.weapon==='super_wild_hammer'&&a.lastDecision.action==='swap'&&a.lastDecision.reason.startsWith('装填しても数発必要')&&a.inventory.bullets===8"));
+ assert(r("[a.hp,a.st,d.hp,a.matchStats.recoveryItems||0].join()===counts&&a.enemy.generation===3"));
+ r("comFight(a,now+3000)");
+ assert(r("d.hp===0&&a.loot&&a.matchStats.guardedAttacks===1&&a.inventory.bullets===8"));
+});
+test('a ready reload still wins when the fight is short or the known swap is unsafe',()=>{
+ for(const patch of ["d.hp=20","a.hp=80","a.damageNotice={at:now,area:a.place}",
+  "a.bag[1].effects.durability=0","a.enemy={kind:'dog',generation:2}"]){
+  const r=knownDroneSpareScene();r("d.hp=120;a.masteryAttacks.gun=0;receive('bullets',8,null,a);"+patch+";handleComCombatDecision(a,d,now,'drone')");
+  assert.equal(r('a.equipment.weapon'),'practice_gun',patch);
+ }
+});
