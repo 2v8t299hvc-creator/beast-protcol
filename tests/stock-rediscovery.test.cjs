@@ -129,3 +129,29 @@ for(const patch of ['S.equipment.weapon="practice_bow"','S.found[0].area="森林
  assert.doesNotMatch(armoryStock(patch),/data-stock-open-slot|発見後に装備可/,patch);
 }
 console.log('PASS: a full bag with an empty equipment slot previews the existing legal stock path; search and explicit gear pickup preserve exact rounds and wear.');
+
+function ownDroppedGear(fill=true){
+ fixture();run(`S.bag=[{id:'practice_bow',count:1,ammo:3,effects:{durability:7,wearAttacks:2}}];syncInventory();
+ placeBagStack(S.bag.shift());globalThis.mine=S.found[0];
+ S.bag=${fill?'Array.from({length:6},()=>({id:"cloth",count:10}))':'[]'};
+ delete S.equipment.weapon;syncInventory();showStock();globalThis.view=stockViewSerial;`);
+}
+const stateWithGear=()=>JSON.stringify([snapshot(),run('equipmentMetadata(S,"weapon")'),run('equipped("weapon")')]);
+for(const full of [false,true]){
+ ownDroppedGear(full);run('searchStockRow(0,view)');h.tickAction();
+ run('equipEmptyDiscoveryGear(discoveryChoiceToken(mine))');const old=stateWithGear();
+ ownDroppedGear(full);assert.match(run("$('modalBody').innerHTML"),/data-stock-reequip.*探索して空き枠に装備.*装備して回収/);
+ run('reequipStock(mine.uid,view);reequipStock(mine.uid,view)');eq('S.st',117);eq('equipped("weapon")',null);eq('mine.taken',false);
+ h.tickAction();assert.equal(stateWithGear(),old);eq('S.ticks',1);eq('S.equipmentAmmo.weapon',3);eq('S.equipmentEffects.weapon.durability',7);
+}
+ownDroppedGear();run('reequipStock(mine.uid,view);S.equipment.weapon="practice_gun"');h.tickAction();
+eq('equipped("weapon")','practice_gun');eq('S.pendingFound===mine',true);eq('mine.taken',false);eq('S.ticks',1);
+ownDroppedGear();run('reequipStock(mine.uid,view);S.actionToken++');h.tickAction();
+eq('equipped("weapon")',null);eq('mine.taken',false);eq('S.ticks',0);
+ownDroppedGear();run('pushStock({uid:"other",id:"stone",count:1,area:S.place});reequipStock(mine.uid,view)');h.tickAction();
+eq('equipped("weapon")','practice_bow');eq('S.found[0].uid','other');eq('S.ticks',1);
+for(const patch of ['showStock()','closeModal()','S.place="森林区画"','S.locationVersion++','S.equipment.weapon="practice_gun"',
+ 'S.enemy=true','mine.count=2','mine.taken=true','mine.uid="ordinary-find"','mine.dropped=false','S.found[0]={...mine}']){
+ ownDroppedGear();run(patch+';reequipStock(mine.uid,view)');eq('S.st',120);eq('S.ticks',0);eq('S.busy',false);
+}
+console.log('PASS: a named own-item equip shortcut pays the original search exactly once. Same result as two taps, including full bags, reordering, retained wear and fallback.');
