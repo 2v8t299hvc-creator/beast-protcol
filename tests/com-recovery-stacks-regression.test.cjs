@@ -86,3 +86,41 @@ test('ordinary injury order is retained without exactly one evacuation care wind
   assert.equal(run('comInjuryCarePart(a,now)'),'head',tweak);
  }
 });
+test('the last safe care window saves a COM when one fewer HP makes evacuation survivable',()=>{
+ const run=setup();
+ run(`a.bodyInjuries={head:true,leg:true};a.bag=[];syncInventory(a);
+   matchClock.nextBlocked=[a.place];
+   var cadence=COM_ACTION_MS+actionDelayMs(a,now),care=Math.ceil(bodyTreatmentDuration(a)/cadence)*cadence;
+   var warnAt=now+care+cadence;matchClock.sectionEndsAt=warnAt+COM_POLICY.warningMs;
+   a.st=movementStaminaCost(a,warnAt)-3;a.hp=3;
+   var oldPlace=a.place, oldClock=matchClock.sectionEndsAt;
+   stepCom(a,now);`);
+ assert.equal(run('a.bodyTreatment.part'),'leg');
+ assert(run('a.hp===3&&a.place===oldPlace&&matchClock.sectionEndsAt===oldClock'));
+ assert(run('updateBodyTreatment(a,a.bodyTreatment.dueAt)'));
+ assert(run("!hasBodyInjury(a,'leg')&&hasBodyInjury(a,'head')"));
+ assert.equal(run('movementCostBreakdown(a,warnAt).hpCost'),2);
+ run('stepCom(a,warnAt)');
+ assert(run('a.place!==oldPlace&&a.hp===1&&a.st===0&&matchClock.sectionEndsAt===oldClock'));
+ assert.equal(run('a.matchStats.moves'),1);
+ assert.equal(run('a.matchStats.recoveryItems||0'),0);
+});
+test('without a survival difference the last care window still treats the head first',()=>{
+ for(const hp of [2,4]){
+  const run=setup();
+  run(`a.bodyInjuries={head:true,leg:true};matchClock.nextBlocked=[a.place];
+   var care=bodyTreatmentDuration(a),warnAt=now+care+2000;
+   matchClock.sectionEndsAt=warnAt+COM_POLICY.warningMs;
+   a.st=movementStaminaCost(a,warnAt)-3;a.hp=${hp}`);
+  assert.equal(run('comInjuryCarePart(a,now)'),'head');
+ }
+});
+test('the extra survival rule does not promise a blocked or locked exit',()=>{
+ for(const tweak of ["matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place)","a.moveDecisionReadyAt=warnAt+1"]){
+  const run=setup();
+  run(`a.bodyInjuries={head:true,leg:true};matchClock.nextBlocked=[a.place];
+   var warnAt=now+bodyTreatmentDuration(a)+2000;matchClock.sectionEndsAt=warnAt+COM_POLICY.warningMs;
+   a.st=movementStaminaCost(a,warnAt)-3;a.hp=3;`+tweak);
+  assert.equal(run('comInjuryCarePart(a,now)'),'head');
+ }
+});
