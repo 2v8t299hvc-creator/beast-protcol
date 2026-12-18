@@ -278,3 +278,31 @@ test('the attack button identifies a barehanded strike while a finite ranged wea
  run(`S.busy=false;S.equipment.weapon='laser_rifle';renderCombat()`);assert.equal(text(),'⚔ 攻撃');
  run(`S.enemy=false;S.equipment.weapon='practice_gun';renderCombat()`);assert.equal(text(),'⌕ 探索');
 });
+
+test('a single ready spare offers a direct alternative to reloading an empty weapon',()=>{
+ const setup=()=>{
+  const {run}=harness();
+  run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+   matchClock.sectionEndsAt=gameNow()+90000;S.place='山岳区画';S.enemy=true;S.enemyKind='bird';S.ehp=50;
+   S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=0;S.equipmentEffects={weapon:{id:'practice_gun',durability:6}};
+   S.bag=[{id:'practice_bow',count:1,ammo:3,effects:{id:'practice_bow',durability:8}},{id:'bullets',count:5},{id:'wood',count:1},{id:'water',count:1},{id:'cloth',count:1},{id:'stone',count:1}];syncInventory();closeModal();renderCombat();
+   var before=JSON.stringify([S.hp,S.st,S.ehp,S.enemyKind]), item=S.bag[0];`);
+  return run;
+ };
+ const r=setup();
+ assert.equal(r("$('combatFallbackBtn').hidden"),false);
+ assert.match(r("$('combatFallbackBtn').textContent"),/^持替：/);
+ assert.equal(r("$('combatReloadBtn').textContent"),'装填 +5');
+ r('activateCombatFallback()');
+ assert.equal(r('S.equipment.weapon'),'practice_bow');assert.equal(r('S.equipmentAmmo.weapon'),3);
+ assert.equal(r('S.equipmentEffects.weapon.durability'),8);
+ assert(r("S.bag.some(x=>x.id==='practice_gun'&&x.ammo===0&&x.effects.durability===6)&&S.bag.length===6"));
+ assert.equal(r('S.inventory.bullets'),5);assert(!r("matchStats(S).reloads||$('back').classList.contains('on')"));
+ assert.equal(r('JSON.stringify([S.hp,S.st,S.ehp,S.enemyKind])'),r('before'));
+ const reload=setup();reload('reloadCombatWeapon()');
+ assert.equal(reload('S.equipmentAmmo.weapon'),5);assert.equal(reload('S.equipment.weapon'),'practice_gun');
+ assert.equal(reload('matchStats(S).reloads'),1);assert(reload("S.bag.some(x=>x.id==='practice_bow'&&x.ammo===3&&x.effects.durability===8)"));assert(reload("$('combatFallbackBtn').hidden"));
+ for(const patch of ["S.bag[0]={...item}","S.equipmentAmmo.weapon=1","S.busy=true","S.bag[0].ammo=0","S.enemyKind='fish'"]){
+  const s=setup();s(patch+';activateCombatFallback()');assert.equal(s('S.equipment.weapon'),'practice_gun',patch);
+ }
+});

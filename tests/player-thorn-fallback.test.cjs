@@ -68,8 +68,11 @@ test('a stale direct control cannot equip after firing its last shot or replacin
  assert.equal(g('S.equipment.weapon'),'practice_bow');assert.equal(g("$('back').classList.contains('on')"),false);
  g("renderCombat();S.bag[0]={id:'practice_hammer',count:1};syncInventory();activateCombatFallback()");
  assert.equal(g('S.equipment.weapon'),'practice_bow');
- g("S.encounterSnapshot.equipment.body=null;S.bag.push({id:combatReloadOption().id,count:1});syncInventory();renderCombat()");
- assert.equal(g('combatDirectGear'),null);
+ g("S.encounterSnapshot.equipment.body=null;S.bag.push({id:combatReloadOption().id,count:1});syncInventory();activateCombatFallback()");
+ assert.equal(g('S.equipment.weapon'),'practice_bow');
+ g('renderCombat()');
+ assert.equal(g('combatDirectGear.reason'),'dryWithReserve');
+ assert.equal(g("$('combatReloadBtn').hidden"),false);
 });
 
 test('the single named thorn-safe spare equips from battle with no extra action or attack',()=>{
