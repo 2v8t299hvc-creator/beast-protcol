@@ -84,3 +84,34 @@ test('co-located missing inputs offer one ordinary search or the map, without ch
  assert(r(`tap()&&S.busy&&S.st===20-cost&&S.hp===80&&S.bag.length===0&&S.place===area`));
  assert.equal(r('tap()'),false);
 });
+
+function batchRoute(setup=''){
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.section=3;matchClock.sectionEndsAt=gameNow()+50000;
+  S.place='森林区画';S.hp=80;S.st=20;S.bag=[];S.equipment={};syncInventory();
+  matchClock.blocked=[];matchClock.nextBlocked=[];for(const a of comActors)a.place='待機所';
+  ${setup};setCraftTarget('simple_armguard');
+  var cards=()=>[...$('modalBody').innerHTML.matchAll(/<button type="button" data-map-index="([0-9]+)" class="bp-region-card/g)].map(m=>Object.keys(regionStock)[+m[1]]);
+  var state=()=>JSON.stringify([S.place,S.hp,S.st,S.bag,S.equipment,S.craftTarget,S.busy]);`);
+ return r;
+}
+test('craft guidance puts the best open co-located source first, without adding a button or action',()=>{
+ const r=batchRoute(),b=r('state()');
+ assert(r('openCraftTargetMap()'));
+ assert.equal(r('cards()[0]'),'戦闘演習区画');
+ assert.equal(r('new Set(cards()).size'),18);
+ assert.equal(r('cards().length'),18);
+ assert.equal(r('state()'),b);
+ assert(r("move('戦闘演習区画');S.place==='戦闘演習区画'&&S.st===15&&S.hp===80&&!S.busy&&!S.bag.length"));
+});
+test('normal map and closing, dry, unsafe or out-of-date batch destinations are not promoted',()=>{
+ for(const setup of ["","matchClock.nextBlocked=['戦闘演習区画']","matchClock.blocked=['戦闘演習区画']",
+  "observedDryAreas.add('戦闘演習区画')","S.st=0","S.busy=true","S.enemy=true","receive('cloth',1)","S.place='戦闘演習区画'"]){
+  const r=batchRoute(setup);
+  if(setup)r('openCraftTargetMap()');else r('closeModal();showMap(false)');
+  assert.equal(r('cards()[0]'),'山岳区画',setup);
+ }
+ const r=batchRoute();
+ assert(r("openCraftMaterialMap('scrap','simple_armguard')"));
+ assert.equal(r('cards()[0]'),'地下機構区画');
+});
