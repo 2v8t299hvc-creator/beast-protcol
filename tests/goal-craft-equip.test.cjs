@@ -40,11 +40,11 @@ test('the equipment shortcut lists gear first without reordering the actual bag'
   showEquipment();`);
  assert.match(r("$('modalBody').innerHTML"),/data-equip-bag onclick="showBag\(true\)"/);
  assert.deepEqual(plain('bagDisplayIndices()'),[0,1,2,3,4,5]);
- assert.deepEqual(plain('bagDisplayIndices(true)'),[4,5,0,1,2,3]);
+ assert.deepEqual(plain('bagDisplayIndices(true)'),[5,4,0,1,2,3]);
  const indices=()=>[...r("$('modalBody').innerHTML").matchAll(/data-bag-stack="(\d+)"/g)].map(x=>+x[1]);
- r('showBag(true)');assert.deepEqual(indices(),[4,5,0,1,2,3]);
+ r('showBag(true)');assert.deepEqual(indices(),[5,4,0,1,2,3]);
  assert.match(r("$('modalBody').innerHTML"),/showItemStack\(4,'gear'\)/);
- r("showItemStack(4,'gear')");assert(r("!$('bagCompareHeaderReturn').hidden&&returnFromBagComparison()"));assert.deepEqual(indices(),[4,5,0,1,2,3]);
+ r("showItemStack(4,'gear')");assert(r("!$('bagCompareHeaderReturn').hidden&&returnFromBagComparison()"));assert.deepEqual(indices(),[5,4,0,1,2,3]);
  r('showItemStack(4,true)');assert(r("!$('bagCompareHeaderReturn').hidden&&returnFromBagComparison()"));assert.deepEqual(indices(),[0,1,2,3,4,5]);
  r('showBag()');assert.deepEqual(indices(),[0,1,2,3,4,5]);
  r("showBag(true);");assert(r('original===JSON.stringify(S.bag)&&token===S.actionToken&&hp===S.hp&&st===S.st&&priorClock===matchClock.sectionEndsAt'));
@@ -168,4 +168,20 @@ test('a pinned gear shortcut rejects changed copies, movement, or an obsolete sc
  }
  const r=scene();r("receive('reinforced',1);receive('reinforced',1);showCraftTarget()");
  assert.doesNotMatch(r(body),/data-goal-equip=/);
+});
+
+test('equipment bag brings empty slots first without shifting actual indexes or adding an equip step',()=>{
+ const r=scene();
+ r(`S.bag=[];syncInventory();for(const id of ['stone','wood_hammer','reinforced','rock_salt','feather','boots'])receive(id,1);
+   var before=JSON.stringify(S.bag),deadline=matchClock.sectionEndsAt,hp=S.hp,st=S.st;showEquipment();showBag(true);`);
+ const rows=()=>[...r("$('modalBody').innerHTML").matchAll(/data-bag-stack="(\d+)"/g)].map(x=>+x[1]);
+ assert.deepEqual(rows(),[5,1,2,0,3,4]);
+ assert.match(r("$('modalBody').innerHTML"),/data-bag-stack="5"[\s\S]*?equipFromGearBag\('boots',5\)/);
+ assert(r('before===JSON.stringify(S.bag)&&deadline===matchClock.sectionEndsAt&&hp===S.hp&&st===S.st'));
+ r("equipFromGearBag('boots',5)");
+ assert.equal(r('S.equipment.legs'),'boots');
+ assert(r('S.equipment.weapon==="glove"&&S.bag.length===5&&(S.inventory.boots||0)===0&&deadline===matchClock.sectionEndsAt'));
+ assert.deepEqual(rows(),[1,2,0,3,4]);
+ r("equipFromGearBag('boots',5)");assert.equal(r('S.equipment.legs'),'boots');
+ r('showBag()');assert.deepEqual(rows(),[0,1,2,3,4]);
 });
