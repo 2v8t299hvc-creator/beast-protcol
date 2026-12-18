@@ -100,3 +100,35 @@ test('a retrying patrol never overrides known danger, active pressure, or a prev
   assert(r('a.place===oldArea&&a.matchStats.searches===2&&!a.opponent'),rule);
  }
 });
+
+function exitBeforeMealCase(mutate='',entry=false){
+ const r=setup();
+ r(`a.hp=Math.floor(actorMax(a,'hp')*.6);a.st=actorMax(a,'stamina');
+  a.moveDecisionReadyAt=0;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place&&x!=='海岸区画'&&x!=='港湾区画');
+  matchClock.nextBlocked=[...matchClock.blocked,'港湾区画'];
+  receive('fried_garlic',1,null,a);a.damageNotice={area:a.place,at:now};${mutate};
+  var from=a.place,oldHp=a.hp,oldSt=a.st,oldClock=matchClock.sectionEndsAt,cost=movementStaminaCost(a,now);
+  var p={id:null,missing:{},needed:{},crafts:[]};${entry?'stepCom(a,now)':'comLeaveUnderFire(a,p,now)'}`);
+ return r;
+}
+test('COM slips out of fresh danger first when the known open exit costs only stamina',()=>{
+ const r=exitBeforeMealCase('',true);
+ assert.equal(r('a.place'),'海岸区画');
+ assert(r('a.hp===oldHp&&a.st===oldSt-cost&&a.inventory.fried_garlic===1'));
+ assert(r('a.matchStats.retreats===1&&!a.matchStats.recoveryItems&&!a.matchStats.searches&&!a.opponent&&!a.enemy'));
+ assert(r('a.dangerAreas[from]===now+90000&&matchClock.sectionEndsAt===oldClock'));
+ assert(r("a.matchEvents.some(e=>e.type==='retreat'&&e.text.includes('安全な区画'))"));
+});
+test('retreat-first does not steal a turn from urgent healing, unsafe exit, an ongoing fight or a departure cooldown',()=>{
+ for(const setup of [
+  "a.hp=Math.floor(actorMax(a,'hp')*.35)",
+  'a.st=0',
+  "a.dangerAreas={'海岸区画':now+10000}",
+  'a.moveDecisionReadyAt=now+2000',
+  "a.enemy={kind:'dog',generation:1}"
+ ]){
+  const r=exitBeforeMealCase(setup);
+  assert(r('a.place===from&&a.st===oldSt&&a.hp>oldHp&&!a.inventory.fried_garlic'),setup);
+  assert(r('a.matchStats.recoveryItems===1&&!a.matchStats.retreats&&!a.matchStats.searches&&matchClock.sectionEndsAt===oldClock'),setup);
+ }
+});
