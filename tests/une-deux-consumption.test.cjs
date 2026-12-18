@@ -83,3 +83,20 @@ test('against a discovered drone, COM saves Une-deux only for the weakest guarde
  run("a.enemy.generation=1;var result=strikeDrone(a,d,n,comCharacterSkill(a,n,d,'drone'))");
  assert(run("result.guarded&&result.damage===10&&result.defeated&&a.characterSkillReadyAt===0"));
 });
+
+test('Flugel skips the setup in the last seconds of the match, even without a local evacuation warning',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=FINAL_SECTION-1;matchClock.competitive=true;matchClock.sectionEndsAt=2200;
+ matchClock.blocked=[];matchClock.nextBlocked=[];
+ var n=1000,actor=comActors[0],target=comActors[1];
+ actor.character='flugel';actor.place=target.place='山岳区画';actor.equipment={};target.equipment={};actor.characterSkillReadyAt=0;
+ actor.hp=actorMax(actor,'hp');actor.st=80;target.hp=40;combatDamage=()=>20;attackRoll=()=>0;Math.random=()=>.5;
+ observeOpponent(actor,target,n);`);
+ const choose=()=>run("comCharacterSkill(actor,n,target,'player')");
+ assert.equal(choose(),null);
+ run('matchClock.sectionEndsAt=15000');assert.equal(choose(),'une_deux');
+ run('matchClock.section=3;matchClock.sectionEndsAt=2200');assert.equal(choose(),'une_deux');
+ run('matchClock.section=FINAL_SECTION-1;var before=actor.st;var strike=playerCombatRound(actor,target,n,false,comCharacterSkill(actor,n,target,"player")).first;');
+ assert(run('strike.damage===20&&target.hp===20&&actor.characterSkillReadyAt===0'));
+ assert(run('!postureBonus(actor,target,n)&&actor.st===before&&(actor.matchStats.recoveryItems||0)===0'));
+});
