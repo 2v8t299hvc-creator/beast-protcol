@@ -253,3 +253,34 @@ test('the attack button names the last shot or at-risk durability without taking
  g("S.busy=false;S.recoveryActionUntil=0;clearPlayerEncounter();renderCombat()");
  assert.equal(g("$('mainBtn').textContent"),'⌕ 探索');
 });
+
+function drySpareChoice(){
+ const r=wearScene();
+ r(`S.equipmentAmmo.weapon=0;S.equipmentEffects.weapon.durability=7;
+ S.bag=[{id:'arrows',count:6},{id:'practice_hammer',count:1,effects:{id:'practice_hammer',durability:6}},
+  {id:'frying_pan',count:1,effects:{id:'frying_pan',durability:4}},
+  {id:'practice_gun',ammo:0,count:1}];syncInventory();renderCombat();`);
+ return r;
+}
+test('empty weapon with reserve leaves reload visible alongside a choice of two ready spares',()=>{
+ const r=drySpareChoice();
+ assert.equal(r("$('combatReloadBtn').hidden"),false);
+ assert.equal(r("$('combatFallbackBtn').hidden"),false);
+ assert.equal(r('combatDirectGear'),null);
+ assert.equal(r('combatFallbackRows().map(x=>x.entry.id).join()'),'practice_hammer,frying_pan');
+ const snapshot=r('JSON.stringify([S.hp,S.st,foe.hp,S.inventory.arrows,S.enemyPlayerId,matchClock.sectionEndsAt,matchStats(S).reloads||0,matchStats(S).pvpAttacks||0])');
+ r('activateCombatFallback()');
+ assert.match(r("$('modalBody').innerHTML"),/data-combat-fallback="1"/);
+ assert.match(r("$('modalBody').innerHTML"),/data-combat-fallback="2"/);
+ assert.equal(r('S.equipment.weapon'),'practice_bow');
+ r("equipCombatFallback(2,'frying_pan')");
+ assert.equal(r('S.equipment.weapon'),'frying_pan');
+ assert.equal(r('S.equipmentEffects.weapon.durability'),4);
+ assert.equal(r("S.bag.find(x=>x.id==='practice_bow').effects.durability"),7);
+ assert.equal(r('JSON.stringify([S.hp,S.st,foe.hp,S.inventory.arrows,S.enemyPlayerId,matchClock.sectionEndsAt,matchStats(S).reloads||0,matchStats(S).pvpAttacks||0])'),snapshot);
+});
+test('if the weapon has been reloaded while the old picker exists, the dry-spare action is stale',()=>{
+ const r=drySpareChoice();r('activateCombatFallback();S.equipmentAmmo.weapon=2');
+ assert.equal(r("equipCombatFallback(1,'practice_hammer')"),false);
+ assert.equal(r('S.equipment.weapon'),'practice_bow');
+});
