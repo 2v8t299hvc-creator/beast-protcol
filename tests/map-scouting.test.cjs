@@ -121,3 +121,26 @@ test('without a pinned goal the ordinary map can explore the current area with o
   if(refresh)assert(q(`!$('modalBody').innerHTML.includes('searchMapCurrent(')`),block);
  }
 });
+
+test('Explore labels previously observed dry stock without disabling or bundling the next action',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=1;matchClock.sectionEndsAt=gameNow()+40000;
+ S.place='森林区画';S.st=100;S.hp=80;var area=S.place;
+ for(const c of comActors)c.place='商業区画';
+ regionObjects[area].length=0;gameSetTimeout=cb=>cb();Math.random=()=>.95;primary();refresh();`);
+ assert.equal(run(`$('mainBtn').textContent`),'⌕ 探索');
+ run(`Math.random=()=>.6;primary();refresh();`);
+ assert.equal(run(`$('mainBtn').textContent`),'探索・素材切れ');
+ assert.match(run(`combatPrimaryAttackLabel(S,false,null).label`),/落とし物や敵/);
+ run(`var after=S.st;primary();refresh();`);
+ assert(run(`S.place===area&&S.st===after-searchStaminaCost(S)&&!S.enemy`));
+ assert.equal(run(`$('mainBtn').disabled`),false);
+ for(const [setup,label] of [
+  [`S.st=0;S.hp=80`,/HP−/],
+  [`S.st=0;S.hp=1`,/脱落/],
+  [`S.st=100;S.hp=80;S.injuryUntil=gameNow()+5000`,/HP−/],
+  [`S.st=100;S.hp=80;S.injuryUntil=0;S.pendingFound={id:'wood'}`,/⌕ 探索/],
+  [`S.pendingFound=null;S.place='商業区画'`,/⌕ 探索/],
+  [`S.place=area;presentSearchBatch([{id:'wood',area,count:1,dropped:false,uid:'local-test'}])`,/⌕ 探索/]
+ ]){run(setup+';refresh();');assert.match(run(`$('mainBtn').textContent`),label,setup);}
+});
