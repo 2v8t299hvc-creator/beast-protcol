@@ -218,3 +218,38 @@ test('the corpse replacement shortcut cannot take a shifted instance, overwrite 
  const r=open();r("matchClock.ended=true;matchClock.result='win';renderCorpse()");
  assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-loot-wear/);
 });
+
+test('an explicit full bag corpse exchange can equip immediately, retaining the replaced instance in the bag',()=>{
+ const r=open();
+ r(`S.equipmentEffects.weapon=equipmentInstanceEffects('practice_bow',{durability:4});
+  receive('unerring_bow',1,{ammo:4,effects:{durability:6}});
+  for(const id of ['fur','cloth','wire','wood','stone'])receive(id,1);
+  compareCorpseGear(1,token);var initial=JSON.stringify([S.bag,S.equipment,body.items,S.st,S.hp,S.searches]);`);
+ assert.match(r("$('modalBody').innerHTML"),/data-loot-pack-wear[^>]*>入れ替えて装備/);
+ r('openCorpsePacking(1,token,true)');
+ assert.match(r("$('modalBody').innerHTML"),/今の装備はバッグへ/);
+ r('dropForCorpse(1,token,0)'); // A stale ordinary pickup button cannot do this exchange.
+ assert.equal(r('JSON.stringify([S.bag,S.equipment,body.items,S.st,S.hp,S.searches])'),r('initial'));
+ r('var st=S.st,hp=S.hp,n=S.searches;dropForCorpse(1,token,0,true);dropForCorpse(1,token,0,true)');
+ assert(r("S.equipment.weapon==='handgun'&&S.equipmentAmmo.weapon===3&&S.equipmentEffects.weapon.durability===7"));
+ assert(r("S.bag.length===6&&S.bag.at(-1).id==='practice_bow'&&S.bag.at(-1).ammo===2&&S.bag.at(-1).effects.durability===4"));
+ assert(r("S.found.filter(x=>x.id==='unerring_bow'&&x.ammo===4&&x.effects.durability===6).length===1"));
+ assert(r("body.items.map(x=>x.id).join()==='wood,stone'&&S.st===st&&S.hp===hp&&S.searches===n"));
+});
+test('stale bag, gear, corpse and completed game cannot execute an armed wear exchange',()=>{
+ for(const change of ['S.equipmentAmmo.weapon=1','S.bag[0]={...S.bag[0]}','body.items.shift()',"matchClock.ended=true;matchClock.result='win'"]){
+  const r=open();
+  r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);
+  compareCorpseGear(1,token);openCorpsePacking(1,token,true);${change};
+  var old=JSON.stringify([S.bag,S.equipment,S.equipmentAmmo,body.items,S.found]);dropForCorpse(1,token,0,true)`);
+  assert.equal(r('JSON.stringify([S.bag,S.equipment,S.equipmentAmmo,body.items,S.found])'),r('old'),change);
+ }
+});
+test('a change to equipped ammo before opening the wear exchange refreshes comparison without arming it',()=>{
+ const r=open();
+ r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);
+  compareCorpseGear(1,token);S.equipmentAmmo.weapon=1;openCorpsePacking(1,token,true)`);
+ assert.equal(r('S.corpseVisit.packingWear'),null);
+ assert.doesNotMatch(r("$('modalBody').innerHTML"),/を置いて装備/);
+ assert.equal(r('body.items.length'),3);
+});

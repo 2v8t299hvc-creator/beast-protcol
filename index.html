@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.252"><title>BEAST PROTOCOL | 試作 v1.310</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.252"><title>BEAST PROTOCOL | 試作 v1.311</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -8002,7 +8002,7 @@ let corpseWearSerial=0;
 function renderCorpse(){
  const visit=S.corpseVisit,c=visit&&findCorpse(visit.id);
  if(!c||c.area!==S.place){S.corpseVisit=null;return toast('この死体は調べられません')}
- visit.visibleSlots=c.items.slice();visit.comparison=null;visit.packing=null;visit.wearShortcuts=new Map();
+ visit.visibleSlots=c.items.slice();visit.comparison=null;visit.packing=null;visit.packingWear=null;visit.wearShortcuts=new Map();
  const cards=c.items.slice(0,12).map((item,i)=>{
   const room=canReceive(item.id,S.bag,item.count),gear=equipmentDef(item.id);
   const direct=gear&&item.count===1&&!equipped(gear.slot)&&!matchClock.ended&&!matchClock.result&&gamePausedAt===null&&!S.pendingFound;
@@ -8060,11 +8060,13 @@ function compareCorpseGear(index,token){
  if(!selection||!equipmentDef(selection.item.id))return;
  const {visit,c,item}=selection,room=canReceive(item.id,S.bag,item.count);
  const slot=equipmentDef(item.id).slot;
- visit.comparison={index,item,room,slot,worn:equipped(slot)};visit.packing=null;
+ visit.comparison={index,item,room,slot,worn:equipped(slot),metadata:JSON.stringify(equipmentMetadata(S,slot))};visit.packing=null;visit.packingWear=null;
  const compare=weaponCompareHTML(item,'戦利品の候補')||armorCompareHTML(item.id,'戦利品の候補');
  const take='<button onclick="confirmCorpseGear('+index+','+token+')" data-loot-take>'+(room?'この装備を取る':'戦利品をストックへ')+'</button>';
+ const wear=!room&&item.count===1&&visit.comparison.worn&&!matchClock.ended&&!matchClock.result&&gamePausedAt===null&&!S.pendingFound?
+  '<button type="button" data-loot-pack-wear onclick="openCorpsePacking('+index+','+token+',true)">入れ替えて装備</button>':'';
  modal('死体：'+c.name,'<div class="bp-loot-compare"><div class="bp-loot-controls bp-quick-actions">'+
-  (room?take+corpseEquipButton(item,index,token):'<button onclick="openCorpsePacking('+index+','+token+')" data-loot-pack>入れ替えて取る</button>'+take)+
+  (room?take+corpseEquipButton(item,index,token):wear+'<button onclick="openCorpsePacking('+index+','+token+')" data-loot-pack>入れ替えて取る</button>'+take)+
   '<button onclick="returnFromCorpseComparison('+token+')" data-loot-back>一覧へ戻る</button></div>'+
   '<p id="corpseLifetime" class="small">'+corpseLifetimeText(c)+'</p>'+compare+'</div>');
  const panel=document.querySelector('.modal');if(panel)panel.scrollTop=0;
@@ -8108,36 +8110,48 @@ function applyCorpseEquipment({c,item},index,emptyOnly=false){
  finishCorpsePickup(c,item,index,true);
  return true;
 }
-function openCorpsePacking(index,token){
+function openCorpsePacking(index,token,wear=false){
  const selected=corpseSelection(index,token);
  if(!selected||selected.visit.comparison?.item!==selected.item||!equipmentDef(selected.item.id))return;
- const {visit,c,item}=selected;
- if(canReceive(item.id,S.bag,item.count)){compareCorpseGear(index,token);return;}
+ const {visit,c,item}=selected,slot=equipmentDef(item.id).slot,worn=equipped(slot);
+ if(canReceive(item.id,S.bag,item.count)||wear&&(
+    !allowMatchAction()||S.pendingFound||item.count!==1||!worn||worn!==visit.comparison.worn||
+    JSON.stringify(equipmentMetadata(S,slot))!==visit.comparison.metadata)){
+  compareCorpseGear(index,token);return;
+ }
  visit.packing=S.bag.slice();
+ visit.packingWear=wear?{slot,worn,metadata:JSON.stringify(equipmentMetadata(S,slot))}:null;
  const choices=visit.packing.map((x,i)=>{
   const fits=canReceive(item.id,S.bag.filter((_,j)=>i!==j),item.count);
   const detail=[ammoLabel(x.id,x.ammo||0),weaponDurabilityLabel(x.id,x.effects)].map(v=>v.trim()).filter(Boolean).join(' ');
-  return '<button data-loot-drop="'+i+'"'+(fits?'':' disabled')+' onclick="dropForCorpse('+index+','+token+','+i+')">'+
-   escapeCorpseText(names[x.id]||x.id)+' ×'+x.count+'と交換'+
+  return '<button data-loot-drop="'+i+'"'+(fits?'':' disabled')+' onclick="dropForCorpse('+index+','+token+','+i+(wear?',true':'')+')">'+
+   escapeCorpseText(names[x.id]||x.id)+' ×'+x.count+(wear?'を置いて装備':'と交換')+
    (detail?'<small>'+detail+'</small>':'')+'</button>';
  }).join('');
  modal('死体：'+c.name,'<div class="bp-loot-compare bp-corpse-pack"><div class="bp-corpse-pack-head">'+
-  '<div><strong>'+escapeCorpseText(names[item.id]||item.id)+'を取る</strong><p class="small">選んだ品はこの区画に置きます。</p></div>'+
+  '<div><strong>'+escapeCorpseText(names[item.id]||item.id)+(wear?'を装備':'を取る')+'</strong><p class="small">'+
+  (wear?'今の装備はバッグへ。選んだ品は足元へ。':'選んだ品はこの区画に置きます。')+'</p></div>'+
   '<button data-loot-pack-back onclick="compareCorpseGear('+index+','+token+')">装備比較へ戻る</button></div>'+
   '<div class="bp-loot-controls bp-corpse-swap-choices" aria-label="手放す品">'+choices+'</div>'+
   '<p id="corpseLifetime" class="small">'+corpseLifetimeText(c)+'</p></div>');
 }
-function dropForCorpse(index,token,slot){
+function dropForCorpse(index,token,slot,wear=false){
  const selected=corpseSelection(index,token);
  if(!selected||selected.visit.comparison?.item!==selected.item||!Number.isInteger(slot))return;
- const stack=selected.visit.packing?.[slot],item=selected.item;
- if(!stack||S.bag[slot]!==stack||canReceive(item.id,S.bag,item.count))return;
- const packed=addToStacks(S.bag.filter((_,j)=>j!==slot),item.id,item.count,item);
+ const stack=selected.visit.packing?.[slot],item=selected.item,change=selected.visit.packingWear;
+ if(!stack||S.bag[slot]!==stack||canReceive(item.id,S.bag,item.count)||wear!==!!change)return;
+ if(wear&&(!allowMatchAction()||S.pendingFound||item.count!==1||equipmentDef(item.id)?.slot!==change.slot||
+    equipped(change.slot)!==change.worn||JSON.stringify(equipmentMetadata(S,change.slot))!==change.metadata)){
+  compareCorpseGear(index,token);return;
+ }
+ const reduced=S.bag.filter((_,j)=>j!==slot);
+ const packed=wear?groundEquipBag(item,false,{...S,bag:reduced}):addToStacks(reduced,item.id,item.count,item);
  if(!packed)return;
- // Commit both sides together after revalidating the live encounter and the item instances.
- selected.visit.packing=null;
- S.bag=packed;syncInventory();placeBagStack(stack);
- finishCorpsePickup(selected.c,item,index);
+ // Both inventory and worn gear must fit before releasing any of the selected stock.
+ if(wear){if(!equipActor(S,packed.length-1,gameNow(),packed))return;}
+ else{S.bag=packed;syncInventory();}
+ selected.visit.packing=null;selected.visit.packingWear=null;placeBagStack(stack);
+ finishCorpsePickup(selected.c,item,index,wear);
 }
 function confirmCorpseGear(index,token){
  // A back/reopen or another visit invalidates a retained comparison button.
