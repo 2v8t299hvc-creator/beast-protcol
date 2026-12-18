@@ -212,3 +212,35 @@ test('returning to the map does not focus or scroll to a closed, disabled, hidde
   matchClock.blocked=[];returnToMoveCard('海岸区画','stale-pvp-contact');`);
  assert.equal(r('called'),0);
 });
+
+test('the main search button shows the real health cost without adding a step or taking an action',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+9000000;
+ S.place='山岳区画';S.st=1;S.hp=12;S.enemy=false;S.bodyInjuries={};S.injuryUntil=gameNow()+60000;
+ closeModal();var oldEnd=matchClock.sectionEndsAt;refresh();`);
+ assert.equal(run("$('mainBtn').textContent"),'⌕ 探索 HP−6');
+ assert.equal(run('S.st===1&&S.hp===12'),true);
+ run('primary()');
+ assert.equal(run('S.st'),0);assert.equal(run('S.hp'),6);
+ assert.equal(run('S.busy'),true);
+ assert.equal(run('matchClock.sectionEndsAt===oldEnd'),true);
+ assert.equal(run("$('back').classList.contains('on')"),false);
+});
+test('search cue covers injury alone, stamina alone and a lethal tap; ordinary combat and expired injury stay unchanged',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+9000000;
+ S.place='山岳区画';S.st=20;S.hp=12;S.enemy=false;S.bodyInjuries={};S.injuryUntil=gameNow()+60000;refresh();`);
+ assert.equal(run("$('mainBtn').textContent"),'⌕ 探索 HP−4');
+ run('S.injuryUntil=gameNow();refresh()');
+ assert.equal(run("$('mainBtn').textContent"),'⌕ 探索');
+ run('S.st=1;refresh()');
+ assert.equal(run("$('mainBtn').textContent"),'⌕ 探索 HP−2');
+ run("S.hp=2;refresh();var label=combatPrimaryAttackLabel(S,false,null).label;");
+ assert.equal(run("$('mainBtn').textContent"),'⌕ 探索・脱落');
+ assert.match(run('label'),/スタミナ不足でHPを2消費、この探索で脱落/);
+ run("S.enemy=true;S.enemyKind='bird';refresh()");
+ assert.equal(run("$('mainBtn').textContent"),'⚔ 攻撃');
+ run('S.enemy=false;refresh();primary()');
+ assert.equal(run('S.hp'),0);
+ assert.equal(run("$('mainBtn').textContent"),'新しい演習を開始');
+});
