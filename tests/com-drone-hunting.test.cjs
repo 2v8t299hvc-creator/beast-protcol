@@ -124,3 +124,34 @@ test('a bow with guaranteed arrow retention needs one ready arrow, not a reload 
  r("a.equipment.accessory='apollo_quiver';a.equipmentAmmo.weapon=0");
  assert.equal(r("comDroneRecoveryEstimate(a,'dog',now)"),null);
 });
+
+function knownRakuThreshold(){
+ const run=setup();
+ run(`a.character='raku';a.place='住宅区画';S.place='森林区画';
+ a.modificationStacks=20;a.masteryAttacks={gun:40};
+ a.bag=[{id:'kit',count:1}];syncInventory(a);a.hp=Math.ceil(actorMax(a,'hp')*.60);
+ var d=drones.dog;Object.assign(d,{spawned:true,hp:1,area:a.place,generation:7});
+ a.enemy={kind:d.kind,generation:d.generation};
+ var base=damageToDrone(DRONE_DEFS.dog,'gun',attackStatForType(a,'gun',now)-1,0,a);
+ var plain=guardDamage(base),enhanced=nominalCharacterDamage(base,a,d,null,now,true,false),before=a.hp;
+ d.hp=enhanced;attackRoll=()=>-1;Math.random=()=>.999;rollBodyInjury=()=>false;`);
+ return run;
+}
+test('Raku sees his own dismantler bonus: one guarded finishing hit, no recovery spent or folded into the attack',()=>{
+ const r=knownRakuThreshold();assert(r('enhanced>plain'));
+ assert.equal(r('comDroneFinisherReserve(a,d,now)'),true);
+ let result=r(`var report,originalStrike=strikeDrone;strikeDrone=(...args)=>report=originalStrike(...args);
+ comFight(a,now);JSON.stringify({hp:d.hp,guarded:report?.guarded,counter:report?.counter,stacks:a.modificationStacks,uses:a.matchStats.recoveryItems||0,kits:a.inventory.kit});`);
+ assert.deepEqual(JSON.parse(result),{hp:0,guarded:true,counter:0,stacks:22,uses:0,kits:1});
+ assert.equal(r('a.hp'),r('before'));
+});
+test('one HP beyond the real guarded limit or a stale sighting never authorizes the finishing shortcut',()=>{
+ for(const change of ['a.modificationStacks=0','d.hp++','a.enemy.generation--','a.enemy=null']){
+  const r=knownRakuThreshold();r(change);
+  assert.equal(r('comDroneFinisherReserve(a,d,now)'),false,change);
+ }
+ const r=knownRakuThreshold();r('d.hp++;comFight(a,now)');
+ assert.equal(r('a.inventory.kit||0'),0);
+ assert.equal(r('d.hp'),r('enhanced+1'));
+ assert(r('a.hp>before'));
+});
