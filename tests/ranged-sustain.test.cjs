@@ -102,3 +102,30 @@ run('S.recoveryReadyAt.stamina=0;S.frozenUntil=Date.now()+1000;useItem("coastal_
 run('S.frozenUntil=0;S.st=maxSt()-2;useItem("coastal_tonic");');eq('S.st',run('maxSt()'));eq('S.inventory.coastal_tonic||0',0);
 eq('recipes.find(r=>r.id==="drink").count',2);eq('RECOVERY_ITEMS.drink.amount',20);
 console.log('PASS: coastal recipe spends exactly one water and salt, produces two capped +15 servings, shares stamina recovery cooldown and freeze gate.');
+
+// Food can take priority over an ammo trip for a wounded COM with no emergency stock.
+function lastAmmoRoute(type,health,setting=''){
+ ranged(type);run(`var now=1000000,home='遺跡区画',supply='${type==='gun'?'射撃演習区画':'公園区画'}',food='医療区画',rounds=comAmmoType(a);
+ if(regionStock[home][rounds]||!regionStock[supply][rounds]||regionStock[food][rounds])throw Error('invalid supply route');
+ a.place=home;a.hp=Math.floor(actorMax(a,'hp')*${health});a.equipmentAmmo.weapon=1;
+ a.moveDecisionReadyAt=0;a.loot=null;a.dangerAreas={};a.characterFieldReadyAt=99999999;
+ for(const d of Object.values(drones))d.spawned=false;
+ var build={id:null,needed:{},missing:{},crafts:[]},reserve={id:null,recovery:true,group:'hp',missing:{kit:1},needed:{kit:1},crafts:[],recipeId:null,expectedHeal:60};
+ matchClock.blocked=Object.keys(regionStock).filter(x=>![home,supply,food].includes(x));matchClock.nextBlocked=[];
+ ${setting};`);
+}
+for(const kind of ['gun','bow']){
+ lastAmmoRoute(kind,.5);
+ eq('comReserveTurn(a,build,reserve,false,now)',true);
+ run(`comCurrentPlan=()=>build;comRecoveryPlan=()=>reserve;comRecoveryHuntPlan=()=>null;
+  var hp=a.hp,st=a.st,cost=movementStaminaCost(a,now);
+  stepCom(a,now);`);
+ eq('a.place',run('food'));eq('a.st',run('st-cost'));eq('a.hp',run('hp'));
+ eq('a.matchStats.searches||0',0);eq('a.matchStats.reloads||0',0);eq('a.equipmentAmmo.weapon',1);
+}
+for(const [hp,change] of [[.8,''],[.5,"receive('healing_potion',2,null,a)"],[.5,"reserve.group='stamina'"]]){
+ lastAmmoRoute('gun',hp,change);eq('comReserveTurn(a,build,reserve,false,now)',false);
+}
+lastAmmoRoute('gun',.5,'a.recoveryBuildPauseUntil=now+5000');eq('comReserveTurn(a,build,reserve,false,now)',false);
+lastAmmoRoute('gun',.5,'');eq('comReserveTurn(a,build,reserve,true,now)',false);
+console.log('PASS: injured bow/gun users without an HP reserve can defer ammo travel for aid; one real move, no free search/heal, and armed/healthy/ready recipes unchanged.');
