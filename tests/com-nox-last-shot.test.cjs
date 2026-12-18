@@ -31,3 +31,27 @@ test('COM kills the known weakened drone with a normal final shot; manual one-sh
  run("S.character='bat';S.place=a.place;S.equipment={weapon:'azusa_bow'};S.equipmentAmmo={weapon:1};S.characterSkillReadyAt=0;var result=executeDanse(S,victim,now)");
  assert.equal(run('result.shots.length'),1);assert.equal(run('S.equipmentAmmo.weapon'),0);assert(run('S.characterSkillReadyAt>now'));
 });
+
+test('Nox uses one ordinary shot to finish a known drone when a short volley would waste rounds',()=>{
+ for(const [night,loaded] of [[false,2],[false,3],[true,4]]){
+  const run=scene();
+  run(`isNightAt=()=>${night};Math.random=()=>.999;damageToDrone=()=>20;
+   a.equipmentAmmo.weapon=${loaded};d.hp=8;
+   var startHp=a.hp, cutoff=matchClock.sectionEndsAt;`);
+  assert.equal(run("comCharacterSkill(a,now,d,'drone')"),null);
+  run('comFight(a,now)');
+  assert.equal(run('d.hp'),0);assert.equal(run('a.equipmentAmmo.weapon'),loaded-1);
+  assert.equal(run('a.characterSkillReadyAt'),0);assert.equal(run('a.hp===startHp&&matchClock.sectionEndsAt===cutoff'),true);
+ }
+});
+test('short-volley conservation does not suppress PvP or stronger volleys, or infer stale drone health',()=>{
+ const run=scene();
+ run('isNightAt=()=>false;damageToDrone=()=>20;d.hp=8;a.equipmentAmmo.weapon=4');
+ assert.equal(run("comCharacterSkill(a,now,d,'drone')"),'danse_macabre');
+ run('a.equipmentAmmo.weapon=3');
+ assert.equal(run("comCharacterSkill(a,now,victim,'player')"),'danse_macabre');
+ run('d.hp=11');
+ assert.equal(run("comCharacterSkill(a,now,d,'drone')"),'danse_macabre');
+ run('d.hp=8;d.generation++');
+ assert.equal(run("comCharacterSkill(a,now,d,'drone')"),'danse_macabre');
+});
