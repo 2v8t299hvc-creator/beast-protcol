@@ -463,3 +463,47 @@ test('unarmed field COM equips a ready durable weapon before fragile gear or arm
  assert.equal(noAmmo('a.equipment.body'),'dragon_suit');
  assert.equal(noAmmo('a.equipment.weapon'),undefined);
 });
+
+test('one insufficient HP ration does not crowd out a visible dose that brings a critical COM to safety',()=>{
+ const r=firstAidLoot(`receive('ration',1,null,a);
+  a.hp=Math.ceil(actorMax(a,'hp')*.35)-recoveryAmount(a,'ration')-1`);
+ assert(r("a.hp>0&&a.hp+recoveryAmount(a,'ration')<actorMax(a,'hp')*.35&&a.hp+recoveryAmount(a,'fried_garlic')>=actorMax(a,'hp')*.35"));
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('a.inventory.fried_garlic'),1);
+ assert.equal(r('a.inventory.ration'),1);
+ assert.equal(r('a.inventory.dragon_scale'),undefined);
+ assert(r('a.hp===h0&&a.st===st0&&matchClock.sectionEndsAt===deadline'));
+ assert.equal(r('a.matchStats?.recoveryItems||0'),0);
+ assert.equal(r('body.items.length'),2);
+ r('stepCom(a,now+COM_ACTION_MS)');
+ assert(r('a.hp>=actorMax(a,"hp")*.35&&a.st===st0&&matchClock.sectionEndsAt===deadline'));
+ assert.equal(r('a.matchStats.recoveryItems'),1);
+ assert.equal(r('a.inventory.ration'),1);
+ assert.equal(r('body.items.length'),2);
+});
+test('critical COM keeps its ordinary loot priority when the extra dose cannot cover the gap or a rival was seen',()=>{
+ for(const fixture of [
+  "a.hp=1",
+  "a.hp=Math.ceil(actorMax(a,'hp')*.35)-recoveryAmount(a,'ration')-1;a.opponent={id:'seen'}",
+  "a.hp=Math.ceil(actorMax(a,'hp')*.35)-recoveryAmount(a,'ration')-1;a.damageNotice={at:now,area:a.place}",
+  "a.hp=Math.ceil(actorMax(a,'hp')*.35)-recoveryAmount(a,'ration')-1;a.frozenUntil=now+6000"
+ ]){
+  const r=firstAidLoot("receive('ration',1,null,a);"+fixture);
+  assert.equal(r('comLoot(a,now,plan)'),true,fixture);
+  assert.equal(r('a.inventory.dragon_scale'),1,fixture);
+  assert(r('a.hp===h0&&a.st===st0'),fixture);
+ }
+});
+
+test('a cooling-down heal lets normal COM turns pick up the useful dose before using it',()=>{
+ const r=firstAidLoot(`a.level=10;receive('ration',1,null,a);
+  a.hp=Math.ceil(actorMax(a,'hp')*.35)-recoveryAmount(a,'ration')-1;
+  a.recoveryReadyAt.hp=now+COM_ACTION_MS`);
+ r('stepCom(a,now)');
+ assert.equal(r('a.inventory.fried_garlic'),1);
+ assert.equal(r('a.inventory.ration'),1);
+ assert(r('a.hp===h0&&a.st===st0&&matchClock.sectionEndsAt===deadline'));
+ r('stepCom(a,now+COM_ACTION_MS)');
+ assert.equal(r('a.matchStats.recoveryItems'),1);
+ assert(r('a.hp>=actorMax(a,"hp")*.35&&a.st===st0&&matchClock.sectionEndsAt===deadline'));
+});
