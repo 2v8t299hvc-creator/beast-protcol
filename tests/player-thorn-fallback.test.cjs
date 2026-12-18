@@ -228,3 +228,25 @@ test('counter-wear choice reads the armor snapshot only and leaves the old viabl
  assert.match(w("$('modalBody').innerHTML"),/相手の防具で武器が破損するおそれ/);
  assert.equal(w('S.equipment.weapon'),'practice_gun');
 });
+
+test('the attack button names the last shot or at-risk durability without taking any action',()=>{
+ const g=scene();
+ g("a.equipment={};discoverOpponent(a,true);S.equipment.weapon='practice_bow';S.equipmentEffects={weapon:{id:'practice_bow',durability:7}};S.equipmentAmmo.weapon=1;S.bag=[{id:'practice_hammer',count:1}];syncInventory();refresh()");
+ assert.equal(g("$('mainBtn').textContent"),'⚔ 攻撃・残り1発');
+ assert.equal(g("$('combatReloadBtn').hidden"),true);
+ assert.match(g("$('combatFallbackBtn').textContent"),/^持替：/);
+ const before=g('JSON.stringify([S.bag,S.hp,S.st,S.equipmentAmmo,S.equipmentEffects,S.actionToken,matchClock.sectionEndsAt])');
+ g('renderCombat();renderCombat()');
+ assert.equal(g('JSON.stringify([S.bag,S.hp,S.st,S.equipmentAmmo,S.equipmentEffects,S.actionToken,matchClock.sectionEndsAt])'),before);
+ g("S.bag.push({id:equipmentDef('practice_bow').ammoType,count:2});syncInventory();renderCombat()");
+ assert.equal(g("$('mainBtn').textContent"),'⚔ 攻撃');
+ assert.equal(g("$('combatReloadBtn').hidden"),false);
+ g("S.equipmentEffects.weapon.durability=1;renderCombat()");
+ assert.equal(g("$('mainBtn').textContent"),'⚔ 攻撃・耐久1');
+ g("S.equipmentAmmo.weapon=0;renderCombat()");
+ assert.equal(g("$('mainBtn').textContent"),'👊 素手で攻撃');
+ g("S.busy=true;S.recoveryActionUntil=gameNow()+3000;renderCombat()");
+ assert.equal(g("$('mainBtn').textContent"),'🩹 回復中…');
+ g("S.busy=false;S.recoveryActionUntil=0;clearPlayerEncounter();renderCombat()");
+ assert.equal(g("$('mainBtn').textContent"),'⌕ 探索');
+});
