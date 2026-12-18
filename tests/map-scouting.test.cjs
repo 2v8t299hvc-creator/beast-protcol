@@ -62,7 +62,7 @@ test('the unfiltered pinned-goal map can search a useful current area without ex
  assert(run(`S.st===20-cost&&S.place===place&&S.hp===80&&S.busy`));
  for(const block of [`S.pendingFound={id:'stone',count:1}`,`S.enemy=true`,`observedDryAreas.add(S.place)`,`matchClock.nextBlocked=[S.place]`,`clearCraftTarget()`]){
   const q=harness().run;q(show+block+`;showMap(false);searchFocusedMap(idx)`);
-  assert(q(`S.st===20&&!$('modalBody').innerHTML.includes('data-map-search-current')`),block);
+  assert(q(`S.st===20&&!$('modalBody').innerHTML.includes('searchFocusedMap(')`),block);
  }
 });
 
@@ -98,4 +98,26 @@ test('map repaint keeps a selected on-screen destination within the modal when l
  run('phase=0;box.scrollTop=130;top=60;after=25;refreshOpenMap()');assert.equal(run('box.scrollTop'),130);
  run('phase=0;box.scrollTop=130;after=225;newCard.disabled=true;refreshOpenMap()');assert.equal(run('box.scrollTop'),130);
  assert.equal(run("S.place==='森林区画'"),true);
+});
+
+test('without a pinned goal the ordinary map can explore the current area with one normal action',()=>{
+ const setup=`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;
+ S.place='森林区画';S.st=20;S.hp=80;matchClock.blocked=[];matchClock.nextBlocked=[];
+ gameSetTimeout=()=>{};showMap(false);var here=Object.keys(regionStock).indexOf(S.place),cost=searchStaminaCost(S),clock=matchClock.sectionEndsAt;`;
+ const {run}=harness();run(setup);
+ assert(run(`!S.craftTarget&&$('modalBody').innerHTML.includes('searchMapCurrent('+here+')')`));
+ run('searchMapCurrent(here+1)');
+ assert(run(`S.st===20&&!S.busy&&$('back').classList.contains('on')`));
+ run('searchMapCurrent(here);searchMapCurrent(here)');
+ assert(run(`S.st===20-cost&&S.place==='森林区画'&&S.hp===80&&S.busy&&matchClock.sectionEndsAt===clock&&!$('back').classList.contains('on')`));
+ for(const [block,refresh] of [
+  ['S.enemy=true',false],['S.pendingFound={id:"wood"}',true],[`var corpse=createCorpse('player','QA',S.place,[{id:'wood',count:1}]);S.corpseVisit={id:corpse.id,token:1}`,true],
+  ['S.st=0',true],['S.injuryUntil=gameNow()+5000',true],['S.recoveryMode="stamina";S.recoveryTickAt=gameNow()',true],
+  ['observedDryAreas.add(S.place)',true],['matchClock.nextBlocked=[S.place]',false],['matchClock.section=0',true],
+  ['matchClock.ended=true',true],['setCraftTarget("medical_stone")',true]
+ ]){
+  const q=harness().run;q(setup+`var charge=S.st;`+block+`;var blockedCharge=S.st;`+(refresh?'showMap(false);':'')+'searchMapCurrent(here);');
+  assert(q(`!S.busy&&S.st===blockedCharge`),block);
+  if(refresh)assert(q(`!$('modalBody').innerHTML.includes('searchMapCurrent(')`),block);
+ }
 });
