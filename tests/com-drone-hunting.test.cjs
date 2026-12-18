@@ -45,3 +45,34 @@ test('imminent damage, low HP, uncertain guarded hit and empty ammo keep existin
  run(`a.equipment.weapon='laser_rifle';a.hp=5;Math.random=()=>.99;comFight(a,now)`);
  assert.equal(run('a.inventory.kit||0'),0);
 });
+
+test('optional drone hunts avoid a likely mid-fight weapon break but permit a one-shot target',()=>{
+ const run=setup();
+ run(`a.character='bjorn';a.masteryAttacks={};a.equipment.weapon='practice_sword';
+ a.hp=actorMax(a,'hp');a.st=actorMax(a,'stamina');
+ var statsBefore=totalStat;totalStat=(key,...args)=>key==='attack'?70:statsBefore(key,...args);
+ a.equipmentEffects={weapon:{id:'practice_sword',durability:1,wearAttacks:160}};
+ var loadout=JSON.stringify([a.equipment,a.equipmentEffects,a.equipmentAmmo,a.bag,a.hp,a.st]);
+ for(const key of Object.keys(drones))Object.defineProperty(drones,key,{get(){throw Error('only known conditions')},configurable:true});
+ Math.random=()=>{throw Error('do not roll a battle preview')};`);
+ assert.equal(run("comDroneRecoveryEstimate(a,'bird',now)?.turns"),1);
+ assert.equal(run("comDroneRecoveryEstimate(a,'dog',now)"),null);
+ assert.match(run("comRecoveryHuntPlan(a,now,p).huntKind"),/^bird$/);
+ assert.equal(run('JSON.stringify([a.equipment,a.equipmentEffects,a.equipmentAmmo,a.bag,a.hp,a.st])'),run('loadout'));
+ run('a.equipmentEffects.weapon.durability=10');
+ assert.equal(run("comDroneRecoveryEstimate(a,'dog',now)?.turns"),3);
+});
+
+test('projected break risk depends on the number of attacks and the current wear',()=>{
+ const r=setup();
+ r("a.equipment.weapon='practice_sword';a.equipmentEffects={weapon:{id:'practice_sword',durability:1,wearAttacks:160}}");
+ assert.equal(r("comHuntBreakRisk(a,1)"),0);assert(r("comHuntBreakRisk(a,3)>.45"));
+ r("a.equipmentEffects.weapon.wearAttacks=4");
+ assert.equal(r("comHuntBreakRisk(a,3)"),0);
+ assert(r("comDroneRecoveryEstimate(a,'dog',now)"));
+ r("a.equipmentEffects.weapon.wearAttacks=160;a.equipmentEffects.weapon.durability=2");
+ assert.equal(r("comHuntBreakRisk(a,2)"),0);
+ assert(r("comHuntBreakRisk(a,6)>.45"));
+ r("a.equipmentEffects.weapon.durability=0");
+ assert.equal(r("comDroneRecoveryEstimate(a,'bird',now)"),null);
+});
