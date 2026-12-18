@@ -267,3 +267,21 @@ test('cancelling bag space restores the regular or worn-item recipe card without
   assert.equal(run('derivedRecipeSource'),derived?'wood_hammer':null);
  }
 });
+
+test('back from the full-bag picker restores the pinned recipe disclosures, position and actual button focus',()=>{
+ const run=wornFixture();
+ run(`S.bag=[{id:'steel',count:2},...['water','wood','cloth','stone','fur'].map(id=>({id,count:1}))];syncInventory();
+  var pane={scrollTop:0},calls=[];
+  document.querySelector=sel=>sel==='.modal'?pane:sel==='#modalBody [data-craft-space="steel_hammer"]'?{focus(opts){calls.push(opts.preventScroll)}}:null;
+  setCraftTarget(r.id);$('craftTargetDetails').open=true;$('craftTargetRecipeDetails').open=true;
+  $('craftTargetManage').open=false;pane.scrollTop=104;
+  var start=JSON.stringify([S.bag,S.equipment,S.actionToken,S.hp,S.st,S.xp,S.found,matchClock.sectionEndsAt]);
+  openCraftSpace(r.id);var top=pane.scrollTop,t=craftSpaceChoice.ticket;
+  $('craftTargetDetails').open=false;$('craftTargetRecipeDetails').open=false;pane.scrollTop=30;
+  returnCraftSpace(t);confirmCraftSpace(t,1);`);
+ assert.equal(run('top'),0);
+ assert.equal(run('craftTargetView&&S.craftTarget===r.id'),true);
+ assert.equal(run("$('craftTargetDetails').open&&$('craftTargetRecipeDetails').open&&!$('craftTargetManage').open&&pane.scrollTop===104&&calls[0]===true"),true);
+ assert.equal(run('JSON.stringify([S.bag,S.equipment,S.actionToken,S.hp,S.st,S.xp,S.found,matchClock.sectionEndsAt])'),run('start'));
+ assert.match(run("$('modalBody').innerHTML"),/data-craft-space="steel_hammer"/);
+});
