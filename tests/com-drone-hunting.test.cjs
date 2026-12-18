@@ -76,3 +76,51 @@ test('projected break risk depends on the number of attacks and the current wear
  r("a.equipmentEffects.weapon.durability=0");
  assert.equal(r("comDroneRecoveryEstimate(a,'bird',now)"),null);
 });
+
+test('an optional longer hunt counts reloads as separate actions, not as attacks or free time',()=>{
+ const r=setup();
+ r(`a.character='bjorn';a.equipment={weapon:'practice_gun'};a.equipmentAmmo={weapon:1};
+ a.bag=[{id:'bullets',count:30}];syncInventory(a);
+ var total0=totalStat;totalStat=(key,...args)=>key==='attack'?90:total0(key,...args);
+ a.hp=actorMax(a,'hp');a.st=actorMax(a,'stamina');
+ Math.random=()=>{throw Error('no random planning')};
+ var loaded1=comDroneRecoveryEstimate(a,'dog',now),bird1=comDroneRecoveryEstimate(a,'bird',now);`);
+ assert(r('loaded1?.turns>1'));assert.equal(r('loaded1.reloads'),1);
+ assert.equal(r('loaded1.actions'),r('loaded1.turns+1'));assert.equal(r('bird1.reloads'),0);
+ assert.equal(r('a.equipmentAmmo.weapon'),1);assert.equal(r('a.inventory.bullets'),30);
+ r("a.equipmentAmmo.weapon=weaponCapacity('practice_gun',a);var ready=comDroneRecoveryEstimate(a,'dog',now)");
+ assert.equal(r('ready.reloads'),0);assert.equal(r('ready.actions'),r('ready.turns'));
+ assert.equal(r('loaded1.hpCost'),r('ready.hpCost'));assert(r('loaded1.score<ready.score'));
+ r("a.equipmentAmmo.weapon=1;a.bag=[];syncInventory(a)");
+ assert.equal(r("comDroneRecoveryEstimate(a,'dog',now)"),null);
+ assert(r("comDroneRecoveryEstimate(a,'bird',now)"));
+});
+
+test('reload time can reject a marginal hunt even with enough reserve, and readiness restores it',()=>{
+ const r=setup();
+ r(`a.character='bjorn';a.equipment={weapon:'practice_gun'};a.equipmentAmmo={weapon:weaponCapacity('practice_gun',a)};
+ a.bag=[{id:'bullets',count:30},{id:'kit',count:10},{id:'drink',count:10}];syncInventory(a);
+ var old=totalStat,attackScore=0;totalStat=(key,...args)=>key==='attack'?attackScore:key==='defense'?100:old(key,...args);
+ a.hp=actorMax(a,'hp');a.st=actorMax(a,'stamina');
+ for(attackScore=28;attackScore<140;attackScore++)if(comDroneRecoveryEstimate(a,'dog',now)?.turns===4)break;
+ var ready=comDroneRecoveryEstimate(a,'dog',now);`);
+ assert.equal(r('ready?.management'),true);assert.equal(r('ready.turns'),4);assert.equal(r('ready.actions'),4);
+ r('a.equipmentAmmo.weapon=1');
+ assert.equal(r("comDroneRecoveryEstimate(a,'dog',now)"),null);
+ assert.equal(r('a.inventory.bullets'),30);assert.equal(r('a.equipmentAmmo.weapon'),1);
+});
+
+test('a bow with guaranteed arrow retention needs one ready arrow, not a reload budget',()=>{
+ const r=setup();
+ r(`a.character='bjorn';a.equipment={weapon:'practice_bow',accessory:'apollo_quiver'};
+ a.equipmentAmmo={weapon:1};a.bag=[];syncInventory(a);
+ var old=totalStat;totalStat=(key,...args)=>key==='attack'?86:old(key,...args);
+ a.hp=actorMax(a,'hp');a.st=actorMax(a,'stamina');
+ var safe=comDroneRecoveryEstimate(a,'dog',now);`);
+ assert(r('safe?.turns>1'));assert.equal(r('safe.reloads'),0);
+ r("spendAttackAmmo(a,'bow')");assert.equal(r('a.equipmentAmmo.weapon'),1);
+ r("a.equipment.accessory='artemis_quiver'");
+ assert.equal(r("comDroneRecoveryEstimate(a,'dog',now)"),null);
+ r("a.equipment.accessory='apollo_quiver';a.equipmentAmmo.weapon=0");
+ assert.equal(r("comDroneRecoveryEstimate(a,'dog',now)"),null);
+});
