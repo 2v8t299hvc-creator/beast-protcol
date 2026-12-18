@@ -76,3 +76,27 @@ test('active pressure, a drink smaller than 50, a nearing deadline and a recent 
   assert(r('a.matchStats.recoveryItems===1&&!a.matchStats.searches&&!a.opponent'),v);
  }
 });
+
+test('a temporarily rejected patrol can depart on the next real turn after six misses',()=>{
+ for(const lock of ['moveDecisionReadyAt','biteUntil']){
+  const r=setup();
+  r(`a.hp=actorMax(a,'hp');a.emptyPvpSearches=6;a.${lock}=now+500;
+   matchClock.blocked=Object.keys(regionStock).filter(area=>area!==a.place&&area!=='海岸区画');
+   var origin=a.place,beforeSt=a.st,step=movementStaminaCost(a,now+1000),scan=searchStaminaCost(a);
+   comFinalSearch(a,now)`);
+  assert(r('a.place===origin&&a.matchStats.searches===1&&a.emptyPvpSearches===7&&a.st===beforeSt-scan'));
+  assert(r('!a.searchPatrolReadyAt&&!a.opponent'));
+  r('comFinalSearch(a,now+1000)');
+  assert(r("a.place==='海岸区画'&&a.emptyPvpSearches===0&&a.searchPatrolReadyAt===now+13000"));
+  assert(r('a.st===beforeSt-scan-step&&a.matchStats.searches===1&&!a.opponent&&!a.matchStats.recoveryItems'));
+ }
+});
+test('a retrying patrol never overrides known danger, active pressure, or a previously paid patrol cooldown',()=>{
+ for(const rule of ["a.dangerAreas={'海岸区画':now+5000}","a.damageNotice={area:a.place,at:now}","a.searchPatrolReadyAt=now+5000"]){
+  const r=setup();
+  r(`a.hp=actorMax(a,'hp');a.emptyPvpSearches=6;
+   matchClock.blocked=Object.keys(regionStock).filter(area=>area!==a.place&&area!=='海岸区画');var oldArea=a.place;
+   ${rule};comFinalSearch(a,now);comFinalSearch(a,now+1000)`);
+  assert(r('a.place===oldArea&&a.matchStats.searches===2&&!a.opponent'),rule);
+ }
+});
