@@ -56,7 +56,7 @@ test('pin with one local missing base material searches directly, for the same o
 test('missing source, known-empty, danger, other materials and stale operations keep ordinary map access',()=>{
  for(const step of [
   "S.place='工業区画'","observedDryAreas.add(S.place)","matchClock.nextBlocked=[S.place]",
-  "S.equipment={}","S.st=0","S.recoveryMode='stamina'","S.injuryUntil=gameNow()+5000","S.enemy=true"
+  "S.equipment={};S.place='工業区画'","S.st=0","S.recoveryMode='stamina'","S.injuryUntil=gameNow()+5000","S.enemy=true"
  ]){
   const r=localGoal(step);
   assert(!r('local()'),step);
@@ -67,4 +67,20 @@ test('missing source, known-empty, danger, other materials and stale operations 
   const r=localGoal();assert(r('local()'));r(stale);const b=r('spend()');
   assert.equal(r('tap()'),false,stale);assert.equal(r('spend()'),b,stale);
  }
+});
+
+test('co-located missing inputs offer one ordinary search or the map, without choosing a drop',()=>{
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.section=3;matchClock.sectionEndsAt=gameNow()+50000;
+  S.place='戦闘演習区画';S.hp=80;S.st=20;S.bag=[];S.equipment={};syncInventory();
+  matchClock.blocked=[];matchClock.nextBlocked=[];for(const a of comActors)a.place='待機所';
+  gameSetTimeout=()=>{};var area=S.place,visit=S.locationVersion||0,cost=searchStaminaCost(S);
+  setCraftTarget('simple_armguard');var ids=Object.keys(craftTargetPlan().missing).join(',');
+  var tap=()=>searchCraftGoalHere('simple_armguard',ids,area,visit);`);
+ assert(r(`ids==='cloth,scrap'&&$('modalBody').innerHTML.includes('ここで素材を探す（2種）')&&$('modalBody').innerHTML.includes('openCraftTargetMap()')`));
+ assert(r(`receive('cloth',1);!tap()&&S.st===20&&!S.busy`));
+ assert(r(`showCraftTarget();craftGoalLocalInput(craftTargetPlan())==='scrap'`));
+ r(`S.bag=[];syncInventory();showCraftTarget();`);
+ assert(r(`tap()&&S.busy&&S.st===20-cost&&S.hp===80&&S.bag.length===0&&S.place===area`));
+ assert.equal(r('tap()'),false);
 });
