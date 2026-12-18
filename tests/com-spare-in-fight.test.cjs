@@ -658,3 +658,32 @@ test('Kankan keeps his HP and takes one guarded finishing hit even when ink lowe
  assert.equal(high('S.hp'),high('before'));assert(high('a.hp<originalHp&&a.characterFieldReadyAt>now'));
  assert.equal(high('a.matchStats.pvpAttacks||0'),0);
 });
+
+function finalMatchingSpare(patch=''){
+ const r=scene();
+ r(`a.opponent=null;a.damageNotice=null;a.hp=actorMax(a,'hp');a.bag=[];
+  a.equipmentEffects.weapon={id:'practice_gun',durability:1,wearAttacks:100};
+  receive('bullets',7,null,a);a.bag.push({id:'practice_gun',count:1,ammo:4,effects:{id:'practice_gun',durability:8}});
+  matchClock.section=9;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);
+  ${patch};syncInventory(a);
+  var start={hp:a.hp,st:a.st,place:a.place,foe:S.hp,searches:a.matchStats.searches||0};
+  comFinalSearch(a,now);`);
+ return r;
+}
+test('same model, same strength: a loaded healthy copy replaces an empty gun that can break on its next shot',()=>{
+ const r=finalMatchingSpare();
+ assert.equal(r('a.equipmentEffects.weapon.durability'),8);
+ assert.equal(r('a.equipmentAmmo.weapon'),4);
+ assert.equal(r('a.inventory.bullets'),7);
+ assert(r("a.bag.some(x=>x.id==='practice_gun'&&x.effects.durability===1&&!x.ammo)"));
+ assert(r('a.hp===start.hp&&a.st===start.st&&a.place===start.place&&S.hp===start.foe&&!a.opponent&&(a.matchStats.searches||0)===start.searches&&!a.matchStats.recoveryItems'));
+ r('Math.random=()=>.05;comFinalSearch(a,now+1000)');
+ assert(r('a.matchStats.searches===start.searches+1&&a.opponent?.id===S.id&&S.hp===start.foe&&a.equipmentAmmo.weapon===4'));
+});
+test('do not change a normal reload for low wear risk, an exhausted spare, or urgency',()=>{
+ for(const patch of ['a.equipmentEffects.weapon.wearAttacks=0','a.equipmentEffects.weapon.durability=2','a.bag[1].ammo=1',
+  'a.bag[1].effects.durability=3','a.damageNotice={at:now,area:a.place}']){
+  const r=finalMatchingSpare(patch);
+  assert(r('a.equipmentEffects.weapon.durability<=2&&(a.inventory.bullets||0)<7'),patch);
+ }
+});
