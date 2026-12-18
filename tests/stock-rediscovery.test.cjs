@@ -155,3 +155,23 @@ for(const patch of ['showStock()','closeModal()','S.place="森林区画"','S.loc
  ownDroppedGear();run(patch+';reequipStock(mine.uid,view)');eq('S.st',120);eq('S.ticks',0);eq('S.busy',false);
 }
 console.log('PASS: a named own-item equip shortcut pays the original search exactly once. Same result as two taps, including full bags, reordering, retained wear and fallback.');
+
+function corpsePlacedGear(){
+ fixture();run(`S.bag=Array.from({length:6},()=>({id:'cloth',count:10}));syncInventory();delete S.equipment.weapon;
+ var c=createCorpse('player','装備を残した参加者',S.place,[{id:'practice_gun',count:1,ammo:3,effects:{durability:7,wearAttacks:6}}],gameNow());
+ openCorpse(c.id);takeCorpseItem(0,S.corpseVisit.token);globalThis.pile=S.found[0];showStock();globalThis.shown=stockViewSerial;`);
+}
+corpsePlacedGear();assert.match(run('pile.uid'),/:corpse-drop:/);
+assert.match(run("$('modalBody').innerHTML"),/data-stock-reequip.*装備して回収/);
+run('reequipStock(pile.uid,shown);reequipStock(pile.uid,shown)');
+eq('S.st',117);eq('equipped("weapon")',null);eq('pile.taken',false);
+h.tickAction();
+eq('equipped("weapon")','practice_gun');eq('S.equipmentAmmo.weapon',3);eq('S.equipmentEffects.weapon.durability',7);eq('S.equipmentEffects.weapon.wearAttacks',6);
+eq('S.ticks',1);eq('S.inventory.cloth',60);eq('pile.taken',true);eq('S.pendingFound',null);eq('S.found.includes(pile)',false);
+corpsePlacedGear();run('reequipStock(pile.uid,shown);S.equipment.weapon="practice_bow"');h.tickAction();
+eq('equipped("weapon")','practice_bow');eq('S.pendingFound===pile',true);eq('pile.taken',false);eq('S.ticks',1);
+for(const patch of ['closeModal()','showStock()','S.locationVersion++','S.place="森林区画"','S.enemy=true',
+ 'pile.taken=true','pile.count=2','S.found[0]={...pile}','regionObjects[S.place]=regionObjects[S.place].filter(x=>x!==pile)']){
+ corpsePlacedGear();run(patch+';reequipStock(pile.uid,shown)');eq('S.st',120);eq('S.ticks',0);
+}
+console.log('PASS: exact local corpse stock gear can fill an empty slot with one paid search and no forced replacement.');
