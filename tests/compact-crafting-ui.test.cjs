@@ -201,7 +201,8 @@ test('one missing ingredient ready to craft opens its recipe without spending an
  r("showMaterialSource('steel','steel_hammer',true,true)");
  assert.match(r("$('modalTitle').textContent"),/^🔧 .*の製作$/);
  assert.match(r("$('modalBody').innerHTML"),/data-request-craft="steel"/);assert.equal(state(),before);
- r("requestCraft('steel','');returnFromMaterialSource()");
+ r("requestCraft('steel','')");
+ assert.equal(r("$('modalTitle').textContent"),'🔧 製作','resumes original without a Back tap');
  assert.equal(r('S.inventory.steel'),1);
  assert.equal(r('S.equipment.weapon'),'wood_hammer');assert.equal(r('S.matchStats.crafts'),1);
  assert.match(r("craftRecipeHTML(recipes.find(x=>x.id==='steel_hammer'),'list')"),/data-request-craft="steel_hammer"[^>]*>🔧 装備中の/);
@@ -476,4 +477,26 @@ test('a ready worn upgrade still leaves unavailable branches one tap away from t
  assert.doesNotMatch(body(),/data-worn-branches/,'both recipes already have direct controls');
  assert.equal(r("craftDirectWornUpgrade('head','hat','cloth_hat',true)"),true);
  assert.equal(r('S.matchStats.crafts'),1);assert.equal(r('S.inventory.feather'),1);
+});
+
+test('quick component return reveals a ready worn-gear recipe without spending another action',()=>{
+ for(const mode of ['derived','lost-parent','manual','moved']){
+  const {run:r}=harness();
+  r("startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;matchClock.blocked=[];S.place='工業区画';S.bag=[];S.equipment.weapon='wood_hammer';syncInventory();receive('iron',2);showRecipesFor('wood_hammer',true);");
+  assert.match(r("$('modalBody').innerHTML"),/data-craft-missing-maker/);
+  r("showMaterialSource('steel','steel_hammer',"+(mode==='manual'?'false,false':'true,true')+")");
+  if(mode==='manual')r("openMaterialRecipe('steel')");
+  if(mode==='lost-parent')r("S.equipment.weapon='practice_hammer'");
+  if(mode==='moved')r("S.locationVersion=(S.locationVersion||0)+1");
+  r("requestCraft('steel','')");
+  assert.equal(r("S.inventory.steel"),1);
+  assert.equal(r("S.matchStats.crafts"),1);
+  assert.equal(r("S.inventory.steel_hammer||0"),0);
+  if(mode==='derived'){
+   assert.equal(r("$('modalTitle').textContent"),'🔧 ウッドハンマーから製作');
+   assert.equal(r('S.equipment.weapon'),'wood_hammer');
+   assert.match(r("$('modalBody').innerHTML"),/data-request-craft="steel_hammer"[^>]*>🔧 装備中の.*を使って製作/);
+   assert.equal(r('materialSourceReturn'),null);
+  }else assert.match(r("$('modalTitle').textContent"),/^🔧 .*の製作$/);
+ }
 });
