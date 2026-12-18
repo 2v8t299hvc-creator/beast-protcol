@@ -287,3 +287,26 @@ test('full-bag exchange keeps the incoming weapon’s actual wear and rounds bes
  const {run}=fixture();run('openDiscoveryExchange(token)');
  assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-exchange-intake/);
 });
+
+test('ordinary pickup identifies the pinned recipe material without adding steps or promising an exchange',()=>{
+ const {run:r}=harness();
+ r(`startSelectedCharacter();matchClock.section=3;matchClock.sectionEndsAt=gameNow()+50000;matchClock.competitive=false;S.place='山岳区画';
+ S.craftTarget='simple_armguard';S.bag=[{id:'cloth',count:1}];syncInventory();S.busy=false;
+ var leaf={id:'leaf',count:1,area:S.place},scrap={id:'scrap',count:1,area:S.place};
+ S.pendingFound=leaf;S.discoveryQueue=[scrap];showDiscovery();var token=discoveryChoiceToken(scrap),before=S.st,ticks=S.ticks;
+ var html=()=>$('modalBody').innerHTML;`);
+ assert.match(r('html()'),/data-discovery-target-take aria-label="ガラクタ：素材を取る ×1"[^>]*>✓ 素材を取る ×1/);
+ assert.equal((r('html()').match(/data-discovery-target-take/g)||[]).length,1);
+ r('decideDiscoveredItem(token,true)');
+ assert.equal(r('S.inventory.scrap'),1);assert.equal(r('S.pendingFound===leaf'),true);
+ assert.equal(r('S.st'),r('before'));assert.equal(r('S.ticks'),r('ticks'));
+ assert.equal(r('canCraft(craftTargetPlan().recipe)'),true);
+ r('S.discoveryQueue=[{id:"scrap",count:1,area:S.place}];showDiscovery()');
+ assert.doesNotMatch(r('html()'),/data-discovery-target-take/);
+ r('S.bag=["cloth","stone","wood","water","egg","wire"].map(id=>({id,count:1}));syncInventory();showDiscovery()');
+ assert.doesNotMatch(r('html()'),/data-discovery-target-take/);
+ assert.match(r('html()'),/持ち物と入れ替える/);
+ r('S.bag=[];syncInventory();S.discoveryQueue=[{id:"simple_armguard",count:1,area:S.place}];showDiscovery()');
+ assert.match(r('html()'),/簡易アームガード：目標を取る/);
+ r('S.craftTarget=null;showDiscovery()');assert.doesNotMatch(r('html()'),/data-discovery-target-take/);
+});
