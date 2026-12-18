@@ -426,3 +426,19 @@ test('trapped COM will take a single survivable heal even when its usual safety 
   assert.equal(r('a.hp'),r(expected==='steak'?'actorMax(a,"hp")':'baseHp+20'));
  }
 });
+
+test('a visible move cooldown prompts a cheap drink before the movement discount expires',()=>{
+ const r=setup();
+ r(`a.character='hayate';a.breezeStacks=2;a.breezeUntil=now+300;a.hp=35;
+    a.moveDecisionReadyAt=now+COM_ACTION_MS;a.damageNotice={area:a.place,at:now};
+    var next=now+COM_ACTION_MS,from=a.place,ahead=movementStaminaCost(a,next);
+    a.st=movementStaminaCost(a,now);var beforeSt=a.st;
+    receive('drink',1,null,a);receive('stamina_soup',1,null,a);
+    var first=comLeaveUnderFire(a,plan,now);`);
+ assert(r('ahead>beforeSt&&first&&a.place===from'));
+ assert(r('!a.inventory.drink&&a.inventory.stamina_soup===1&&a.matchStats.recoveryItems===1'));
+ assert(r('!a.matchStats.retreats&&!a.matchStats.moves&&a.hp===35'));
+ r('comLeaveUnderFire(a,plan,next)');
+ assert(r('a.place!==from&&a.hp===35&&a.matchStats.moves===1&&a.matchStats.retreats===1'));
+ assert(r('a.inventory.stamina_soup===1&&a.matchStats.recoveryItems===1'));
+});
