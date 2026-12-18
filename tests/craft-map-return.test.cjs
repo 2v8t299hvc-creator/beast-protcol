@@ -32,3 +32,39 @@ test('filtering and subsequently clearing still returns to original craft target
  assert(r("openCraftTargetMap();matchClock.ended=true;showMap(false);!back()"));
  assert.equal(r("returnFromCraftMap()"),false);
 });
+
+function localGoal(setup=''){
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=3;matchClock.sectionEndsAt=gameNow()+50000;
+  S.place='森林区画';S.hp=80;S.st=20;S.bag=[];S.equipment={weapon:'japanese_bow'};syncInventory();
+  matchClock.blocked=[];matchClock.nextBlocked=[];for(const a of comActors)a.place='待機所';
+  gameSetTimeout=()=>{}; var from=S.place,visit=S.locationVersion||0,cost=searchStaminaCost(S);
+  ${setup};setCraftTarget('strong_bow');var tap=()=>searchCraftGoalHere('strong_bow','wood',from,visit);
+  var spend=()=>JSON.stringify([S.hp,S.st,S.place,S.bag,S.equipment]);
+  var local=()=>$('modalBody').innerHTML.includes('data-goal-local-search');`);
+ return run;
+}
+test('pin with one local missing base material searches directly, for the same one action as the map',()=>{
+ const r=localGoal(),old=localGoal();
+ assert(r('local()'));
+ assert(r(`$('modalBody').innerHTML.includes('木材をここで探す') && $('modalBody').innerHTML.includes('openCraftMaterialMap')`));
+ assert(r("tap() && S.busy && S.st===20-cost && S.hp===80 && S.craftTarget==='strong_bow'"));
+ assert(!r("tap()||$('back').classList.contains('on')"));
+ assert(old("openCraftTargetMap()"));old("searchFocusedMap(Object.keys(regionStock).indexOf(from))");
+ assert.equal(r('spend()'),old('spend()'));
+});
+test('missing source, known-empty, danger, other materials and stale operations keep ordinary map access',()=>{
+ for(const step of [
+  "S.place='工業区画'","observedDryAreas.add(S.place)","matchClock.nextBlocked=[S.place]",
+  "S.equipment={}","S.st=0","S.recoveryMode='stamina'","S.injuryUntil=gameNow()+5000","S.enemy=true"
+ ]){
+  const r=localGoal(step);
+  assert(!r('local()'),step);
+  assert(r(`$('modalBody').innerHTML.includes('openCraftTargetMap()')`),step);
+  const b=r('spend()');assert.equal(r('tap()'),false,step);assert.equal(r('spend()'),b,step);
+ }
+ for(const stale of ["S.locationVersion=visit+1","S.craftTarget='medical_stone'","S.enemy=true","S.st=0","receive('wood',1)","closeModal()"]){
+  const r=localGoal();assert(r('local()'));r(stale);const b=r('spend()');
+  assert.equal(r('tap()'),false,stale);assert.equal(r('spend()'),b,stale);
+ }
+});

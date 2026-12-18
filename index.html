@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.252"><title>BEAST PROTOCOL | 試作 v1.288</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.252"><title>BEAST PROTOCOL | 試作 v1.289</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -8944,6 +8944,19 @@ function makeGoalEquipOffer(plan,craftedEntry=null){
  if(offer){offer.goal=plan?.id??null;if(!craftedEntry)offer.owned=true;}
  return offer;
 }
+// A pinned recipe with just one base input left can use the ordinary local
+// search. A normal placement is a lead, not a promise about current drops.
+function craftGoalLocalInput(plan,now=gameNow()){
+ if(!plan||plan.owned||plan.ready.some(r=>r.id===plan.id)||!focusedMapSearchReady(S.place,now))return null;
+ const ids=Object.keys(plan.missing).filter(id=>plan.missing[id]>0);
+ return ids.length===1&&craftTargetSources(ids[0]).areas.includes(S.place)?ids[0]:null;
+}
+function searchCraftGoalHere(goal,id,area,visit){
+ const stillValid=()=>craftTargetView&&$('back').classList.contains('on')&&$('modalTitle').textContent==='📌 製作目標'&&
+   goal===S.craftTarget&&S.place===area&&(S.locationVersion||0)===visit&&craftGoalLocalInput(craftTargetPlan())===id;
+ if(!stillValid()||!allowMatchAction()||!stillValid()){renderCraftTarget();return false;}
+ closeModal();primary();return true;
+}
 function craftTargetBodyHTML(plan=craftTargetPlan(),offer=craftedEquipOffer){
  if(!plan)return '<p>製作一覧の「📌 製作目標にする」で、完成品を1つ登録できます。</p><div class="bp-target-actions"><button onclick="showCraft(\'weapon\')">武器から選ぶ</button><button onclick="showCraft(\'armor\')">防具・アクセから選ぶ</button><button onclick="showCraft(\'item\')">アイテムから選ぶ</button></div>';
  const missing=Object.entries(plan.missing);
@@ -8952,10 +8965,13 @@ function craftTargetBodyHTML(plan=craftTargetPlan(),offer=craftedEquipOffer){
  const front=plan.ready[0]||(!plan.owned&&craftReadiness(plan.recipe)==='capacity'?plan.recipe:null);
  const next=front&&front.id!==plan.id?'<p class="bp-target-note">今作れる中間素材</p>':'';
  const frontHTML=front?next+craftRecipeHTML(front,true):'';
+ const local=craftGoalLocalInput(plan);
+ const mapAction=local?'<button type="button" class="bp-goal-map" data-goal-local-search aria-label="現在地を探索：'+escapeCorpseText(names[local]||local)+'の通常配置候補" onclick="searchCraftGoalHere(\''+plan.id+'\',\''+local+'\',\''+S.place+'\','+(S.locationVersion||0)+')">⌕ '+escapeCorpseText(names[local]||local)+'をここで探す</button>':
+  '<button type="button" class="bp-goal-map" onclick="openCraftTargetMap()">📍 不足素材を地図で探す</button>';
  const ownedEquip=offer?.owned?'<div class="bp-craft-receipt"><strong>✓ 所持中</strong><button type="button" data-goal-equip="'+offer.ticket+'" onclick="equipCraftedGear('+offer.ticket+')">装備する</button></div>':'';
  return '<div class="bp-target-panel">'+(offer?.owned?'':craftEquipReceipt(offer))+'<div class="bp-goal-front"><h3 class="bp-goal-title">'+escapeCorpseText(names[plan.id])+'</h3>'+
  (plan.owned?ownedEquip||'<div class="bp-target-complete">✓ 所持中 ×'+plan.owned+'</div>':frontHTML)+
- (!plan.owned&&(!front||front.id!==plan.id)?'<button type="button" class="bp-goal-map" onclick="openCraftTargetMap()">📍 不足素材を地図で探す</button>':'')+'</div>'+
+ (!plan.owned&&(!front||front.id!==plan.id)?mapAction:'')+'</div>'+
  '<details class="bp-goal-more" id="craftTargetDetails"><summary>素材・ほかの工程'+(missing.length?'（基礎素材 '+missing.length+'種不足）':'')+'</summary>'+
  (front?.id!==plan.id?craftRecipeHTML(plan.recipe):'')+
  (front&&plan.ready.some(r=>r.id!==front.id)?'<h3>🔧 ほかに作れる中間素材</h3><div class="craft bp-craft-list">'+plan.ready.filter(r=>r.id!==front.id).slice(0,2).map(r=>craftRecipeHTML(r)).join('')+'</div>':'')+
@@ -8968,21 +8984,21 @@ function craftTargetBodyHTML(plan=craftTargetPlan(),offer=craftedEquipOffer){
 function showCraftTarget(craftedEntry=null){
  if(S.pendingFound)return toast('発見したアイテムの取得・保留を先に選んでください');
  const plan=craftTargetPlan(),offer=makeGoalEquipOffer(plan,craftedEntry);
- modal('📌 製作目標','<div id="craftTargetContent">'+craftTargetBodyHTML(plan,offer)+'</div>');craftTargetView=true;craftTargetRenderKey=craftTargetDataKey();craftedEquipOffer=offer;
+ modal('📌 製作目標','<div id="craftTargetContent">'+craftTargetBodyHTML(plan,offer)+'</div>');craftTargetView=true;craftTargetRenderKey=craftTargetDataKey(plan);craftedEquipOffer=offer;
  const container=document.querySelector('.modal');if(container)container.scrollTop=0;
 }
 const CRAFT_TARGET_DETAILS=['craftTargetDetails','craftTargetManage','craftTargetRecipeDetails'];
 function craftTargetOpenDetails(){return CRAFT_TARGET_DETAILS.filter(id=>$(id)?.open===true)}
 function restoreCraftTargetDetails(ids){for(const id of ids){const el=$(id);if(el)el.open=true}}
-function craftTargetDataKey(){
- return JSON.stringify([S.craftTarget,S.bag.map(x=>[x.id,x.count]),S.inventory,S.equipment,S.place,matchClock?.blocked,nextClosingAreas(),[...observedDryAreas]]);
+function craftTargetDataKey(plan){
+ return JSON.stringify([S.craftTarget,S.bag.map(x=>[x.id,x.count]),S.inventory,S.equipment,S.place,S.locationVersion||0,matchClock?.blocked,nextClosingAreas(),[...observedDryAreas],craftGoalLocalInput(plan)]);
 }
 function renderCraftTarget(){
  const plan=craftTargetPlan(),button=$('craftTargetBtn'),summary=$('craftTargetSummary');if(!button||!summary)return;
  summary.textContent=plan?(plan.owned?'✓ ':plan.ready.some(r=>r.id===plan.id)?'製作可：':'')+names[plan.id]:'未設定';
  button.title=plan?'製作目標：'+names[plan.id]+'／'+(plan.owned?'完成品を所持中':'不足する基礎素材 '+Object.keys(plan.missing).length+'種類'):'製作目標を選ぶ';
  button.classList.toggle('ready',!!plan&&(plan.owned>0||plan.ready.some(r=>r.id===plan.id)));
- const key=craftTargetDataKey(),invalid=craftedEquipOffer&&!liveCraftEquipOffer(craftedEquipOffer);
+ const key=craftTargetDataKey(plan),invalid=craftedEquipOffer&&!liveCraftEquipOffer(craftedEquipOffer);
  if(craftTargetView&&(key!==craftTargetRenderKey||invalid)){
   const content=$('craftTargetContent');if(content){
    const open=craftTargetOpenDetails(),old=craftedEquipOffer;
