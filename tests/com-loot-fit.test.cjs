@@ -394,3 +394,45 @@ test('ordinary loot priority is unchanged with health, an owned heal, threat or 
  const r=firstAidLoot('a.hp=1');
  assert(r('comLoot(a,now,plan)'));assert.equal(r('a.inventory.fried_garlic'),1);
 });
+
+function corpseSpace(extra=''){
+ const r=scene();
+ r(`a.character='hayate';a.preferredWeaponType='bow';a.equipment.weapon='azusa_bow';a.equipmentAmmo.weapon=3;
+  a.bag=[{id:'arrows',count:98},{id:'cloth',count:1},{id:'scrap',count:1},{id:'wire',count:1},{id:'wood',count:1},{id:'kit',count:1}];syncInventory(a);
+  plan={id:null,missing:{arrows:4,dragon_scale:1},needed:{arrows:102,cloth:1,scrap:1,wire:1,wood:1,dragon_scale:1}};
+  body.items=[{id:'arrows',count:4},{id:'dragon_scale',count:1}];${extra}
+  var cost0=JSON.stringify([a.hp,a.st,a.searches,a.equipmentAmmo.weapon]);`);
+ return r;
+}
+test('full-bag COM discards nothing for a corpse stack that cannot fit even with one less item',()=>{
+ for(const extra of ['body.items.pop()',
+  "body.items.pop();body.items[0]={id:'dragon_scale',count:11}"]){
+  const r=corpseSpace(extra),b0=r('JSON.stringify([a.bag,body.items])');
+  assert.equal(r('comLoot(a,now,plan)'),false);
+  assert.equal(r('JSON.stringify([a.bag,body.items])'),b0);
+  assert.equal(r('regionObjects[p].length'),r('world'));
+  assert.equal(r('JSON.stringify([a.hp,a.st,a.searches,a.equipmentAmmo.weapon])'),r('cost0'));
+ }
+});
+test('when a later corpse item can fit, prepare one slot and take it on the next action',()=>{
+ const r=corpseSpace();
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('a.bag.length'),5);assert.equal(r('a.inventory.kit'),undefined);
+ assert.equal(r('a.inventory.arrows'),98);assert.equal(r('a.inventory.dragon_scale'),undefined);
+ assert.equal(r('a.loot'),r('body.id'));assert.equal(r('body.items.length'),2);
+ assert.equal(r('regionObjects[p].length'),r('world+1'));
+ assert.equal(r('comLoot(a,now+COM_ACTION_MS,plan)'),true);
+ assert.equal(r('a.inventory.dragon_scale'),1);
+ assert.equal(r('body.items[0].id'),'arrows');assert.equal(r('body.items.length'),1);
+ assert.equal(r('comLoot(a,now+COM_ACTION_MS*2,plan)'),false);
+ assert.equal(r('regionObjects[p].length'),r('world+1'));
+ assert.equal(r('JSON.stringify([a.hp,a.st,a.searches,a.equipmentAmmo.weapon])'),r('cost0'));
+});
+test('the one-slot check preserves normal corpse order and never discards protected plan stacks',()=>{
+ const ordinary=corpseSpace("body.items=[{id:'dragon_scale',count:1},{id:'ration',count:1}];plan.needed.ration=1");
+ assert(ordinary('comLoot(a,now,plan)'));assert(ordinary('comLoot(a,now+COM_ACTION_MS,plan)'));
+ assert.equal(ordinary('a.inventory.dragon_scale'),1);assert.equal(ordinary('a.inventory.ration'),undefined);
+ const protectedBag=corpseSpace('plan.needed.kit=1');
+ assert.equal(protectedBag('comLoot(a,now,plan)'),false);
+ assert.equal(protectedBag('a.bag.length'),6);assert.equal(protectedBag('body.items.length'),2);
+});
