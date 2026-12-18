@@ -121,7 +121,7 @@ test('equipment screens show reserve shortage separately from a full magazine wi
  r("S.equipmentAmmo.weapon=weaponCapacity('practice_gun',S);showEquipment()");
  assert.match(html(),/disabled>満装填 <small>/);
  r("S.equipmentAmmo.weapon=1;receive('bullets',2);showEquipment()");
- assert.match(html(),/aria-label="装填、装填済み 1\/\d+、予備 2" >装填/);
+ assert.match(html(),/aria-label="装填 ＋2、装填済み 1\/\d+、予備 2" >装填/);
 });
 
 test('bag reload is available only for compatible reserved ammo; the displayed number is the real refill',()=>{

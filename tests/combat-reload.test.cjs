@@ -331,3 +331,22 @@ test('combat spare picker distinguishes worn copies on the selectable rows witho
  assert.equal(run('S.ehp'),50);
  assert.equal(run('S.bag.find(x=>x.id==="practice_bow").effects.durability'),1);
 });
+
+test('the gear card shows exactly what one reload adds and never loads a replaced weapon',()=>{
+ const {run}=harness(),html=()=>run("$('modalBody').innerHTML");
+ run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+  S.place='山岳区画';S.equipment.weapon='handgun';S.equipmentAmmo.weapon=2;
+  S.bag=[{id:'bullets',count:3},{id:'arrows',count:1}];syncInventory();showEquipment();`);
+ assert.match(html(),/data-equip-reload onclick="reloadWeapon\('bullets',false,null,'handgun'\)" aria-label="装填 ＋3、装填済み 2\/8、予備 3" >装填 ＋3 <small>2\/8/);
+ run("S.equipment.weapon='practice_gun';reloadWeapon('bullets',false,null,'handgun')");
+ assert.equal(run('S.equipmentAmmo.weapon'),2);assert.equal(run('S.inventory.bullets'),3);
+ run("S.equipment.weapon='handgun';reloadWeapon('bullets',false,null,'handgun')");
+ assert.equal(run('S.equipmentAmmo.weapon'),5);assert.equal(run('S.inventory.bullets||0'),0);
+ assert.equal(run('S.inventory.arrows'),1);assert.equal(run('matchStats(S).reloads'),1);
+ assert.match(html(),/bp-equipment-main/);assert.match(html(),/予備なし <small>5\/8/);
+ run("S.bag=[{id:'bullets',count:8}];syncInventory();showEquippedDetail('weapon','handgun')");
+ assert.match(html(),/装填 ＋3 <small>5\/8/);
+ run("reloadWeapon('bullets',false,'handgun')");
+ assert.equal(run('S.equipmentAmmo.weapon'),8);assert.equal(run('S.inventory.bullets'),5);
+ assert.match(html(),/bp-worn-detail/);assert.match(html(),/満装填 <small>8\/8/);
+});
