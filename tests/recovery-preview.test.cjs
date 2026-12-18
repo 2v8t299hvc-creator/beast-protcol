@@ -257,7 +257,7 @@ test('a cooldown never silently picks another item; stale direct prompts cannot 
  assert.match(r("$('modalBody').innerHTML"),/スタミナ回復.*HP回復/s);
  assert.equal(r('S.inventory.drink'),2);
  const another=fullGaugeFight('hp');
- another("receive('fried_garlic',1);renderRecoveryMode()");assert.equal(another('combatRecoveryShortcut'),null);
+ another("S.hp=maxHp()-100;receive('fried_garlic',1);renderRecoveryMode()");assert.equal(another('combatRecoveryShortcut'),null);
  assert.equal(another('rest()'),true);assert.equal(another('S.inventory.ration'),2);
  const wait=fullGaugeFight('stamina');
  wait("S.frozenUntil=gameNow()+3000;renderRecoveryMode()");
@@ -306,4 +306,29 @@ test('six recovery choices preserve separate HP and stamina groups and each rema
   assert(run('S.enemy&&S.busy&&timers.length===1&&timers[0].delay===1000&&matchClock.sectionEndsAt===deadline'));
   assert.equal(run('matchStats(S).recoveryItems'),1);
  }
+});
+
+test('equivalent capped doses reveal the smaller item and spend exactly one combat action',()=>{
+ const r=fullGaugeFight('hp');
+ r("receive('fried_garlic',1);renderRecoveryMode();");
+ assert.equal(r('combatRecoveryShortcut?.id'),'ration');
+ assert.match(r("$('restBtn').innerHTML"),/HP\+8.*レーション/);
+ assert.equal(r('rest()'),true);
+ assert.equal(r('S.inventory.ration'),1);assert.equal(r('S.inventory.fried_garlic'),1);assert.equal(r('S.inventory.drink'),2);
+ assert.equal(r('S.hp'),r('maxHp()'));assert.equal(r('turnTimers.length'),1);
+ assert(r('S.busy&&S.enemy&&matchClock.sectionEndsAt===deadline'));
+ assert.equal(r("$('back').classList.contains('on')"),false);
+ assert.equal(r('rest()'),false);assert.equal(r('S.inventory.ration'),1);
+});
+test('damage that makes doses unequal prevents stale taps and restores manual choice',()=>{
+ const r=fullGaugeFight('hp');
+ r("receive('fried_garlic',1);renderRecoveryMode();S.hp=maxHp()-100;");
+ assert.equal(r('rest()'),false);assert.equal(r('S.inventory.ration'),2);
+ r('renderRecoveryMode()');assert.equal(r('combatRecoveryShortcut'),null);
+ assert.equal(r('rest()'),true);assert.match(r("$('modalBody').innerHTML"),/フライドガーリック.*レーション/s);
+ assert.equal(r('S.busy'),false);
+ const q=fullGaugeFight('hp');
+ q("receive('fried_garlic',1);S.recoveryReadyAt.hp=gameNow()+5000;renderRecoveryMode();");
+ assert.equal(q('combatRecoveryShortcut?.id'),'ration');assert.equal(q("$('restBtn').disabled"),true);
+ assert.equal(q('rest()'),false);assert.equal(q('S.inventory.ration'),2);
 });
