@@ -225,3 +225,36 @@ test('no new guarded-finisher skill on an already safe ordinary hit, lost sight,
 });
 
 }
+
+{
+ const {test}=require('node:test');
+ const {harness:game}=require('./helpers/game-harness.cjs');
+ const scene=(mode='sapphire')=>{
+  const {run}=game();run(`Math.random=()=>0;startSelectedCharacter();
+   matchClock.section=4;matchClock.sectionEndsAt=gameNow()+90000;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+   var a=comActors.find(x=>x.character==='bjorn'), at=gameNow(), area='山岳区画';S.place=a.place=area;
+   Object.assign(a,{level:15,equipment:{weapon:'steel_hammer'},equipmentAmmo:{},equipmentEffects:{},bodyInjuries:{},opponent:null,enemy:null,
+    damageNotice:null,moveDecisionReadyAt:0,bag:[],inventory:{},restMode:null,dangerAreas:{},sapphireMantle:${mode==='sapphire'}});
+   if(${mode==='gear'})a.equipment.accessory=Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(id=>EQUIPMENT_SPECIAL_EFFECTS[id].movementDiscount===1);
+   a.hp=actorMax(a,'hp');a.injuryPressure={at,area,visit:a.locationVersion||0,incoming:12};
+   a.st=searchStaminaCost(a)+movementStaminaCost(a,at);
+   var oldSearches=a.matchStats.searches||0, oldHealth=a.hp, moves=a.matchStats.moves||0;
+   chooseLocalOpponent=()=>S;`);
+  return run;
+ };
+ test('Bjorn takes one paid pursuit with exactly enough ST for a discounted separate exit',()=>{
+  for(const mode of ['sapphire','gear']){
+   const r=scene(mode);
+   assert.equal(r('movementStaminaCost(a,at)'),4);
+   assert(r('comShouldPressInjury(a,at)'));
+   r('stepCom(a,at)');
+   assert(r('a.matchStats.searches===oldSearches+1&&a.opponent.id===S.id&&a.injuryPressure.searched'));
+   assert(r('a.hp===oldHealth&&a.place===area&&(a.matchStats.moves||0)===moves&&a.st===4'));
+  }
+  for(const patch of ['a.st--','a.frozenUntil=at+3000','a.injuryUntil=at+3000','matchClock.blocked=Object.keys(regionStock).filter(x=>x!==area)','a.sapphireMantle=false']){
+   const r=scene();r(patch);
+   assert.equal(r('comShouldPressInjury(a,at)'),false,patch);
+   assert(r('!a.injuryPressure.searched&&!a.opponent&&(a.matchStats.searches||0)===oldSearches'));
+  }
+ });
+}
