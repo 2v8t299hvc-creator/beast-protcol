@@ -248,3 +248,22 @@ test('a regular craft offer cannot survive a tab change or a new action, and rec
  assert(run("S.inventory.medium_ration>0"));
  assert.equal(run('craftedEquipOffer'),null);assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-craft-equip/);
 });
+
+test('cancelling bag space restores the regular or worn-item recipe card without taking a turn',()=>{
+ for(const derived of [false,true]){
+  const run=wornFixture();
+  run(`S.bag=[{id:"steel",count:2},...["water","wood","cloth","stone","fur"].map(id=>({id,count:1}))];syncInventory();
+   if(${derived})showRecipesFor('wood_hammer',true);
+   var pane={scrollTop:112},detail={open:true},calls=[],listCard={dataset:{recipeId:r.id},querySelector:()=>detail};
+   document.querySelector=sel=>sel==='.modal'?pane:sel==='#modalBody [data-craft-space="steel_hammer"]'?{focus(opts){calls.push(opts.preventScroll)}}:null;
+   document.querySelectorAll=sel=>sel==='#modalBody [data-craft-simple] > details[open]'&&detail.open?[{parentElement:listCard}]:sel==='#modalBody [data-craft-simple]'?[listCard]:[];
+   var beforeReturn=JSON.stringify([S.bag,S.equipment,S.actionToken,S.hp,S.st,S.xp,S.found]);
+   openCraftSpace(r.id);var startsAtTop=pane.scrollTop===0, ticket=craftSpaceChoice.ticket;
+   detail.open=false;pane.scrollTop=39;returnCraftSpace(ticket);confirmCraftSpace(ticket,1);`);
+  assert.equal(run('startsAtTop'),true);
+  assert.equal(run('detail.open&&pane.scrollTop===112&&calls.join() === "true"'),true);
+  assert.equal(run('JSON.stringify([S.bag,S.equipment,S.actionToken,S.hp,S.st,S.xp,S.found])'),run('beforeReturn'));
+  assert.match(run('$("modalBody").innerHTML'),/data-craft-space="steel_hammer"/);
+  assert.equal(run('derivedRecipeSource'),derived?'wood_hammer':null);
+ }
+});
