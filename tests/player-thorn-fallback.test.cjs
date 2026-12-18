@@ -185,3 +185,46 @@ test('a sole ready spare can save the last round in one tap, while Attack and Re
  assert.equal(k("$('modalTitle').textContent"),'⚔ すぐに使える予備武器');
  assert.equal(k('S.equipmentAmmo.weapon'),1);
 });
+
+function counterWearScene(type='gun'){
+ const r=wearScene();
+ const id=type==='gun'?'practice_gun':'practice_sword',gear=type==='gun'?"{body:'charged_suit'}":"{arm:'steel_armguard'}";
+ r(`foe.equipment=${gear};S.equipment={weapon:'${id}'};
+ S.equipmentAmmo={weapon:2};S.equipmentEffects={weapon:{id:'${id}',durability:1,wearAttacks:0}};
+ S.bag=[{id:'${id}',count:1,ammo:3,effects:{id:'${id}',durability:1,wearAttacks:0}},
+  {id:'practice_hammer',count:1,effects:{id:'practice_hammer',durability:6}}];syncInventory();discoverOpponent(foe,true);renderCombat();`);
+ return r;
+}
+test('observed counter-wear armor prefers an intact swap rather than another copy one hit from breaking',()=>{
+ for(const type of ['gun','slash']){
+  const r=counterWearScene(type);
+  assert.equal(r('combatFallbackRows().map(x=>x.i).join()'),'1',type);
+  assert.equal(r('combatDirectGear.reason'),'counterWear',type);
+  assert.match(r("$('combatFallbackBtn').textContent"),/^持替：/);
+  assert.match(r("$('mainBtn').textContent"),/攻撃/);
+  const before=r('JSON.stringify([S.hp,S.st,foe.hp,S.actionToken,matchStats(S).pvpAttacks||0,matchStats(S).reloads||0,matchClock.sectionEndsAt])');
+  r('activateCombatFallback()');
+  assert.equal(r('S.equipment.weapon'),'practice_hammer');
+  assert.equal(r('S.equipmentEffects.weapon.durability'),6);
+  assert.equal(r('S.bag.filter(x=>x.id!==S.equipment.weapon&&x.effects?.durability===1).length'),2);
+  assert.equal(r('JSON.stringify([S.hp,S.st,foe.hp,S.actionToken,matchStats(S).pvpAttacks||0,matchStats(S).reloads||0,matchClock.sectionEndsAt])'),before);
+  assert.equal(r('S.enemy'),true);
+  assert.equal(r("$('back').classList.contains('on')"),false);
+ }
+});
+test('counter-wear choice reads the armor snapshot only and leaves the old viable choices when none is safer',()=>{
+ const r=counterWearScene();
+ r("foe.equipment.body=null;renderCombat()");
+ assert.equal(r('combatDirectGear.reason'),'counterWear');
+ r("S.encounterSnapshot.equipment.body=null;activateCombatFallback()");
+ assert.equal(r('S.equipment.weapon'),'practice_gun');
+ r('renderCombat()');assert.equal(r('combatDirectGear'),null);assert.equal(r('combatFallbackRows().length'),2);
+ const v=counterWearScene();
+ v('S.bag=S.bag.slice(0,1);syncInventory();renderCombat()');
+ assert.equal(v('combatDirectGear.reason'),'wear');assert.equal(v('combatFallbackRows().length'),1);
+ const w=counterWearScene();
+ w("S.bag[0].effects.durability=7;renderCombat();activateCombatFallback()");
+ assert.equal(w('combatDirectGear'),null);
+ assert.match(w("$('modalBody').innerHTML"),/相手の防具で武器が破損するおそれ/);
+ assert.equal(w('S.equipment.weapon'),'practice_gun');
+});
