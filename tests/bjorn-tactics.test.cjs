@@ -258,3 +258,38 @@ test('no new guarded-finisher skill on an already safe ordinary hit, lost sight,
   }
  });
 }
+
+{
+ const {test}=require('node:test');
+ const {harness:game}=require('./helpers/game-harness.cjs');
+ function scene(){
+  const {run}=game();
+  run(`Math.random=()=>.999;attackRoll=()=>-1;startSelectedCharacter();
+   matchClock.section=4;matchClock.sectionEndsAt=gameNow()+90000;matchClock.blocked=[];matchClock.nextBlocked=[];
+   var a=comActors.find(x=>x.character==='bjorn'),now=gameNow(),d=drones.scorpion;
+   Object.assign(a,{level:15,place:'山岳区画',equipment:{weapon:'super_wild_hammer'},equipmentAmmo:{},equipmentEffects:{},bodyInjuries:{},
+    masteryAttacks:{hammer:220},bag:[],characterSkillReadyAt:0,damageNotice:null});
+   a.hp=actorMax(a,'hp');a.st=actorMax(a,'stamina');syncInventory(a);
+   Object.assign(d,{hp:1,area:a.place,spawned:true,generation:12});
+   a.enemy={kind:d.kind,generation:d.generation};
+   var low=damageToDrone(DRONE_DEFS[d.kind],actorWeaponType(a),attackStatForType(a,actorWeaponType(a),now)-1,0,a),
+    plain=nominalCharacterDamage(low,a,d,null,now,true,false),strong=nominalCharacterDamage(low,a,d,{multiplier:1.1},now,true,true);
+   d.hp=plain+1;`);
+  return run;
+ }
+ test('Bjorn spends a charged blow only when it covers the guarded finish against a large known drone',()=>{
+  for(const step of [0,1]){
+   const r=scene();r('d.hp=plain+'+step);assert(r('strong>=plain+1&&targetMaxHp(d)>=250'));
+   assert.equal(r("comCharacterSkill(a,now,d,'drone')"),step?'physics_blow':null);
+   r('comFight(a,now)');assert.equal(r('d.hp'),0);assert.equal(r('a.matchStats.droneAttacks'),1);
+   assert.equal(r('a.matchStats.recoveryItems||0'),0);assert.equal(r('a.characterSkillReadyAt'),step?r('now+100000'):0);
+  }
+ });
+ test('the guarded finish is not inferred for small, absent, unobserved, expired or visibly protected targets',()=>{
+  for(const patch of ['a.enemy=null','a.enemy.generation++','d.area="森林区画"','d.spawned=false','a.hp=1',
+   'a.characterSkillReadyAt=now+1','d.equipment={accessory:Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(k=>EQUIPMENT_SPECIAL_EFFECTS[k].deadlyBalance)}',
+   'DRONE_DEFS.scorpion.hp=120','d.hp=strong+1']){
+   const r=scene();r(patch);assert.equal(r("comCharacterSkill(a,now,d,'drone')"),null,patch);
+  }
+ });
+}
