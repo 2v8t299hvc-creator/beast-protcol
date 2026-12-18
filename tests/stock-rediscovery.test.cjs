@@ -175,3 +175,26 @@ for(const patch of ['closeModal()','showStock()','S.locationVersion++','S.place=
  corpsePlacedGear();run(patch+';reequipStock(pile.uid,shown)');eq('S.st',120);eq('S.ticks',0);
 }
 console.log('PASS: exact local corpse stock gear can fill an empty slot with one paid search and no forced replacement.');
+
+function deferredLocalGear(){
+ fixture();run(`S.bag=Array.from({length:6},()=>({id:'cloth',count:10}));syncInventory();delete S.equipment.weapon;
+ var known={id:'practice_gun',count:1,area:S.place,uid:S.place+':gear:qa',taken:false,ammo:3,effects:{durability:7,wearAttacks:6}};
+ regionObjects[S.place].push(known);pushStock(known);showStock();var knownView=stockViewSerial;`);
+}
+deferredLocalGear();
+assert.match(run("$('modalBody').innerHTML"),/data-stock-reequip.*装備して回収/);
+assert.match(run("$('modalBody').innerHTML"),/data-stock-search-only.*探索だけ/);
+run('reequipStock(known.uid,knownView);reequipStock(known.uid,knownView)');
+eq('S.ticks',0);eq('S.st',117);eq('known.taken',false);
+h.tickAction();eq('equipped("weapon")','practice_gun');eq('S.equipmentAmmo.weapon',3);eq('S.equipmentEffects.weapon.wearAttacks',6);
+eq('S.equipmentEffects.weapon.durability',7);eq('S.ticks',1);eq('S.inventory.cloth',60);eq('known.taken',true);
+deferredLocalGear();run('searchStockRow(0,knownView)');h.tickAction();
+eq('equipped("weapon")',null);eq('S.pendingFound===known',true);eq('S.ticks',1);
+deferredLocalGear();run('reequipStock(known.uid,knownView);S.equipment.weapon="practice_bow"');h.tickAction();
+eq('equipped("weapon")','practice_bow');eq('S.pendingFound===known',true);eq('known.taken',false);eq('S.ticks',1);
+for(const mutation of ['S.locationVersion++','closeModal()','S.bag.pop();syncInventory()',
+ 'regionObjects[S.place]=regionObjects[S.place].filter(x=>x!==known)','S.enemy=true','known.count=2','known.taken=true']){
+ deferredLocalGear();run(mutation+';reequipStock(known.uid,knownView)');
+ eq('S.st',120);eq('S.ticks',0);eq('S.busy',false);
+}
+console.log('PASS: exact deferred local gear offers one paid search into the empty slot, or search only, with unchanged full bag and stale/race safety.');
