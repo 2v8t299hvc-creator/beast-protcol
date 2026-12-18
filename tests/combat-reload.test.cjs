@@ -307,3 +307,27 @@ test('a single ready spare offers a direct alternative to reloading an empty wea
   const s=setup();s(patch+';activateCombatFallback()');assert.equal(s('S.equipment.weapon'),'practice_gun',patch);
  }
 });
+
+test('combat spare picker distinguishes worn copies on the selectable rows without giving a second action',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+ matchClock.sectionEndsAt=gameNow()+90000;S.place='山岳区画';S.enemy=true;S.enemyKind='bird';S.ehp=50;
+ S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=0;
+ S.bag=[{id:'practice_bow',count:1,ammo:2,effects:{durability:1,wearAttacks:45}},
+ {id:'practice_bow',count:1,ammo:2,effects:{durability:9,wearAttacks:0}},
+ {id:'practice_gauntlet',count:1,effects:{durability:12,wearAttacks:0}}];
+ syncInventory();var before=JSON.stringify([S.bag,S.equipment,S.equipmentAmmo,S.hp,S.st,S.ehp,S.actionToken]);showCombatFallback();`);
+ const body=run("$('modalBody').innerHTML"), grid=body.split('<details class="bp-fallback-details">')[0];
+ assert.match(grid,/data-combat-fallback="0"[^>]*>[\s\S]*?data-spare-wear="low">耐久1<\/span>/);
+ assert.match(grid,/data-combat-fallback="1"[^>]*>[\s\S]*?data-spare-wear="copy">耐久9<\/span>/);
+ assert.equal((grid.match(/data-spare-wear/g)||[]).length,2);
+ assert.equal(run('JSON.stringify([S.bag,S.equipment,S.equipmentAmmo,S.hp,S.st,S.ehp,S.actionToken])'),run('before'));
+ run("var token=S.actionToken,swaps=0,oldEquip=equipActor;equipActor=(...args)=>{swaps++;return oldEquip(...args)};equipCombatFallback(1,'practice_bow')");
+ assert.equal(run('S.equipment.weapon'),'practice_bow');
+ assert.equal(run('S.equipmentEffects.weapon.durability'),9);
+ assert.equal(run('S.equipmentAmmo.weapon'),2);
+ assert.equal(run('S.actionToken'),run('token'));
+ assert.equal(run('swaps'),1);
+ assert.equal(run('S.ehp'),50);
+ assert.equal(run('S.bag.find(x=>x.id==="practice_bow").effects.durability'),1);
+});
