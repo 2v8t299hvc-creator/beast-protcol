@@ -253,3 +253,23 @@ test('a change to equipped ammo before opening the wear exchange refreshes compa
  assert.doesNotMatch(r("$('modalBody').innerHTML"),/を置いて装備/);
  assert.equal(r('body.items.length'),3);
 });
+
+test('a long loot list surfaces the first late empty-slot equip without changing actual slot indexes',()=>{
+ const r=open(),order=()=>[...r("$('modalBody').innerHTML").matchAll(/data-loot-quick="(\d+)"/g)].map(m=>+m[1]);
+ r(`S.equipment={};body.items=[...Array.from({length:8},()=>({id:'wood',count:1})),{id:'handgun',count:1,ammo:3,effects:{durability:7}},{id:'stone',count:1}];
+ for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);
+ var before=JSON.stringify([S.bag,S.hp,S.st,S.searches,S.found]);renderCorpse();`);
+ assert.deepEqual(order(),[8,0,1,2,3,4,5,6,7,9]);
+ assert(r("S.corpseVisit.visibleSlots[8]===body.items[8]"));
+ assert.equal(r('equipEmptyCorpseGear(8,token)'),true);
+ assert.equal(r('equipEmptyCorpseGear(8,token)'),false);
+ assert.equal(r('JSON.stringify([S.bag,S.hp,S.st,S.searches,S.found])'),r('before'));
+ assert(r("S.equipment.weapon==='handgun'&&S.equipmentAmmo.weapon===3&&S.equipmentEffects.weapon.durability===7"));
+ assert.equal(r('body.items.length'),9);
+
+ const x=open(),xOrder=()=>[...x("$('modalBody').innerHTML").matchAll(/data-loot-quick="(\d+)"/g)].map(m=>+m[1]);
+ x(`S.equipment={};body.items=Array.from({length:9},(_,i)=>({id:i===1||i===8?'handgun':'wood',count:1}));renderCorpse()`);
+ assert.deepEqual(xOrder(),[0,1,2,3,4,5,6,7,8]);
+ x("body.items[1]={id:'wood',count:1};matchClock.ended=true;matchClock.result='win';renderCorpse()");
+ assert.deepEqual(xOrder(),[0,1,2,3,4,5,6,7,8]);
+});
