@@ -64,3 +64,37 @@ for(const mode of ['ordinary','hidden','closing','danger','exhausted','recovery'
  eq('a.bag.length',0);eq('a.matchStats.searches||0',0);
 }
 console.log('PASS: public scarcity informs an ordinary craft move only; it does not read remaining drops or bypass closure, danger, recovery priorities or resource payment.');
+
+// A paid discovery of empty stock is newer than the static supply guide.
+for(const mode of ['learned','unobserved','closing','danger','exhausted destination']){
+ fresh();
+ run(`var a=target,here='戦闘演習区画',away='地下機構区画';
+ var id='wire';
+ if(!regionStock[here][id]||!regionStock[away][id])throw new Error('test supply table');
+ a.place=here;a.hp=actorMax(a,'hp');a.st=100;a.equipment={};a.bag=[];syncInventory(a);
+ a.character='kankan';a.preferredWeaponType='fist';a.moveDecisionReadyAt=0;a.combatReadyAt=0;
+ a.characterSkillReadyAt=99999999;a.characterFieldReadyAt=99999999;
+ a.exhausted={};a.visited={};a.dangerAreas={};
+ matchClock.competitive=false;matchClock.section=1;
+ matchClock.blocked=Object.keys(regionStock).filter(x=>x!==here&&x!==away);
+ matchClock.nextBlocked=[];for(const d of Object.values(drones))d.spawned=false;
+ const plan={id:'simple_armguard',missing:{[id]:1},needed:{[id]:1},crafts:[]};
+ comCurrentPlan=()=>plan;comRecoveryPlan=()=>null;comRecoveryHuntPlan=()=>null;
+ for(const x of regionObjects[here])x.taken=true;
+ var st0=a.st;stepCom(a,1000000);
+ if(!a.exhausted[here]||a.place!==here||a.matchStats.searches!==1)throw new Error('need one real empty search');
+ if('${mode}'==='unobserved')delete a.exhausted[here];
+ if('${mode}'==='closing')matchClock.nextBlocked=[away];
+ if('${mode}'==='danger')a.dangerAreas[away]=1100000;
+ if('${mode}'==='exhausted destination')a.exhausted[away]=true;
+ var st1=a.st,hp1=a.hp,cost=movementStaminaCost(a,1001000);
+ stepCom(a,1001000);`);
+ if(mode==='learned'){
+  eq('a.place',run('away'));eq('a.matchStats.searches',1);eq('a.st',run('st1-cost'));eq('a.hp',run('hp1'));
+  eq('a.searches',0);eq('a.bag.length',0);
+  assert(run(`a.history.some(e=>e.text.includes('不足素材を求めて移動'))`));
+ }else{
+  eq('a.place',run('here'));eq('a.matchStats.searches',2);eq('a.st',run('st1-searchStaminaCost(a)'));
+ }
+}
+console.log('PASS: verified empty stock sends COM to the other known material area on its next action, without a bundled search or breaking route restrictions.');
