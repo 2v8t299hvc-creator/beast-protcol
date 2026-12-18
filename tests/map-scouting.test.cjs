@@ -118,7 +118,7 @@ test('without a pinned goal the ordinary map can explore the current area with o
  ]){
   const q=harness().run;q(setup+`var charge=S.st;`+block+`;var blockedCharge=S.st;`+(refresh?'showMap(false);':'')+'searchMapCurrent(here);');
   assert(q(`!S.busy&&S.st===blockedCharge`),block);
-  if(refresh)assert(q(`!$('modalBody').innerHTML.includes('searchMapCurrent(')`),block);
+  if(refresh)assert(q(`!$('modalBody').innerHTML.includes('searchMapCurrent('+here+')')`),block);
  }
 });
 
@@ -143,4 +143,28 @@ test('Explore labels previously observed dry stock without disabling or bundling
   [`S.pendingFound=null;S.place='商業区画'`,/⌕ 探索/],
   [`S.place=area;presentSearchBatch([{id:'wood',area,count:1,dropped:false,uid:'local-test'}])`,/⌕ 探索/]
  ]){run(setup+';refresh();');assert.match(run(`$('mainBtn').textContent`),label,setup);}
+});
+
+const ordinaryWithPin=`Math.random=()=>.61;startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+50000;
+ matchClock.blocked=[];matchClock.nextBlocked=[];for(const a of comActors)a.place='待機所';
+ S.bag=[];syncInventory();S.st=20;S.hp=80;gameSetTimeout=()=>{};
+ setCraftTarget('medical_stone');var useful=craftTargetAreaNeeds();
+ S.place=Object.keys(regionStock).find(area=>!useful[area]?.length);
+ var here=Object.keys(regionStock).indexOf(S.place),place=S.place,cost=searchStaminaCost(S),clock=matchClock.sectionEndsAt;
+ showMap(false);chooseMapMaterial('cell');`;
+test('a pinned goal and a different filtered resource do not remove ordinary one-tap search',()=>{
+ const {run}=harness();run(ordinaryWithPin);
+ assert(run(`S.craftTarget==='medical_stone'&&mapFocusedMaterial==='cell'`));
+ assert(run(`($('modalBody').innerHTML.match(/data-map-search-current/g)||[]).length===1&&$('modalBody').innerHTML.includes('現在地を通常探索')`));
+ run(`searchMapCurrent(here,'medical_stone','cell');searchMapCurrent(here,'medical_stone','cell')`);
+ assert(run(`S.busy&&S.st===20-cost&&S.hp===80&&S.place===place&&S.craftTarget==='medical_stone'&&matchClock.sectionEndsAt===clock`));
+});
+test('an outdated ordinary button cannot use a turn after a filter, goal, or legal action changes',()=>{
+ for(const d of [
+   'mapFocusedMaterial=null','clearCraftTarget()','S.enemy=true','S.busy=true',
+   'matchClock.nextBlocked=[S.place]','observedDryAreas.add(S.place)','S.pendingFound={id:"wood",count:1}'
+ ]){
+  const {run}=harness();run(ordinaryWithPin+d+`;searchMapCurrent(here,'medical_stone','cell');`);
+  assert(run(`S.st===20&&S.hp===80&&S.place===place&&matchClock.sectionEndsAt===clock`),d);
+ }
 });
