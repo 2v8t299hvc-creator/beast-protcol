@@ -687,3 +687,33 @@ test('do not change a normal reload for low wear risk, an exhausted spare, or ur
   assert(r('a.equipmentEffects.weapon.durability<=2&&(a.inventory.bullets||0)<7'),patch);
  }
 });
+
+test('a few spare rounds do not block a one-turn swap when the COM cannot finish a known drone',()=>{
+ for(const [weapon,ammo,preferred] of [['practice_gun','bullets','gun'],['practice_bow','arrows','bow']]){
+  const r=knownDroneSpareScene();
+  r(`a.opponent=null;a.preferredWeaponType="${preferred}";a.equipment={weapon:"${weapon}"};
+      a.equipmentEffects={weapon:{id:"${weapon}",durability:7}};a.equipmentAmmo={weapon:1};
+      a.bag=[{id:"super_wild_hammer",count:1,effects:{id:"super_wild_hammer",bonusAttack:24}}];
+      a.masteryAttacks={hammer:220,gun:0,bow:0,fist:0};
+      syncInventory(a);receive("${ammo}",1,null,a);
+      var stats=()=>[a.hp,a.st,d.hp,a.place,a.matchStats.reloads||0,a.matchStats.recoveryItems||0,a.matchStats.searches||0].join();
+      var original=stats(),forecast=evaluateCombat(a,d,now,"drone");`);
+  assert(r("forecast.action==='retreat'&&forecast.ammoShort&&forecast.reserve===1&&forecast.loaded===1"),weapon);
+  r('comFight(a,now)');
+  assert.equal(r('a.equipment.weapon'),'super_wild_hammer',weapon);
+  assert(r(`a.inventory["${ammo}"]===1&&a.bag.some(e=>e.id==="${weapon}"&&e.ammo===1&&e.effects.durability===7)`));
+  assert(r('stats()===original&&a.enemy?.generation===3&&a.lastDecision.action==="swap"'));
+  assert.equal(r('a.preferredWeaponType'),preferred);
+  r('comFight(a,now+3000)');
+  assert(r('d.hp===0&&a.loot&&a.matchStats.guardedAttacks===1'));
+ }
+});
+test('a loaded ranged COM keeps its usual decision if the ammo is sufficient or the spare is unsafe',()=>{
+ for(const patch of ['receive("bullets",30,null,a)','a.bag[1].effects.durability=0','d.generation++',
+  'a.damageNotice={at:now,area:a.place}','d.hp=1','a.hp=6','a.frozenUntil=now+10000']){
+  const r=knownDroneSpareScene();
+  r(`a.equipmentAmmo.weapon=1;a.masteryAttacks.gun=0;receive('bullets',1,null,a);${patch};syncInventory(a);
+  handleComCombatDecision(a,d,now,'drone')`);
+  assert.equal(r('a.equipment.weapon'),'practice_gun',patch);
+ }
+});
