@@ -436,3 +436,30 @@ test('the one-slot check preserves normal corpse order and never discards protec
  assert.equal(protectedBag('comLoot(a,now,plan)'),false);
  assert.equal(protectedBag('a.bag.length'),6);assert.equal(protectedBag('body.items.length'),2);
 });
+
+test('unarmed field COM equips a ready durable weapon before fragile gear or armour, as one turn',()=>{
+ const make=(ammo,includeFragile=true)=>{
+  const r=scene();
+  r(`a.character='hayate';a.preferredWeaponType='bow';a.starterWeapon='practice_bow';
+   a.hp=actorMax(a,'hp');a.st=actorMax(a,'stamina');a.enemy=null;a.opponent=null;a.loot=null;a.leaveDanger=false;
+   a.equipment={};a.equipmentAmmo={};a.equipmentEffects={};a.masteryAttacks.bow=15;
+   a.bag=[{id:'dragon_suit',count:1},{id:'practice_bow',count:1,ammo:${ammo},effects:{durability:12,wearAttacks:0}}];
+   if(${includeFragile})a.bag.push({id:'mighty_bow',count:1,ammo:4,effects:{durability:1,wearAttacks:160}});
+   syncInventory(a);matchClock.section=3;matchClock.sectionEndsAt=now+120000;matchClock.competitive=true;
+   matchClock.blocked=[];matchClock.nextBlocked=[];
+   var snapshot=()=>JSON.stringify([a.hp,a.st,a.place,a.matchStats.searches,a.matchStats.reloads,a.matchStats.recoveryItems]);var before=snapshot();`);
+  return r;
+ };
+ const r=make(3);
+ assert.equal(r('comLootFallbackIntact(a.bag[2].id,a.bag[2].effects)'),false);
+ assert(r("comEquipmentValue(a,'dragon_suit')>comWeaponValue(a,'practice_bow',a.bag[1].effects)"));
+ r('stepCom(a,now)');
+ assert.equal(r('a.equipment.weapon'),'practice_bow');
+ assert.equal(r('a.equipmentAmmo.weapon'),3);
+ assert(r("a.bag.some(x=>x.id==='dragon_suit')&&a.bag.some(x=>x.id==='mighty_bow')"));
+ assert.equal(r('snapshot()'),r('before'));
+ const noAmmo=make(0,false);
+ assert.equal(noAmmo('comEquipBetter(a,now)'),true);
+ assert.equal(noAmmo('a.equipment.body'),'dragon_suit');
+ assert.equal(noAmmo('a.equipment.weapon'),undefined);
+});
