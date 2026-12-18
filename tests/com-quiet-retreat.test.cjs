@@ -502,3 +502,24 @@ test('an impossible deadline, a known fight, stale damage or no legal route neve
   assert(r('!did&&a.inventory.drink===1&&a.place===room&&!a.matchStats.moves&&!a.matchStats.recoveryItems'),mut);
  }
 });
+
+test('a temporary movement discount cannot make a locked drone retreat look safe after it expires',()=>{
+ for(const [lock,endsEarly] of [['biteUntil',true],['moveDecisionReadyAt',true],['biteUntil',false]]){
+  const r=setup();
+  r(`a.character='hayate';a.leaveDanger=true;a.${lock}=now+2500;
+    a.bodyInjuries={leg:{at:now,sourceId:'QA'}};a.breezeStacks=2;a.breezeUntil=now+${endsEarly?1800:4500};
+    receive('drink',1,null,a);receive('stamina_soup',1,null,a);
+    var before=a.place,oldCost=movementStaminaCost(a,now),next=now+3000;
+    var nextCost=movementStaminaCost(a,next),drink=recoveryAmount(a,'drink');
+    a.st=0;a.hp=oldCost+1;var hp=a.hp, clock=matchClock.sectionEndsAt;
+    var prepared=comContinueDroneRetreat(a,plan,now);`);
+  assert(r('prepared&&a.place===before&&a.hp===hp&&a.leaveDanger&&!a.matchStats.moves&&matchClock.sectionEndsAt===clock'),lock);
+  if(endsEarly){
+   assert(r('oldCost<hp&&hp<=nextCost'),lock);
+   assert(r('a.st===drink&&a.matchStats.recoveryItems===1&&!a.inventory.drink&&a.inventory.stamina_soup===1'),lock);
+  }else assert(r('a.st===0&&!a.matchStats.recoveryItems&&a.inventory.drink===1&&a.inventory.stamina_soup===1'),lock);
+  r('comContinueDroneRetreat(a,plan,next)');
+  assert(r('a.place!==before&&!a.leaveDanger&&a.hp>0&&a.matchStats.moves===1'),lock);
+  assert.equal(r('a.matchStats.recoveryItems||0'),endsEarly?1:0,lock);
+ }
+});
