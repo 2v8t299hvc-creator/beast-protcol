@@ -360,3 +360,37 @@ test('the direct armor choice values a quiver for a bow user, but takes stronger
   assert.equal(r('a.bag.length'),6);
  }
 });
+
+function firstAidLoot(extra=''){
+ const r=scene();
+ r(`a.character='kaito';a.preferredWeaponType='fist';a.equipment={weapon:'practice_gauntlet'};a.equipmentAmmo={};
+  a.bag=[{id:'cloth',count:1}];syncInventory(a);a.hp=Math.floor(actorMax(a,'hp')*.35)-7;a.st=80;
+  a.enemy=null;a.opponent=null;matchClock.competitive=false;matchClock.section=3;matchClock.nextBlocked=[];
+  body.items=[{id:'dragon_scale',count:1},{id:'fried_garlic',count:1},{id:'ration',count:1}];${extra};
+  var h0=a.hp,st0=a.st,deadline=matchClock.sectionEndsAt;`);
+ return r;
+}
+test('a critical COM takes the fitting small heal over loot, then heals on its separate decision',()=>{
+ const r=firstAidLoot();
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('a.inventory.ration'),1);
+ assert.equal(r('a.inventory.dragon_scale'),undefined);
+ assert(r('a.hp===h0&&a.st===st0&&matchClock.sectionEndsAt===deadline'));
+ assert.equal(r('a.matchStats?.recoveryItems||0'),0);
+ assert.equal(r('body.items.length'),2);
+ r('stepCom(a,now+COM_ACTION_MS)');
+ assert(r('a.hp>=actorMax(a,"hp")*.35&&a.st===st0&&matchClock.sectionEndsAt===deadline'));
+ assert.equal(r('a.matchStats.recoveryItems'),1);
+ assert.equal(r('body.items.length'),2);
+});
+test('ordinary loot priority is unchanged with health, an owned heal, threat or a lasting cooldown',()=>{
+ for(const tweak of ["a.hp=actorMax(a,'hp')*.5","receive('ration',1,null,a)","a.damageNotice={at:now,area:a.place}",
+  "a.opponent={id:'seen'}","a.recoveryReadyAt.hp=now+6000"]){
+  const r=firstAidLoot(tweak);
+  assert(r('comLoot(a,now,plan)'),tweak);
+  assert.equal(r('a.inventory.dragon_scale'),1,tweak);
+  assert(r('a.hp===h0&&a.st===st0'),tweak);
+ }
+ const r=firstAidLoot('a.hp=1');
+ assert(r('comLoot(a,now,plan)'));assert.equal(r('a.inventory.fried_garlic'),1);
+});
