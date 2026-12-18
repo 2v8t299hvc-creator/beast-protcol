@@ -320,3 +320,43 @@ test('full-bag direct weapon recovery does not preempt fitting supplies, an owne
   assert.equal(r('(a.matchEvents||[]).filter(x=>x.type==="equip").length'),0,edit);
  }
 });
+
+test('a full-bag COM takes the most useful wearable armor first, independent of corpse order',()=>{
+ for(const order of ['','body.items.reverse();']){
+  const r=scene();
+  r(`a.equipment.arm=null;
+  var lesser={id:'iron_armguard',count:1},better={id:'steel_armguard',count:1,effects:{defenseMark:2}};
+  body.items=[lesser,better];${order}
+  var before=JSON.stringify([a.hp,a.st,a.bag,a.place,regionObjects[p].length]);`);
+  assert(r('comUpgradeValue(a,better.id)>comUpgradeValue(a,lesser.id)'));
+  assert.equal(r('comLoot(a,now,plan)'),true);
+  assert.equal(r('a.equipment.arm'),'steel_armguard');
+  assert.equal(r('a.equipmentEffects.arm.defenseMark'),2);
+  assert(r('body.items.length===1&&body.items[0]===lesser'));
+  assert.equal(r('JSON.stringify([a.hp,a.st,a.bag,a.place,regionObjects[p].length])'),r('before'));
+  assert.equal(r('a.matchEvents.filter(x=>x.type==="equip").length'),1);
+ }
+});
+test('the highest-value option does not override a required ingredient, occupied slot or an incompatible stack',()=>{
+ for(const rule of ['plan.needed.steel_armguard=1','better.count=2']){
+  const r=scene();
+  r(`a.equipment.arm=null;var lesser={id:'iron_armguard',count:1},better={id:'steel_armguard',count:1};
+  body.items=[better,lesser];${rule};`);
+  assert.equal(r('comLoot(a,now,plan)'),true);
+  assert.equal(r('a.equipment.arm'),'iron_armguard',rule);
+  assert(r('body.items.length===1&&body.items[0]===better'));
+ }
+});
+test('the direct armor choice values a quiver for a bow user, but takes stronger armor first for a melee build',()=>{
+ for(const [type,weapon,chosen] of [['bow','practice_bow','magic_quiver'],['hammer','practice_hammer','steel_armguard']]){
+  const r=scene();
+  r(`a.character='${type==='bow'?'hayate':'bjorn'}';a.preferredWeaponType='${type}';a.equipment.weapon='${weapon}';
+  a.equipmentAmmo.weapon=5;a.equipment.arm=null;a.equipment.accessory=null;
+  body.items=[{id:'steel_armguard',count:1},{id:'magic_quiver',count:1}];`);
+  assert.equal(r('comLoot(a,now,plan)'),true);
+  assert.equal(r('Object.values(a.equipment).includes("'+chosen+'")'),true,chosen);
+  assert.equal(r('a.matchEvents.filter(x=>x.type==="equip").length'),1);
+  assert.equal(r('body.items.length'),1);
+  assert.equal(r('a.bag.length'),6);
+ }
+});
