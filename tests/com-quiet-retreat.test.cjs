@@ -473,3 +473,32 @@ test('recent gunfire breaks only a true tie between normal equipment-material ro
   assert.equal(r("a.history.at(-1).text.includes('銃声が聞こえた区画を避ける')"),name==='fresh',name);
  }
 });
+
+test('a recently hit COM can spend a bite-locked action resting, then leave on a later tick without using a drink',()=>{
+ const r=setup();
+ r(`a.hp=2;a.st=0;a.biteUntil=now+1700;a.damageNotice={area:a.place,at:now};
+ receive('drink',1,null,a);var start=a.place;var prep=comLeaveUnderFire(a,plan,now);
+ var rested=a.st,expected=restRecoveryRate(a);var mid=a.history.at(-1)?.text;`);
+ assert(r('prep&&a.place===start&&a.hp===2&&rested===expected&&a.inventory.drink===1&&!a.matchStats.moves&&!a.matchStats.recoveryItems'));
+ assert.match(r('mid'),/移動制限中：息を整え/);
+ r('var tick=now+2*COM_ACTION_MS,cost=movementStaminaCost(a,tick);var departed=comLeaveUnderFire(a,plan,tick)');
+ assert(r('departed&&a.place!==start&&a.hp===2&&a.st===rested-cost&&a.matchStats.moves===1&&a.matchStats.retreats===1'));
+});
+test('the bite plan consumes one modest drink only if rest cannot secure the paid move',()=>{
+ const r=setup();r(`a.hp=1;a.st=0;a.biteUntil=now+1700;a.damageNotice={area:a.place,at:now};
+ a.bodyInjuries={leg:{at:now,sourceId:'QA'}};
+ receive('stamina_soup',1,null,a);receive('drink',1,null,a);var from=a.place;
+ var cost=movementStaminaCost(a,now+2000),prep=comLeaveUnderFire(a,plan,now);`);
+ assert(r('cost>restRecoveryRate(a)&&prep&&a.place===from&&a.hp===1&&!a.matchStats.moves'));
+ assert(r('!a.inventory.drink&&a.inventory.stamina_soup===1&&a.matchStats.recoveryItems===1'));
+ r('comLeaveUnderFire(a,plan,now+2000)');
+ assert(r('a.place!==from&&a.hp===1&&a.matchStats.moves===1&&a.matchStats.recoveryItems===1'));
+});
+test('an impossible deadline, a known fight, stale damage or no legal route never spends a supply while bitten',()=>{
+ for(const mut of ['closeExcept()','matchClock.sectionEndsAt=now+1950','a.opponent={id:"test"}','a.enemy={kind:"small"}',
+   'a.frozenUntil=now+600','a.damageNotice.at=now-8100','a.moveDecisionReadyAt=now+5000','a.st=60']){
+  const r=setup();r(`a.hp=1;a.st=0;a.biteUntil=now+1700;a.damageNotice={area:a.place,at:now};
+  a.bodyInjuries={leg:{at:now,sourceId:'QA'}}; receive('drink',1,null,a);${mut}; var did=comLeaveUnderFire(a,plan,now)`);
+  assert(r('!did&&a.inventory.drink===1&&a.place===room&&!a.matchStats.moves&&!a.matchStats.recoveryItems'),mut);
+ }
+});
