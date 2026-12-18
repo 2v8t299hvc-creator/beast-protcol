@@ -442,3 +442,34 @@ test('a visible move cooldown prompts a cheap drink before the movement discount
  assert(r('a.place!==from&&a.hp===35&&a.matchStats.moves===1&&a.matchStats.retreats===1'));
  assert(r('a.inventory.stamina_soup===1&&a.matchStats.recoveryItems===1'));
 });
+
+test('recent gunfire breaks only a true tie between normal equipment-material routes',()=>{
+ const run=setup();
+ const gather=`regionStock[loud]={wood:3,water:3};regionStock[quiet]={wood:3,water:3};
+  a.visited={};plan={id:'strong_bow',missing:{wood:1},needed:{wood:1},crafts:[]};
+  var st=a.st,hp=a.hp,cost=movementStaminaCost(a,now);
+  var travel=()=>comMove(a,now,'不足素材を求めて移動',plan);`;
+ const quietFirst=run('Object.keys(regionStock).indexOf(quiet)<Object.keys(regionStock).indexOf(loud)');
+ const fixed=quietFirst?.9:.1;
+ const cases=[
+  ['fresh','emit()','quiet'],
+  ['no clue','','loud'],
+  ['noisy, not gunfire',"emitCombatSound(speaker,'fist',now,()=>0)",'loud'],
+  ['stale','emit();now+=12000','loud'],
+  ['future','emit();now--','loud'],
+  ['better material source','emit();regionStock[loud].wood++','loud'],
+  ['only needed source','emit();delete regionStock[quiet].wood','loud'],
+  ['only safe source','emit();a.dangerAreas[quiet]=now+2000','loud'],
+  ['closing quiet route','emit();matchClock.nextBlocked=[quiet]','loud'],
+  ['medical plan','emit();plan.recovery=true','loud'],
+  ['hunting plan','emit();plan.hunting=true;plan.huntAreas=[loud,quiet]','loud'],
+  ['ammo plan','emit();plan.ammunition=true','loud']
+ ];
+ for(const [name,action,dest] of cases){
+  const r=setup();r(gather+`Math.random=()=>${fixed};${action};`);
+  assert(r('travel()'),name);
+  assert.equal(r('a.place'),r(dest),name);
+  assert(r('a.st===st-cost&&a.hp===hp&&a.opponent===null&&a.matchStats.moves===1&&!(a.matchStats.recoveryItems||0)'),name);
+  assert.equal(r("a.history.at(-1).text.includes('銃声が聞こえた区画を避ける')"),name==='fresh',name);
+ }
+});
