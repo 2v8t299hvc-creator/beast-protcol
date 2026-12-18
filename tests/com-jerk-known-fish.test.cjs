@@ -73,3 +73,24 @@ test('the last-area fish exception cannot act on an unknown fish, under fire or 
   const r=scene();finalArea(r);r(block+';stepCom(a,now)');assert.equal(r('d.spawned'),true,block);
  }
 });
+
+test('Jerk saves Bite when a personally observed non-fish drone falls to the weakest guarded ordinary hit',()=>{
+ const r=scene();
+ r(`a.hp=actorMax(a,'hp');a.bag=[];syncInventory(a);var dog=drones.dog;
+ Object.assign(dog,{area:a.place,hp:1,spawned:true,generation:9});a.enemy={kind:'dog',generation:9};
+ var threshold=guardDamage(damageToDrone(DRONE_DEFS.dog,actorWeaponType(a),attackStatForType(a,actorWeaponType(a),now)-1,0,a));
+ dog.hp=threshold;`);
+ assert.equal(r("comCharacterSkill(a,now,dog,'drone')"),null);
+ r('comFight(a,now)');
+ assert.equal(r('dog.hp'),0);assert.equal(r('a.characterSkillReadyAt'),0);
+ assert.equal(r('a.matchStats.droneAttacks'),1);assert.equal(r('a.matchStats.recoveryItems||0'),0);
+});
+test('a normal hit that falls short, a different contact, and a visible survival accessory do not suppress Bite',()=>{
+ for(const change of ['dog.hp=threshold+1','a.enemy.generation++','dog.area="港湾区画"',
+  'dog.equipment={accessory:Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(id=>EQUIPMENT_SPECIAL_EFFECTS[id].deadlyBalance)}']){
+  const r=scene();r(`var dog=drones.dog;Object.assign(dog,{area:a.place,hp:1,spawned:true,generation:9});a.enemy={kind:'dog',generation:9};
+   var threshold=guardDamage(damageToDrone(DRONE_DEFS.dog,actorWeaponType(a),attackStatForType(a,actorWeaponType(a),now)-1,0,a));
+   `+change);
+  assert.equal(r("comCharacterSkill(a,now,dog,'drone')"),'outlaw_bite',change);
+ }
+});
