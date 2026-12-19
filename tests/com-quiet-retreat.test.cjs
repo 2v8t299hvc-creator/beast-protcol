@@ -523,3 +523,26 @@ test('a temporary movement discount cannot make a locked drone retreat look safe
   assert.equal(r('a.matchStats.recoveryItems||0'),endsEarly?1:0,lock);
  }
 });
+
+test('closure preparation uses the next real COM turn, not the instant a move cooldown expires',()=>{
+ for(const [name,delay,lock,deadline,departure,expected] of [
+  ['no tick before closure',0,1500,1800,2000,false],
+  ['tick at closure',0,1500,2000,2000,false],
+  ['second tick lands before closure',0,1500,2001,2000,true],
+  ['cooldown already over by first tick',0,900,1010,1000,true],
+  ['slowness ends after first tick was set',450,1600,2300,2450,false],
+  ['use the normal cadence once slowness ends',450,1600,2451,2450,true]
+ ]){
+  const r=setup();
+  r(`a.hp=1;a.st=0;matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+${deadline};
+    a.moveDecisionReadyAt=now+${lock};
+    a.slowActionDelayMs=${delay};a.slowUntil=now+600;
+    receive('drink',1,null,a);receive('stamina_soup',1,null,a);
+    var prepared=comPrepareClosureEscape(a,now);`);
+  assert.equal(r('prepared'),expected,name);
+  assert(r('a.place===room&&a.hp===1&&!(a.matchStats.moves||0)&&a.inventory.stamina_soup===1'),name);
+  assert.equal(r('a.inventory.drink||0'),expected?0:1,name);
+  assert.equal(r('a.matchStats.recoveryItems||0'),expected?1:0,name);
+  if(expected){r(`stepCom(a,now+${departure})`);assert(r('a.place!==room&&a.hp===1&&a.matchStats.moves===1&&a.matchStats.recoveryItems===1'),name);}
+ }
+});
