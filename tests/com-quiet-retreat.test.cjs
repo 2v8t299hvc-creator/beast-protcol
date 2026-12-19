@@ -614,3 +614,22 @@ test('quiet closing zone: a full breath funds the next ordinary escape without c
   }
  }
 });
+
+test('a soft escape lock lets COM prepare on one turn only if a legal departure fits before closure',()=>{
+ for(const expires of ['before next tick','on next tick','after deadline']){
+  const r=setup();
+  r(`a.hp=1;a.st=0;a.bodyInjuries={leg:{at:now,sourceId:'QA'}};
+   matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+3*COM_ACTION_MS;
+   a.biteUntil=now+(${JSON.stringify(expires)}==='after deadline'?3*COM_ACTION_MS:${JSON.stringify(expires)}==='on next tick'?COM_ACTION_MS:COM_ACTION_MS-1);
+   receive('drink',1,null,a);var next=now+COM_ACTION_MS,start=a.place,stBefore=a.st;
+   var prepared=comPrepareClosureEscape(a,now);`);
+  assert.equal(r('prepared'),expires!=='after deadline',expires);
+  assert(r('a.place===start&&!a.matchStats.moves'),expires);
+  if(expires==='after deadline'){
+   assert(r('a.inventory.drink===1&&a.st===stBefore&&!a.matchStats.recoveryItems'));continue;
+  }
+  assert(r('a.st>=movementStaminaCost(a,next)&&a.hp===1&&!a.inventory.drink&&a.matchStats.recoveryItems===1'));
+  r('stepCom(a,next)');
+  assert(r('a.place!==start&&a.hp===1&&a.matchStats.moves===1&&a.matchStats.recoveryItems===1'));
+ }
+});
