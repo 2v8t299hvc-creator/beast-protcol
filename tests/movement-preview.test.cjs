@@ -327,3 +327,20 @@ test('equivalent recovery keeps pinned recipe ingredients while a separate tap s
  different("S.bag=[];syncInventory();receive('herb',1);receive('ration',1);S.craftTarget='healing_potion';move('海岸区画');");
  assert.equal(different("moveRecoveryPrompt.choices[0].id"),'herb');
 });
+
+test('blocked map cards never advertise a move, and movement lock does not hide the current location',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+30000;
+  S.place='山岳区画';matchClock.blocked=['工業区画'];matchClock.nextBlocked=['港湾区画'];showMap(false);`);
+ const card=area=>run("$('modalBody').innerHTML").split('<button').find(x=>x.includes('aria-label="'+area+' '));
+ assert.match(card('工業区画'),/disabled[^>]+aria-label="工業区画 封鎖中・移動不可"/);
+ assert.match(card('山岳区画'),/disabled[^>]+aria-label="山岳区画 現在地"/);
+ assert.match(card('港湾区画'),/aria-label="港湾区画 次に封鎖・移動可"/);
+ run("S.biteUntil=gameNow()+2000;showMap(false)");
+ assert.match(card('港湾区画'),/disabled[^>]+aria-label="港湾区画 次に封鎖・移動待ち"/);
+ assert.match(card('山岳区画'),/aria-label="山岳区画 現在地"/);
+ assert.match(card('工業区画'),/aria-label="工業区画 封鎖中・移動不可"/);
+ run("S.biteUntil=0;matchClock.ended=true;showMap(false)");
+ assert.match(card('海岸区画'),/disabled[^>]+aria-label="海岸区画 試合終了"/);
+ assert.match(card('海岸区画'),/>移動不可</);
+});
