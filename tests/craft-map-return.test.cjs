@@ -53,6 +53,16 @@ test('pin with one local missing base material searches directly, for the same o
  assert(old("openCraftTargetMap()"));old("searchFocusedMap(Object.keys(regionStock).indexOf(from))");
  assert.equal(r('spend()'),old('spend()'));
 });
+test('one local material keeps its focused map in the top row and preserves the search choice on return',()=>{
+ const r=localGoal(),b=r('spend()');
+ assert.match(r("$('modalBody').innerHTML"),/class="bp-goal-actions"><button[^>]+data-goal-local-search[^>]+>[^<]+<\/button><button[^>]+aria-label="木材を地図で探す"[^>]+>地図<\/button>/);
+ assert(r("openCraftMaterialMap('wood','strong_bow')&&mapFocusedMaterial==='wood'&&!S.busy&&S.st===20"));
+ assert.equal(r('spend()'),b);
+ assert(r("returnFromCraftMap()&&craftTargetView&&local()&&!$('craftTargetDetails').open"));
+ assert.equal(r('spend()'),b);
+ assert(r('tap()&&S.busy&&S.st===20-cost'));
+ assert(!r('tap()'));
+});
 test('missing source, known-empty, danger, other materials and stale operations keep ordinary map access',()=>{
  for(const step of [
   "S.place='工業区画'","observedDryAreas.add(S.place)","matchClock.nextBlocked=[S.place]",
