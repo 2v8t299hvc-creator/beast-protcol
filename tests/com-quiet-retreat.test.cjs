@@ -81,7 +81,7 @@ test('drone retreat waits out movement lock without spending a supply and ends i
 test('closing area: COM restores only enough to enable departure, then spends a separate turn on movement',()=>{
  for(const item of ['stamina_soup','healing_potion']){
   const r=setup();r(`matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+9000;
-   a.st=0;a.hp=2;receive('${item}',1,null,a);var before=a.place;stepCom(a,now);
+   a.st=0;a.hp=2;a.bodyInjuries={leg:{at:now,sourceId:'QA'}};receive('${item}',1,null,a);var before=a.place;stepCom(a,now);
    var prepared=a.place===before&&a.hp>0&&(a.inventory['${item}']||0)===0&&!a.matchStats.moves;
    var message=a.history.at(-1).text;stepCom(a,now+1800);`);
   assert(r('prepared'));assert.match(r('message'),/封鎖前の退避準備/);assert(r('a.place!==before&&a.hp>0'));
@@ -137,7 +137,7 @@ test('no stamina rest is chosen if one action cannot secure a legal escape',()=>
 
 test('closure preparation uses the smaller of two equally safe stamina supplies without combining actions',()=>{
  const r=setup();
- r(`a.character='hayate';a.breezeStacks=2;a.breezeUntil=now+500;
+ r(`a.character='hayate';a.breezeStacks=2;a.breezeUntil=now+500;a.bodyInjuries={leg:{at:now,sourceId:'QA'}};
  a.st=0;a.hp=2;matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+9000;
  var weak='drink',strong='stamina_soup',before=a.place;
  receive(weak,1,null,a);receive(strong,1,null,a);
@@ -592,5 +592,25 @@ test('quiet drone retreat saves the drink when a separate breath already pays th
   assert(r('prepared&&beforeMove&&moved&&a.place!==room&&a.hp===1&&a.matchStats.moves===1'));
   assert.equal(r('used'),Number(injured));
   assert.equal(r('remaining'),Number(!injured));
+ }
+});
+
+test('quiet closing zone: a full breath funds the next ordinary escape without consuming a drink',()=>{
+ for(const d of [9000,2000,1000])for(const poison of [false,true]){
+  const r=setup();
+  r(`matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+${d};a.hp=2;a.st=0;
+   ${poison?'a.statusEffects={purplePoison:{stacks:1}};':''}
+   receive('drink',1,null,a);var from=a.place,st=movementStaminaCost(a,now+1000);
+   var used=comPrepareClosureEscape(a,now);`);
+  const breath=d===9000&&!poison;
+  assert.equal(r('used'),d>1000);
+  assert.equal(r('a.inventory.drink||0'),d===1000||breath?1:0);
+  assert.equal(r('a.matchStats.recoveryItems||0'),d===1000||breath?0:1);
+  assert(r('a.place===from&&a.hp===2&&!a.matchStats.moves'));
+  if(breath){
+   assert(r('a.st===st'));assert.match(r('a.history.at(-1).text'),/息を整え/);
+   r("comMove(a,now+1000,'退避',plan,true)");
+   assert(r('a.place!==from&&a.hp===2&&a.st===0&&a.inventory.drink===1&&a.matchStats.moves===1'));
+  }
  }
 });
