@@ -121,3 +121,51 @@ test('normal armor ordering is unchanged if reload is possible or the spare is a
   assert(run('comEquipBetter(a,Date.now())'));assert.equal(run('a.equipment.weapon'),'azusa_bow');assert.equal(run('a.equipment[slot]'),run('armor'));
  }
 });
+
+function quietCraftAndReload(character,current,target,rounds=5,loaded=0){
+ const {run}=setup(character,current);
+ run(`var now=Date.now(), goal='${target}';
+ var recipe=recipes.find(x=>x.id===goal), type=equipmentDef(a.equipment.weapon).ammoType;
+ a.st=actorMax(a,'stamina');a.equipmentAmmo={weapon:${loaded}};a.characterSkillUsed={};
+ a.bag=[{id:'dragon_scale',count:1},{id:'discharger',count:1},
+  ...Object.entries(recipe.need).filter(([id])=>id!=='drago_core').map(([id,count])=>({id,count})),
+  ...(${rounds}>0?[{id:type,count:${rounds}}]:[])];
+ syncInventory(a);var deadline=matchClock.sectionEndsAt,h0=a.hp,s0=a.st,where=a.place;
+ var initialPlan=comCurrentPlan(a,now);`);
+ assert.equal(run('initialPlan.id'),target);
+ assert(run("initialPlan.crafts.includes('drago_core')"));
+ return run;
+}
+test('quiet ranged COM reloads an entirely empty intact weapon before an intermediate craft',()=>{
+ for(const [character,current,target] of [['hayate','azusa_bow','dragon_killer'],['snow_leopard','sniper_rifle','drag_energy_07']]){
+  const r=quietCraftAndReload(character,current,target);
+  r('stepCom(a,now)');
+  assert.equal(r('a.equipment.weapon'),current);
+  assert.equal(r('a.equipmentAmmo.weapon'),5);
+  assert.equal(r("actorOwned(a,'drago_core')"),0);
+  assert.equal(r('a.matchStats.reloads'),1);
+  assert(r('a.hp===h0&&a.st===s0&&a.place===where&&matchClock.sectionEndsAt===deadline'));
+  r('stepCom(a,now+COM_ACTION_MS)');
+  assert.equal(r("actorOwned(a,'drago_core')"),1);
+  assert.equal(r('a.matchStats.reloads'),1);
+ }
+});
+test('an already loaded, broken or unsupplied weapon does not delay quiet upgrading',()=>{
+ for(const kind of ['loaded','broken','no-reserve']){
+  const r=quietCraftAndReload('hayate','azusa_bow','dragon_killer',kind==='no-reserve'?0:5,kind==='loaded'?1:0);
+  if(kind==='broken')r("a.equipmentEffects.weapon=equipmentInstanceEffects(a.equipment.weapon,{durability:1,wearAttacks:160})");
+  r('stepCom(a,now)');
+  assert.equal(r("actorOwned(a,'drago_core')"),1,kind);
+  assert.equal(r('a.matchStats.reloads||0'),0,kind);
+ }
+});
+
+test('a directly craftable final weapon retains priority over a reload',()=>{
+ const r=quietCraftAndReload('hayate','azusa_bow','dragon_killer');
+ r("a.bag=a.bag.filter(x=>!['dragon_scale','discharger'].includes(x.id));a.bag.push({id:'drago_core',count:1});syncInventory(a)");
+ r('stepCom(a,now)');
+ assert.equal(r("actorOwned(a,'dragon_killer')"),1);
+ assert.equal(r('a.equipmentAmmo.weapon'),0);
+ assert.equal(r('a.matchStats.reloads||0'),0);
+ assert.equal(r('a.inventory.arrows'),5);
+});
