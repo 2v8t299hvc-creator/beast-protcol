@@ -129,17 +129,17 @@ test('bag reload is available only for compatible reserved ammo; the displayed n
  r(`S.bag=[];syncInventory();receive('bullets',20);receive('arrows',10);
   S.equipment.weapon='handgun';S.equipmentAmmo.weapon=3;showBag();`);
  assert.equal((html().match(/data-bag-reload/g)||[]).length,1);
- assert.match(html(),/reloadWeapon\('bullets'\).*装填 ＋5/);
- assert.doesNotMatch(html(),/reloadWeapon\('arrows'\)/);
+ assert.match(html(),/reloadFromBag\('bullets',\d+\).*装填 ＋5/);
+ assert.doesNotMatch(html(),/reloadFromBag\('arrows',\d+\)/);
  assert.match(html(),/data-bag-drop/);
  r(`showItemStack(1)`);assert.doesNotMatch(html(),/data-bag-reload/);
  r(`showItemStack(0)`);assert.match(html(),/装填 ＋5/);
- r(`var reloadCount=matchStats(S).reloads||0;reloadWeapon('bullets');showBag();`);
+ r(`var reloadCount=matchStats(S).reloads||0;reloadFromBag('bullets',bagReloadScreen.ticket);showBag();`);
  assert(r(`weaponAmmo()===8&&S.inventory.bullets===15&&S.inventory.arrows===10&&matchStats(S).reloads===reloadCount+1`));
  assert.match(html(),/data-bag-reload type="button" disabled .*満装填/);
  r(`S.equipment.weapon='japanese_bow';S.equipmentAmmo.weapon=6;showBag()`);
- assert.match(html(),/reloadWeapon\('arrows'\).*装填 ＋2/);
- assert.doesNotMatch(html(),/reloadWeapon\('bullets'\)/);
+ assert.match(html(),/reloadFromBag\('arrows',\d+\).*装填 ＋2/);
+ assert.doesNotMatch(html(),/reloadFromBag\('bullets',\d+\)/);
  r(`S.equipment.weapon='glove';showBag()`);
  assert.doesNotMatch(html(),/data-bag-reload/);
  assert.match(html(),/data-bag-drop/);
@@ -184,4 +184,26 @@ test('equipment bag brings empty slots first without shifting actual indexes or 
  assert.deepEqual(rows(),[1,2,0,3,4]);
  r("equipFromGearBag('boots',5)");assert.equal(r('S.equipment.legs'),'boots');
  r('showBag()');assert.deepEqual(rows(),[0,1,2,3,4]);
+});
+
+test('one bag reload stays in gear-first inventory and redraws the real remaining ammo',()=>{
+ const r=reloadScene();
+ r(`receive('bullets',20);receive('stone',1);receive('boots',1);
+  S.equipment.weapon='handgun';S.equipmentAmmo.weapon=3;showBag(true);var first=bagReloadScreen.ticket;
+  var before=matchStats(S).reloads||0;var filled=reloadFromBag('bullets',first);`);
+ assert(r(`filled&&weaponAmmo()===8&&S.inventory.bullets===18&&matchStats(S).reloads===before+1&&matchClock.sectionEndsAt===end`));
+ assert(r(`!$('gearBagHeaderReturn').hidden&&$('modalBody').innerHTML.includes('満装填')&&$('modalTitle').textContent.startsWith('🎒 所持品')`));
+ assert.equal(r(`reloadFromBag('bullets',first)`),false);
+ assert.equal(r('matchStats(S).reloads'),r('before+1'));
+});
+test('bag ammo detail stays open unless emptied; obsolete buttons cannot reload a replacement weapon',()=>{
+ const r=reloadScene();
+ r(`receive('bullets',20);showItemStack(0,true);var first=bagReloadScreen.ticket;
+  S.equipment.weapon='handgun';var rejected=reloadFromBag('bullets',first);S.equipment.weapon='practice_gun';`);
+ assert(r(`rejected===false&&S.equipmentAmmo.weapon===1&&(matchStats(S).reloads||0)===0`));
+ r(`showItemStack(0,true);var mid=reloadFromBag('bullets',bagReloadScreen.ticket);`);
+ assert(r(`mid&&!$('bagCompareHeaderReturn').hidden&&$('modalTitle').textContent.startsWith('📦 ')&&$('modalBody').innerHTML.includes('満装填')`));
+ r(`S.bag=[];syncInventory();S.equipmentAmmo.weapon=1;receive('bullets',2);showItemStack(0,'gear');
+  var empty=reloadFromBag('bullets',bagReloadScreen.ticket);`);
+ assert(r(`empty&&weaponAmmo()===3&&!S.inventory.bullets&&!$('gearBagHeaderReturn').hidden&&$('modalTitle').textContent.startsWith('🎒 所持品')&&matchStats(S).reloads===2`));
 });
