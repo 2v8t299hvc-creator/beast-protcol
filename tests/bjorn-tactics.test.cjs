@@ -343,3 +343,28 @@ test('no new guarded-finisher skill on an already safe ordinary hit, lost sight,
   }
  });
 }
+
+{
+ const {test}=require('node:test'),{harness:game}=require('./helpers/game-harness.cjs');
+ function rangedPursuit(ms,loaded){
+  const {run}=game();run(`Math.random=()=>0;startSelectedCharacter();
+   var a=comActors.find(x=>x.character==='bjorn'),at=gameNow(),area='山岳区画';
+   matchClock.section=4;matchClock.sectionEndsAt=at+${ms};matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[area];
+   Object.assign(a,{place:area,level:10,st:50,bodyInjuries:{},equipment:{weapon:'practice_bow'},equipmentEffects:{},equipmentAmmo:{weapon:${loaded}},
+    bag:[],inventory:{},opponent:null,enemy:null,damageNotice:null,moveDecisionReadyAt:0,dangerAreas:{}});
+   a.hp=actorMax(a,'hp');receive('arrows',6,null,a);a.injuryPressure={at,area,visit:a.locationVersion||0,incoming:1};
+   S.place=area;chooseLocalOpponent=()=>S;var hp=a.hp;`);
+  return run;
+ }
+ test('Bjorn counts an empty bow’s reload as a separate action before pursuit across a closure deadline',()=>{
+  const edge=rangedPursuit(13000,0);assert(edge('combatReloadOption(a).amount>0&&comShouldPressInjury(a,at)'));
+  edge('stepCom(a,at)');
+  assert(edge('a.place!==area&&a.hp===hp&&a.equipmentAmmo.weapon===0&&!a.opponent&&!a.injuryPressure.searched&&(a.matchStats.searches||0)===0'));
+  const ready=rangedPursuit(13000,1);ready('stepCom(a,at)');
+  assert(ready('a.place===area&&a.opponent?.id===S.id&&a.matchStats.searches===1&&a.equipmentAmmo.weapon===1'));
+  const room=rangedPursuit(14000,0);room('stepCom(a,at)');
+  assert(room('a.place===area&&(a.matchStats.searches||0)===0&&a.equipmentAmmo.weapon>0&&!a.injuryPressure.searched'));
+  room('stepCom(a,at+COM_ACTION_MS)');
+  assert(room('a.place===area&&a.opponent?.id===S.id&&a.matchStats.searches===1&&a.injuryPressure.searched'));
+ });
+}
