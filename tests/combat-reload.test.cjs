@@ -350,3 +350,26 @@ test('the gear card shows exactly what one reload adds and never loads a replace
  assert.equal(run('S.equipmentAmmo.weapon'),8);assert.equal(run('S.inventory.bullets'),5);
  assert.match(html(),/bp-worn-detail/);assert.match(html(),/満装填 <small>8\/8/);
 });
+
+test('a PvP attack wait is on the disabled attack button, without closing quick reload',()=>{
+ const {run}=harness(),read=()=>run("$('mainBtn').textContent");
+ run(`startSelectedCharacter();matchClock.section=4;matchClock.sectionEndsAt=gameNow()+90_000;
+ S.place='山岳区画';S.enemy=true;S.enemyPlayerId='test-opponent';S.enemyKind=null;S.busy=false;
+ S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=1;S.bag=[{id:'bullets',count:2}];syncInventory();
+ var nowBefore=gameNow;var clock=nowBefore();gameNow=()=>clock;S.combatReadyAt=clock+1500;closeModal();refresh();`);
+ assert.equal(read(),'攻撃まで 2秒');
+ assert.equal(run("$('mainBtn').disabled"),true);
+ assert.equal(run("$('combatReloadBtn').disabled"),false);
+ assert.equal(run("$('combatReloadBtn').textContent"),'装填 +2');
+ run('reloadCombatWeapon();refresh()');
+ assert.equal(run('matchStats(S).reloads'),1);
+ assert.equal(run('S.equipmentAmmo.weapon'),3);
+ assert.equal(run('S.combatReadyAt-clock'),1500);
+ assert.equal(read(),'攻撃まで 2秒');
+ assert.equal(run('S.enemyPlayerId'),'test-opponent');
+ run('clock+=501;refresh()');assert.equal(read(),'攻撃まで 1秒');
+ run('S.busy=true;S.recoveryActionUntil=clock+700;refresh()');assert.equal(read(),'🩹 回復中…');
+ run('S.busy=false;S.enemyPlayerId=null;S.enemyKind="bird";refresh()');assert.equal(read(),'⚔ 攻撃');
+ run('S.enemyPlayerId="test-opponent";clock+=999;refresh()');assert.equal(read(),'⚔ 攻撃');
+ assert.equal(run("$('mainBtn').disabled"),false);
+});
