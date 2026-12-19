@@ -132,3 +132,31 @@ test('retreat-first does not steal a turn from urgent healing, unsafe exit, an o
   assert(r('a.matchStats.recoveryItems===1&&!a.matchStats.retreats&&!a.matchStats.searches&&matchClock.sectionEndsAt===oldClock'),setup);
  }
 });
+
+function oneRoundBeforeSearch(extra=''){
+ const r=setup();
+ r(`matchClock.section=9;matchClock.competitive=true;a.hp=actorMax(a,'hp');a.st=actorMax(a,'stamina');
+   matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);
+   a.equipment={weapon:'handgun'};a.equipmentEffects={};a.equipmentAmmo={weapon:1};receive('bullets',4,null,a);
+   var oldHp=a.hp,oldSt=a.st,oldPlace=a.place;
+   ${extra};var limitBefore=matchClock.sectionEndsAt;comFinalSearch(a,now);`);
+ return r;
+}
+test('one-round final-zone COM tops up before searching, on separate action ticks',()=>{
+ const r=oneRoundBeforeSearch();
+ assert(r('a.equipmentAmmo.weapon>1&&(a.inventory.bullets||0)<4&&a.matchStats.reloads===1'));
+ assert(r('!a.matchStats.searches&&!a.matchStats.recoveryItems&&!a.opponent&&a.hp===oldHp&&a.st===oldSt&&a.place===oldPlace'));
+ assert(r('matchClock.sectionEndsAt===limitBefore'));
+ r('comFinalSearch(a,now+COM_ACTION_MS)');
+ assert(r('a.matchStats.searches===1&&a.matchStats.reloads===1'));
+});
+test('do not top up if already pressured, frozen, short of time, or only one round is available',()=>{
+ for(const extra of [
+  'a.damageNotice={area:a.place,at:now}', 'a.frozenUntil=now+1000',
+  'matchClock.sectionEndsAt=now+3*COM_ACTION_MS', "takeFromBag('bullets',3,a)"
+ ]){
+  const r=oneRoundBeforeSearch(extra);
+  assert(r('a.equipmentAmmo.weapon===1&&!a.matchStats.reloads&&a.matchStats.searches===1'),extra);
+  assert(r('matchClock.sectionEndsAt===limitBefore'),extra);
+ }
+});
