@@ -293,3 +293,35 @@ test('no new guarded-finisher skill on an already safe ordinary hit, lost sight,
   }
  });
 }
+
+{
+ const {test}=require('node:test'),{harness:game}=require('./helpers/game-harness.cjs');
+ function closure(time,closing=true,slow=0){
+  const {run}=game();run(`Math.random=()=>0;startSelectedCharacter();
+   var a=comActors.find(x=>x.character==='bjorn'),at=gameNow(),area='山岳区画';
+   matchClock.section=4;matchClock.sectionEndsAt=at+${time};
+   matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=${closing}?[area]:[];
+   Object.assign(a,{place:area,level:10,st:50,bodyInjuries:{},equipment:{weapon:'steel_hammer'},equipmentEffects:{},equipmentAmmo:{},
+    bag:[],inventory:{},opponent:null,enemy:null,damageNotice:null,moveDecisionReadyAt:0,dangerAreas:{},slowUntil:at+5000,slowActionDelayMs:${slow}});
+   S.place=area;a.hp=actorMax(a,'hp');
+   a.injuryPressure={at,area,visit:a.locationVersion||0,incoming:1};
+   chooseLocalOpponent=()=>S;
+   var before=a.hp,deadline=matchClock.sectionEndsAt;`);
+  return run;
+ }
+ test('Bjorn leaves first if the next paid pursuit cannot reach a hit before evacuation begins',()=>{
+  for(const [time,slow] of [[11000,0],[12000,0],[12500,500]]){
+   const r=closure(time,true,slow);assert(r('comShouldPressInjury(a,at)'));
+   r('stepCom(a,at)');
+   assert(r('a.place!==area&&!a.opponent&&!a.injuryPressure.searched'));
+   assert(r('a.hp===before&&(a.matchStats.searches||0)===0&&(a.matchStats.recoveryItems||0)===0&&matchClock.sectionEndsAt===deadline'));
+  }
+ });
+ test('a usable time window or nonclosing area keeps the same one-action injury pursuit',()=>{
+  for(const [time,closing] of [[13000,true],[11000,false]]){
+   const r=closure(time,closing);
+   r('stepCom(a,at)');
+   assert(r('a.place===area&&a.opponent.id===S.id&&a.injuryPressure.searched&&a.matchStats.searches===1'));
+  }
+ });
+}
