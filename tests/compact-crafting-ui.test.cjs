@@ -573,7 +573,7 @@ test('gear bag upgrade checks the exact open snapshot, candidate, and live input
   assert.equal(r('S.matchStats?.crafts||0'),0,tweak);
  }
  const r=gearBagQuickScene();r('showBag(false)');
- r("S.bag=[{id:'hat',count:1},{id:'cloth',count:1},{id:'feather',count:1}];syncInventory();showBag(true)");
+ r("S.bag=[{id:'hat',count:1},{id:'hat',count:1},{id:'cloth',count:1},{id:'feather',count:1}];syncInventory();showBag(true)");
  assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-bag-quick-upgrade/);
  assert.match(r("$('modalBody').innerHTML"),/>比較<\/button>/);
 });
@@ -596,4 +596,32 @@ test('ordinary bag exposes the same named one-tap upgrade without replacing the 
  assert.match(body(),/data-craft-equip/);
  assert(r('returnFromBagComparison()'));
  assert(r("!quickBagCraftScreen.gearFirst&&$('gearBagHeaderReturn').hidden"));
+});
+
+function carriedBowPair(){
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+   S.place='工業区画';S.equipment={};S.bag=[{id:'mighty_bow',count:1},{id:'strong_bow',count:1},{id:'optical_sight',count:1}];syncInventory();showBag(true)`);
+ return run;
+}
+test('two carried bow recipes are directly selectable and share no second craft action',()=>{
+ const first=carriedBowPair(),html=first("$('modalBody').innerHTML");
+ const picks=[...html.matchAll(/craftDirectBagUpgrade\(\d+,0,'mighty_bow','([^']+)'\)/g)].map(x=>x[1]);
+ assert.equal(new Set(picks).size,2);
+ assert.match(html,/class="bp-bag-actions bp-bag-craft-pair"/);
+ for(const id of picks){
+  const r=carriedBowPair(),ticket=r('quickBagCraftScreen.ticket');
+  const time=r('JSON.stringify([S.hp,S.st,matchClock.sectionEndsAt])');
+  assert.equal(r(`craftDirectBagUpgrade(${ticket},0,'mighty_bow','${id}')`),true,id);
+  assert.equal(r('S.matchStats.crafts'),1);
+  assert.equal(r(`S.inventory.${id}`),1);
+  assert.equal(r('S.inventory.mighty_bow||0'),0);assert.equal(r('S.equipment.weapon'),undefined);
+  assert.equal(r('JSON.stringify([S.hp,S.st,matchClock.sectionEndsAt])'),time);
+  assert.equal(r(`craftDirectBagUpgrade(${ticket},0,'mighty_bow','${id}')`),false);
+  assert.equal(r('S.matchStats.crafts'),1);
+ }
+ const r=carriedBowPair(),ticket=r('quickBagCraftScreen.ticket');
+ r("takeFromBag('optical_sight',1)");
+ assert.equal(r(`craftDirectBagUpgrade(${ticket},0,'mighty_bow','unerring_bow')`),false);
+ assert.equal(r('S.matchStats?.crafts||0'),0);
 });
