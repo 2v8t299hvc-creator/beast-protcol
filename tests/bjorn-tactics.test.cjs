@@ -215,6 +215,24 @@ test('Bjorn uses his active only to turn the weakest guarded hit into a guarante
  r("Math.random=()=>.999;comFightOpponent(a,now);var act=a.pvpAction.dueAt;comFightOpponent(a,act)");
  assert.equal(r('S.hp'),0);assert(r('a.characterSkillReadyAt>act'));assert.equal(r('a.matchStats.pvpAttacks'),1);
 });
+test('Bjorn spends the charged guarded finisher instead of a needless separate recovery action',()=>{
+ for(const active of [true,false]){
+  const r=scene();
+  r(`a.hp=Math.floor(actorMax(a,'hp')*.64);a.st=actorMax(a,'stamina');
+   a.characterSkillReadyAt=${active?'0':'now+50000'};
+   receive('fried_garlic',2,null,a);Math.random=()=>.999;
+   comFightOpponent(a,now);var act=a.pvpAction.dueAt, before=a.hp;`);
+  assert(r('a.inventory.fried_garlic===2&&(a.matchStats?.pvpAttacks||0)===0'));
+  r('comFightOpponent(a,act)');
+  if(active){
+   assert(r('S.hp===0&&a.matchStats.pvpAttacks===1&&a.hp===before'));
+   assert(r('a.inventory.fried_garlic===2&&(a.matchStats.recoveryItems||0)===0&&a.characterSkillReadyAt>act'));
+  }else{
+   assert(r('S.hp===floor+1&&(a.matchStats?.pvpAttacks||0)===0&&a.hp>before'));
+   assert(r('a.inventory.fried_garlic===1&&a.matchStats.recoveryItems===1'));
+  }
+ }
+});
 test('no new guarded-finisher skill on an already safe ordinary hit, lost sight, visible survival gear, or exhausted HP',()=>{
  const r=scene();
  r('victim.hp=floor');assert.equal(r("comCharacterSkill(a,now,victim,'player')"),null);
