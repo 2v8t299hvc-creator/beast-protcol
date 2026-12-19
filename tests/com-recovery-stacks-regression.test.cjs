@@ -124,3 +124,33 @@ test('the extra survival rule does not promise a blocked or locked exit',()=>{
   assert.equal(run('comInjuryCarePart(a,now)'),'head');
  }
 });
+
+test('quiet COM healing keeps an exact crafting ingredient when an equal unreserved portion will do',()=>{
+ const run=setup();
+ run(`a.hp=40;a.st=100;a.bag=[{id:'paradise_broth',count:1},{id:'seaweed_soup',count:1}];
+ syncInventory(a);var target=recipes.find(r=>r.id==='holy_robe'),previousPlan=comCurrentPlan;
+ comCurrentPlan=(actor,at)=>actor===a?comPlan(actor,target.id):previousPlan(actor,at);
+ var plan=comCurrentPlan(a,now);var start=JSON.stringify(a.bag);var recoveryTotal=matchStats(a).recoveryItems||0;
+ var beforeHp=a.hp;var expected=recoveryAmount(a,'seaweed_soup');`);
+ assert.equal(run("plan.needed.paradise_broth"),1);
+ assert.equal(run("comSelectRecovery(a,'hp',now).id"),'paradise_broth');
+ assert.equal(run("comSelectRecovery(a,'hp',now,false,0,null,plan.needed).id"),'seaweed_soup');
+ assert.equal(run('JSON.stringify(a.bag)'),run('start'));
+ run('stepCom(a,now)');
+ assert.equal(run('a.hp'),run('beforeHp+expected'));
+ assert.equal(run('a.inventory.paradise_broth'),1);assert.equal(run('a.inventory.seaweed_soup??0'),0);
+ assert.equal(run('matchStats(a).recoveryItems'),run('recoveryTotal+1'));
+ assert.equal(run('matchStats(a).crafts||0'),0);assert.equal(run('a.st'),100);
+});
+
+test('equally useful stamina drinks preserve a required dose, but do not force weaker recovery',()=>{
+ const run=setup();
+ run(`a.st=15;a.bag=[{id:'energy_drink',count:1},{id:'fruit_milk',count:1}];syncInventory(a);
+ var ingredients=comPlan(a,'energy_socks').needed;`);
+ assert.equal(run('ingredients.energy_drink'),1);
+ assert.equal(run("comSelectRecovery(a,'stamina',now,false,0,null,ingredients).id"),'fruit_milk');
+ run("a.bag[0].count=2;syncInventory(a)");
+ assert.equal(run("comSelectRecovery(a,'stamina',now,false,0,null,ingredients).id"),'energy_drink');
+ run("a.bag=[{id:'energy_drink',count:1},{id:'hot_milk',count:1}];syncInventory(a)");
+ assert.equal(run("comSelectRecovery(a,'stamina',now,false,0,null,ingredients).id"),'energy_drink');
+});
