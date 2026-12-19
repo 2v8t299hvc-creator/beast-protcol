@@ -558,8 +558,28 @@ test('gear bag upgrade checks the exact open snapshot, candidate, and live input
   assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])'),before,tweak);
   assert.equal(r('S.matchStats?.crafts||0'),0,tweak);
  }
- const r=gearBagQuickScene();r('showBag(false)');assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-bag-quick-upgrade/);
+ const r=gearBagQuickScene();r('showBag(false)');
  r("S.bag=[{id:'hat',count:1},{id:'cloth',count:1},{id:'feather',count:1}];syncInventory();showBag(true)");
  assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-bag-quick-upgrade/);
  assert.match(r("$('modalBody').innerHTML"),/>比較<\/button>/);
+});
+
+test('ordinary bag exposes the same named one-tap upgrade without replacing the worn equipment',()=>{
+ const r=gearBagQuickScene(),body=()=>r("$('modalBody').innerHTML");
+ r('showBag(false)');
+ const oldTicket=r('quickBagCraftScreen.ticket');
+ assert.match(body(),/bp-bag-name-detail[^>]*data-bag-compare-return/);
+ assert.match(body(),/data-bag-quick-upgrade[^>]*craftDirectBagUpgrade\(\d+,0,'wood_hammer','steel_hammer'\)/);
+ assert(r("$('gearBagHeaderReturn').hidden"));
+ r('showItemStack(0,true)');assert(r('returnFromBagComparison()'));
+ assert(r('!quickBagCraftScreen.gearFirst'));
+ assert.equal(r(`craftDirectBagUpgrade(${oldTicket},0,'wood_hammer','steel_hammer')`),false);
+ const current=r('quickBagCraftScreen.ticket');
+ const before=r('JSON.stringify([S.hp,S.st,matchClock.sectionEndsAt,S.equipment])');
+ assert.equal(r(`craftDirectBagUpgrade(${current},0,'wood_hammer','steel_hammer')`),true);
+ assert.equal(r('JSON.stringify([S.hp,S.st,matchClock.sectionEndsAt,S.equipment])'),before);
+ assert(r('S.matchStats.crafts===1&&S.inventory.steel_hammer===1&&!S.inventory.wood_hammer&&!S.inventory.steel'));
+ assert.match(body(),/data-craft-equip/);
+ assert(r('returnFromBagComparison()'));
+ assert(r("!quickBagCraftScreen.gearFirst&&$('gearBagHeaderReturn').hidden"));
 });
