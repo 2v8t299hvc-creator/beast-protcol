@@ -13,7 +13,12 @@ test('recovery menus preview effective points against caps, bonuses and cooldown
  assert.equal(run('S.inventory.ration'),2);
  assert.equal(run("recoverActor(S,'ration',now)"),true);
  assert.equal(run('S.hp-before'),8);
+ assert.equal(run("recoveryButtonState('ration','使用',now).text"),'HP満タン');
+ assert.match(run("recoveryButtonState('ration','使用',now).tip"),/再使用待ち/);
+ run('S.hp-=2;');
  assert.equal(run("recoveryButtonState('ration','使用',now).text"),'あと 5.0秒');
+ assert.equal(run("recoveryButtonState('ration','使用',now+5000).text"),'使用 HP＋2');
+ run('S.hp+=2;');
  assert.equal(run("recoveryButtonState('ration','使用',now+5000).text"),'HP満タン');
  assert.equal(run("recoveryButtonState('ration','使用',now+5000).disabled"),true);
  run("S.hp=1; const withBonus=Object.keys(EQUIPMENT_SPECIAL_EFFECTS).find(x=>EQUIPMENT_SPECIAL_EFFECTS[x].recoveryBonus>0);S.equipment.accessory=withBonus;");
