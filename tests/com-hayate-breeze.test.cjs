@@ -30,3 +30,23 @@ test('tough opponents, expiring wind, one stack and useful four-stack recovery s
  assert.equal(r('comCharacterSkill(a,now,{kind:"dog",hp:1},"drone")'),'gale_shoot');
  assert.equal(r('a.breezeStacks'),2);
 });
+
+test('a larger known drone can also be finished without spending Hayate’s movement discount',()=>{
+ const r=scene();
+ r(`d=drones.scorpion;Object.assign(d,{spawned:true,area:here,hp:3,generation:17});a.enemy={kind:d.kind,generation:17};`);
+ assert(r('DRONE_DEFS[d.kind].section>2'));
+ assert.equal(r("comCharacterSkill(a,now,d,'drone')"),null);
+ const before=r('JSON.stringify([a.hp,a.st,matchClock.sectionEndsAt])');
+ r('comFight(a,now)');
+ assert.equal(r('d.hp'),0);assert.equal(r('a.characterSkillReadyAt'),0);
+ assert.equal(r('a.equipmentAmmo.weapon'),7);
+ assert.equal(r('a.matchStats.droneAttacks'),1);assert.equal(r('a.matchStats.recoveryItems||0'),0);
+ assert.equal(r('JSON.stringify([a.hp,a.st,matchClock.sectionEndsAt])'),before);
+ assert.equal(r('movementStaminaCost(a,now,0)-movementStaminaCost(a,now)'),2);
+});
+test('do not conserve based on a different drone generation or without a ready shot',()=>{
+ for(const tweak of ['a.enemy.generation++','d.area="森林区画"','d.spawned=false','a.equipmentAmmo.weapon=0']){
+  const r=scene();r(tweak);
+  assert.equal(r("comCharacterSkill(a,now,d,'drone')"),'gale_shoot',tweak);
+ }
+});
