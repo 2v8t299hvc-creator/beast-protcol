@@ -218,3 +218,14 @@ test('newly lethal stock tap refreshes the warning instead of spending HP or sta
  eq('S.hp',2);eq('S.st',1);eq('S.busy',false);
  assert.match(run("$('modalBody').innerHTML"),/data-stock-lethal/);
 });
+
+fixture();
+run("var spare=S.found[0], pending={id:'cloth',area:S.place,count:1}; S.pendingFound=pending; S.recoveryMode='stamina'; S.recoveryTickAt=2000000; showStock();");
+assert.match(run("$('modalBody').innerHTML"),/発見品の選択中：探索できません/);
+eq("($('modalBody').innerHTML.match(/onclick=\"searchStockRow[^\"]+\" disabled/g)||[]).length",3);
+run("searchStockRow(0,stockView.serial); takeFound(0)");
+eq("S.recoveryMode",'stamina');eq("S.recoveryTickAt",2000000);eq("S.st",120);eq("S.pendingFound===pending",true);
+run("S.pendingFound=null; S.found[0]={...spare,dropped:true,area:'海岸区画'}; takeFound(0); takeFound(-1)");
+eq("S.recoveryMode",'stamina');eq("S.st",120);
+run("S.found[0]=spare;showStock();searchStockRow(0,stockView.serial)");
+eq("S.st",117);eq("S.recoveryMode",null);h.tickAction();eq("S.pendingFound===spare",true);
