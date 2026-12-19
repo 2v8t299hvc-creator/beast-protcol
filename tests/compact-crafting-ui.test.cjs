@@ -647,3 +647,20 @@ test('new worn gear panels start at the available actions, without resetting a s
  assert.equal(run("S.equipment.weapon"),'wood_hammer');
  assert.match(run("$('modalBody').innerHTML"),/data-equip-bag/);
 });
+
+test('entering the bag starts at its first action; same-mode refresh keeps the scroll',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;S.place='工業区画';
+ S.equipment={weapon:'wood_hammer'};S.bag=[{id:'steel',count:1},{id:'hat',count:1}];syncInventory();showEquipment();
+ var bagPanel={scrollTop:94};document.querySelector=sel=>sel==='.modal'?bagPanel:null;
+ var before=JSON.stringify([S.hp,S.st,S.actionToken,S.bag,S.equipment]);showBag(true)`);
+ assert.equal(run('bagPanel.scrollTop'),0);
+ assert.match(run("$('modalBody').innerHTML"),/data-bag-stack="1"[\s\S]*?data-bag-equip/);
+ run("bagPanel.scrollTop=81;S.bag.push({id:'cloth',count:1});syncInventory();showBag(true)");
+ assert.equal(run('bagPanel.scrollTop'),81);
+ run("S.bag.pop();syncInventory();showBag(false)");
+ assert.equal(run('bagPanel.scrollTop'),0);
+ run("closeModal();bagPanel.scrollTop=70;showBag(false)");
+ assert.equal(run('bagPanel.scrollTop'),0);
+ assert.equal(run("JSON.stringify([S.hp,S.st,S.actionToken,S.bag,S.equipment])===before"),true);
+});
