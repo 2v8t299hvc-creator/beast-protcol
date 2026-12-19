@@ -332,3 +332,36 @@ test('damage that makes doses unequal prevents stale taps and restores manual ch
  assert.equal(q('combatRecoveryShortcut?.id'),'ration');assert.equal(q("$('restBtn').disabled"),true);
  assert.equal(q('rest()'),false);assert.equal(q('S.inventory.ration'),2);
 });
+
+test('equal combat recovery preserves the last ingredient of a pinned recipe in one named tap',()=>{
+ const r=fullGaugeFight('hp');
+ r("takeFromBag('ration',1);receive('fried_garlic',1);S.craftTarget='medium_ration';renderRecoveryMode();");
+ assert.equal(r('combatRecoveryShortcut?.id'),'fried_garlic');
+ assert.match(r("$('restBtn').innerHTML"),/HP\+8.*フライドガーリック/);
+ assert.equal(r('rest()'),true);assert.equal(r('S.hp'),r('maxHp()'));
+ assert.equal(r('S.inventory.ration'),1);assert.equal(r('S.inventory.fried_garlic||0'),0);
+ assert.equal(r('S.craftTarget'),'medium_ration');assert.equal(r('turnTimers.length'),1);
+ assert(r("S.busy&&S.enemy&&!$('back').classList.contains('on')&&matchClock.sectionEndsAt===deadline"));
+ assert.equal(r('rest()'),false);
+});
+test('surplus keeps the smaller dose, and equal reserved materials leave the choice manual',()=>{
+ const surplus=fullGaugeFight('hp');
+ surplus("receive('fried_garlic',1);S.craftTarget='medium_ration';renderRecoveryMode();");
+ assert.equal(surplus('combatRecoveryShortcut?.id'),'ration');
+ assert.equal(surplus('rest()'),true);assert.equal(surplus('S.inventory.ration'),1);
+ const both=fullGaugeFight('hp');
+ both("takeFromBag('ration',1);receive('egg',1);S.craftTarget='medium_ration';renderRecoveryMode();");
+ assert.equal(both('combatRecoveryShortcut'),null);
+ assert.equal(both('rest()'),true);assert.match(both("$('modalBody').innerHTML"),/data-recovery-item="egg"/);
+ assert.equal(both('S.inventory.egg'),1);assert.equal(both('S.inventory.ration'),1);assert.equal(both('S.busy'),false);
+});
+test('when the pinned recipe changes, a stale shortcut cannot spend its new last ingredient',()=>{
+ const r=fullGaugeFight('hp');
+ r("takeFromBag('ration',1);receive('fried_garlic',1);renderRecoveryMode();");
+ assert.equal(r('combatRecoveryShortcut?.id'),'ration');
+ r("S.craftTarget='medium_ration';");
+ assert.equal(r('rest()'),false);assert.equal(r('S.inventory.ration'),1);
+ assert.equal(r('S.inventory.fried_garlic'),1);assert.equal(r('S.busy'),false);
+ r('renderRecoveryMode()');
+ assert.equal(r('combatRecoveryShortcut?.id'),'fried_garlic');
+});
