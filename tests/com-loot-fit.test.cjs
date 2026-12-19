@@ -538,3 +538,35 @@ test('no last-shot top-up under pressure, at the closing bell, or for only one a
   assert.equal(r('JSON.stringify([a.bag,body.items,a.st,a.hp,a.searches])'),before,extra);
  }
 });
+
+function surplusMaterial(extra=''){
+ const r=scene();
+ r(`a.bag=[{id:'wood',count:10},{id:'cloth',count:1},{id:'scrap',count:1},{id:'wire',count:1},{id:'wood',count:2},{id:'ration',count:1}];
+ syncInventory(a);
+ plan={id:null,missing:{dragon_scale:1},needed:{wood:10,cloth:1,scrap:1,wire:1,ration:1}};
+ body.items=[{id:'dragon_scale',count:1}];${extra}
+ var steady=JSON.stringify([a.hp,a.st,matchClock.sectionEndsAt,a.matchStats.equips,a.matchStats.recoveryItems]);
+ `);
+ return r;
+}
+test('full bag COM leaves only the extra material stack, then collects the wanted item on its next action',()=>{
+ const r=surplusMaterial();
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('a.inventory.wood'),10);assert.equal(r('a.bag.length'),5);
+ assert.equal(r('body.items.length'),1);assert.equal(r('body.items[0].id'),'dragon_scale');
+ assert.equal(r('regionObjects[p].at(-1).id'),'wood');assert.equal(r('regionObjects[p].at(-1).count'),2);
+ assert.equal(r('comLoot(a,now+COM_ACTION_MS,plan)'),true);
+ assert.equal(r('a.inventory.dragon_scale'),1);assert.equal(r('a.inventory.wood'),10);
+ assert.equal(r('body.items.length'),0);assert.equal(r('a.bag.length'),6);
+ assert.equal(r('JSON.stringify([a.hp,a.st,matchClock.sectionEndsAt,a.matchStats.equips,a.matchStats.recoveryItems])'),r('steady'));
+});
+test('surplus is not dropped if it is required, if junk can go first, or if one free slot is insufficient',()=>{
+ for(const edit of ['plan.needed.wood=11','body.items[0].count=25']){
+  const r=surplusMaterial(edit),before=r('JSON.stringify(a.bag)');
+  assert.equal(r('comMakeRoom(a,body.items[0].id,body.items[0].count,plan,now)'),false,edit);
+  assert.equal(r('comLoot(a,now,plan)'),false,edit);assert.equal(r('JSON.stringify(a.bag)'),before,edit);
+ }
+ const r=surplusMaterial('delete plan.needed.cloth');
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('regionObjects[p].at(-1).id'),'cloth');assert.equal(r('a.inventory.wood'),12);
+});

@@ -278,7 +278,8 @@ function closingCraftMap(){
  run(`var now=1000000;gameNow=()=>now;startSelectedCharacter();matchClock.section=5;matchClock.sectionEndsAt=now+18000;
   S.place='山岳区画';S.hp=60;S.st=40;S.starterWeapon='practice_gauntlet';
   matchClock.nextBlocked=[S.place,'工業区画'];matchClock.blocked=Object.keys(regionStock).filter(a=>![S.place,'工業区画','海岸区画'].includes(a));
-  setCraftTarget('medical_stone');openCraftTargetMap();chooseMapMaterial('cell');
+  // The random starting pack can already satisfy the medical stone's cell requirement.
+  S.bag=[];syncInventory(S);setCraftTarget('medical_stone');openCraftTargetMap();chooseMapMaterial('cell');
   var html=()=>$('modalBody').innerHTML;
   var exit=()=>((html().match(/onclick="(moveFromCraftClosingMap\([^"]+\))"/)||[])[1]||'');`);
  return run;
