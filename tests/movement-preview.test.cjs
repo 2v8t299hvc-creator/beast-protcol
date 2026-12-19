@@ -272,3 +272,41 @@ test('use the existing lethal confirmation and never render a health-spend cue o
  run(`S.biteUntil=0;S.st=12;showMap(false);`);
  assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-map-hp-cost/);
 });
+
+function closingCraftMap(){
+ const {run}=harness();
+ run(`var now=1000000;gameNow=()=>now;startSelectedCharacter();matchClock.section=5;matchClock.sectionEndsAt=now+18000;
+  S.place='山岳区画';S.hp=60;S.st=40;S.starterWeapon='practice_gauntlet';
+  matchClock.nextBlocked=[S.place,'工業区画'];matchClock.blocked=Object.keys(regionStock).filter(a=>![S.place,'工業区画','海岸区画'].includes(a));
+  setCraftTarget('medical_stone');openCraftTargetMap();chooseMapMaterial('cell');
+  var html=()=>$('modalBody').innerHTML;
+  var exit=()=>((html().match(/onclick="(moveFromCraftClosingMap\([^"]+\))"/)||[])[1]||'');`);
+ return run;
+}
+
+test('a crafting map can leave the closing zone for its sole HP-free exit in one tap',()=>{
+ const r=closingCraftMap();
+ assert.match(r('html()'),/id="mapCraftSafeExit"[^>]*>海岸へ退避/);
+ assert.doesNotMatch(r('html()'),/id="mapNextOpen"/);
+ assert(r("!$('mapCraftHeaderReturn').hidden&&mapFocusedMaterial==='cell'"));
+ const action=r('exit()');assert(action);
+ r('var cost=movementCostBreakdown(S).staminaCost,token=S.actionToken;'+action+';'+action);
+ assert(r("S.place==='海岸区画'&&S.hp===60&&S.st===40-cost&&S.actionToken===token&&!$('back').classList.contains('on')"));
+});
+
+test('the sole craft-map exit never spends HP or replays a stale destination',()=>{
+ for(const edit of ["S.st=0","S.enemy=true","S.busy=true","S.actionToken++","S.locationVersion=(S.locationVersion||0)+1",
+  "matchClock.blocked.push('海岸区画')","matchClock.nextBlocked=[]","matchClock.section++","mapOnlyNextOpen=true",
+  "matchClock.nextBlocked.push('海岸区画')","matchClock.blocked=matchClock.blocked.filter(a=>a!=='森林区画')",
+  "clearCraftTarget()","S.biteUntil=now+1000"]){
+  const r=closingCraftMap(),action=r('exit()');assert(action);
+  r(edit+";var snapshot=[S.place,S.hp,S.st].join(':');"+action);
+  assert(r("[S.place,S.hp,S.st].join(':')===snapshot"),edit);
+ }
+});
+
+test('the craft shortcut cannot spend HP if the move becomes more expensive on commit',()=>{
+ const r=closingCraftMap(),action=r('exit()');assert(action);
+ r(`var beforeAllow=allowMatchAction,n=0;allowMatchAction=(...args)=>{if(++n===2)S.st=0;return beforeAllow(...args)};`+action);
+ assert(r("S.place==='山岳区画'&&S.hp===60&&S.st===0&&$('back').classList.contains('on')"));
+});
