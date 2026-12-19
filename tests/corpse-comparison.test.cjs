@@ -140,8 +140,8 @@ test('empty equipment slots show one-tap equip beside the unchanged take action'
  const r=open(),html=()=>r("$('modalBody').innerHTML");
  r("S.equipment={};renderCorpse()");
  assert.match(html(),/data-loot-quick="1"[\s\S]*?data-loot-equip-empty[\s\S]*?equipEmptyCorpseGear\(1,/);
- assert.equal(r('equipEmptyCorpseGear(1,token)'),true);
- assert.equal(r('equipEmptyCorpseGear(1,token)'),false);
+ assert.equal(r('equipEmptyCorpseGear(1,token,S.corpseVisit?.emptyWearView)'),true);
+ assert.equal(r('equipEmptyCorpseGear(1,token,S.corpseVisit?.emptyWearView)'),false);
  assert.equal(r('S.equipment.weapon'),'handgun');
  assert.equal(r('S.equipmentAmmo.weapon'),3);
  assert.equal(r('S.equipmentEffects.weapon.durability'),7);
@@ -153,7 +153,7 @@ test('occupied, stale and out-of-context direct clicks cannot swap or collect lo
  for(const change of ["S.equipment.weapon='practice_bow'","body.items.shift()","compareCorpseGear(1,token)","S.enemy=true","S.locationVersion++;S.place='海岸区画'"]){
   const r=open();r("S.equipment={};renderCorpse();"+change);
   const n=r('body.items.length');
-  assert.equal(!!r('equipEmptyCorpseGear(1,token)'),false,change);
+  assert.equal(!!r('equipEmptyCorpseGear(1,token,S.corpseVisit?.emptyWearView)'),false,change);
   assert.equal(r('body.items.length'),n,change);
   assert.notEqual(r('S.equipment.weapon'),'handgun',change);
   assert.equal(r('S.inventory.handgun||0'),0,change);
@@ -167,7 +167,7 @@ test('the victory loot list keeps comparison and taking, but never shows an unus
  assert.doesNotMatch(html(),/data-loot-equip-empty/);
  assert.match(html(),/compareCorpseGear\(1,/);
  assert.match(html(),/quickTakeCorpse\(1,/);
- assert.equal(r('equipEmptyCorpseGear(1,token)'),false);
+ assert.equal(r('equipEmptyCorpseGear(1,token,S.corpseVisit?.emptyWearView)'),false);
  r('compareCorpseGear(1,token)');
  assert.doesNotMatch(html(),/data-loot-equip/);
  assert.match(html(),/この装備を取る/);
@@ -185,15 +185,15 @@ test('at full capacity an empty slot can wear exact corpse gear without dropping
  const html=r("$('modalBody').innerHTML");
  assert.match(html,/data-loot-quick="1"[^>]*ストックへ/);
  assert.match(html,/data-loot-compare="1" data-loot-equip-empty/);
- assert.equal(r('equipEmptyCorpseGear(1,token)'),true);
- assert.equal(r('equipEmptyCorpseGear(1,token)'),false);
+ assert.equal(r('equipEmptyCorpseGear(1,token,S.corpseVisit?.emptyWearView)'),true);
+ assert.equal(r('equipEmptyCorpseGear(1,token,S.corpseVisit?.emptyWearView)'),false);
  assert.equal(r('JSON.stringify([S.bag,S.hp,S.st,S.searches,S.found])'),r('before'));
  assert(r("S.equipment.weapon==='handgun'&&S.equipmentAmmo.weapon===3&&S.equipmentEffects.weapon.durability===7"));
  assert(r("body.items.length===2&&body.items.map(x=>x.id).join(',')==='wood,stone'&&S.corpseVisit===null"));
  const occupied=open();
  occupied(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);renderCorpse();`);
  assert.doesNotMatch(occupied("$('modalBody').innerHTML"),/data-loot-equip-empty/);
- assert.equal(occupied('equipEmptyCorpseGear(1,token)'),false);
+ assert.equal(occupied('equipEmptyCorpseGear(1,token,S.corpseVisit?.emptyWearView)'),false);
 });
 
 test('a corpse replacement can be worn in one tap while its prior instance goes into the bag',()=>{
@@ -261,8 +261,8 @@ test('a long loot list surfaces the first late empty-slot equip without changing
  var before=JSON.stringify([S.bag,S.hp,S.st,S.searches,S.found]);renderCorpse();`);
  assert.deepEqual(order(),[8,0,1,2,3,4,5,6,7,9]);
  assert(r("S.corpseVisit.visibleSlots[8]===body.items[8]"));
- assert.equal(r('equipEmptyCorpseGear(8,token)'),true);
- assert.equal(r('equipEmptyCorpseGear(8,token)'),false);
+ assert.equal(r('equipEmptyCorpseGear(8,token,S.corpseVisit?.emptyWearView)'),true);
+ assert.equal(r('equipEmptyCorpseGear(8,token,S.corpseVisit?.emptyWearView)'),false);
  assert.equal(r('JSON.stringify([S.bag,S.hp,S.st,S.searches,S.found])'),r('before'));
  assert(r("S.equipment.weapon==='handgun'&&S.equipmentAmmo.weapon===3&&S.equipmentEffects.weapon.durability===7"));
  assert.equal(r('body.items.length'),9);
@@ -272,4 +272,23 @@ test('a long loot list surfaces the first late empty-slot equip without changing
  assert.deepEqual(xOrder(),[0,1,2,3,4,5,6,7,8]);
  x("body.items[1]={id:'wood',count:1};matchClock.ended=true;matchClock.result='win';renderCorpse()");
  assert.deepEqual(xOrder(),[0,1,2,3,4,5,6,7,8]);
+});
+
+test('a late empty gear button is in the first row, and a stale tap after redrawing cannot pick a different instance',()=>{
+ const r=open(),html=()=>r("$('modalBody').innerHTML"),order=()=>[...html().matchAll(/data-loot-quick="(\d+)"/g)].map(m=>+m[1]);
+ r(`S.equipment={};body.items=[...Array.from({length:4},()=>({id:'wood',count:1})),
+  {id:'handgun',count:1,ammo:3,effects:{durability:7}},{id:'handgun',count:1,ammo:1,effects:{durability:2}}];
+  for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);
+  renderCorpse();`);
+ assert.deepEqual(order(),[4,0,1,2,3,5]);
+ const call=()=>html().match(/equipEmptyCorpseGear\(4,[^)]+\)/)[0],stale=call();
+ assert.match(stale,/\(4,\d+,\d+\)/);
+ r('body.items.splice(4,1);renderCorpse()');
+ assert.notEqual(call(),stale);
+ const before=r('JSON.stringify([S.bag,S.equipment,S.hp,S.st,S.searches,body.items])');
+ assert.equal(r(stale),false);
+ assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st,S.searches,body.items])'),before);
+ assert.equal(r(call()),true);
+ assert(r("S.equipment.weapon==='handgun'&&S.equipmentAmmo.weapon===1&&S.equipmentEffects.weapon.durability===2"));
+ assert.equal(r('body.items.length'),4);
 });
