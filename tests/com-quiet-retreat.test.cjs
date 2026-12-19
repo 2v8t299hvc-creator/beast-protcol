@@ -546,3 +546,30 @@ test('closure preparation uses the next real COM turn, not the instant a move co
   if(expected){r(`stepCom(a,now+${departure})`);assert(r('a.place!==room&&a.hp===1&&a.matchStats.moves===1&&a.matchStats.recoveryItems===1'),name);}
  }
 });
+
+test('after breaking from a drone, a cooldown can end before the turn that actually allows movement',()=>{
+ for(const [name,slow,lock,breeze,deadline,depart,prepare] of [
+  ['move cooldown',0,1500,1750,5000,2000,true],
+  ['bite cooldown with slowness at first tick',450,1950,2200,5000,2450,true],
+  ['breeze lasts through the real move',0,1500,2250,5000,2000,false],
+  ['closing bell is before the real move',0,1500,1200,1900,2000,false],
+  ['closing bell is exactly at the real move',0,1500,1200,2000,2000,false]
+ ]){
+  const r=setup();
+  r(`a.character='hayate';a.leaveDanger=true;a.breezeStacks=2;a.breezeUntil=now+${breeze};
+   a.slowUntil=now+600;a.slowActionDelayMs=${slow};
+   a.bodyInjuries={leg:{at:now,sourceId:'QA'}};a.st=0;a.hp=movementStaminaCost(a,now)+1;
+   a.${slow?'biteUntil':'moveDecisionReadyAt'}=now+${lock};
+   matchClock.nextBlocked=[room];matchClock.sectionEndsAt=now+${deadline};
+   receive('drink',1,null,a);receive('stamina_soup',1,null,a);
+   var hp=a.hp;var performed=comContinueDroneRetreat(a,plan,now);`);
+  assert(r('performed&&a.place===room&&a.hp===hp&&!a.matchStats.moves&&a.inventory.stamina_soup===1'),name);
+  assert.equal(r('a.matchStats.recoveryItems||0'),Number(prepare),name);
+  assert.equal(r('a.inventory.drink||0'),prepare?0:1,name);
+  if(depart<deadline){
+   r(`comContinueDroneRetreat(a,plan,now+${depart})`);
+   assert(r('a.hp>0&&a.place!==room&&a.matchStats.moves===1&&!a.leaveDanger'),name);
+   assert.equal(r('a.matchStats.recoveryItems||0'),Number(prepare),name);
+  }
+ }
+});
