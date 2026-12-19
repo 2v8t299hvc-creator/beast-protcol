@@ -501,7 +501,7 @@ test('quick component return reveals a ready worn-gear recipe without spending a
  }
 });
 
-test('when a bow cannot reload, two worn upgrades take its place on the gear card',()=>{
+test('the worn bow always has both ready crafts in reach and shows a third action only when reload can run',()=>{
  for(const state of ['dry','full','ready']){
   const {run:r}=harness(),body=()=>r("$('modalBody').innerHTML");
   r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
@@ -510,7 +510,21 @@ test('when a bow cannot reload, two worn upgrades take its place on the gear car
     if(${state!=='dry'})receive('arrows',3);showEquipment();`);
   const html=body();
   if(state==='ready'){
-   assert.match(html,/data-equip-reload[^>]*>装填 ＋3/);assert.doesNotMatch(html,/data-equip-direct-craft="weapon"/);
+   assert.match(html,/data-equip-three/);assert.match(html,/data-equip-reload[^>]*>装填 ＋3/);
+   assert.equal((html.match(/data-equip-direct-craft="weapon"/g)||[]).length,2);
+   for(const pick of [...html.matchAll(/craftDirectWornUpgrade\('weapon','mighty_bow','([^']+)'\)/g)].map(m=>m[1])){
+    const h=harness(),run=h.run;
+    run("startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;S.place='工業区画';S.equipment={weapon:'mighty_bow'};S.equipmentAmmo={weapon:0};S.bag=[{id:'strong_bow',count:1},{id:'optical_sight',count:1},{id:'arrows',count:3}];syncInventory();showEquipment()");
+    assert.equal(run("craftDirectWornUpgrade('weapon','mighty_bow','"+pick+"')"),true);
+    assert.equal(run("S.inventory['"+pick+"']"),1);
+    assert.equal(run('S.matchStats.crafts'),1);
+    assert.equal(run('S.matchStats.reloads||0'),0);
+   }
+   r("reloadWeapon('arrows',false,null,'mighty_bow')");
+   assert.equal(r('S.equipmentAmmo.weapon'),3);
+   assert.equal(r('S.matchStats.reloads'),1);assert.equal(r('S.matchStats.crafts||0'),0);
+   assert.equal(r('S.equipment.weapon'),'mighty_bow');
+   assert.doesNotMatch(body(),/data-equip-three/);
    continue;
   }
   assert.equal((html.match(/data-equip-direct-craft="weapon"/g)||[]).length,2);
