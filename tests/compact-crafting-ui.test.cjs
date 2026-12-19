@@ -524,3 +524,42 @@ test('when a bow cannot reload, two worn upgrades take its place on the gear car
   assert.match(body(),/data-craft-equip/);
  }
 });
+
+function gearBagQuickScene(){
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='工業区画';S.equipment={weapon:'wood_hammer'};S.bag=[{id:'wood_hammer',count:1},{id:'steel',count:1}];
+ syncInventory();showBag(true);`);
+ return run;
+}
+test('gear bag offers a unique carried upgrade without opening comparison or equipping the result',()=>{
+ const r=gearBagQuickScene(),body=()=>r("$('modalBody').innerHTML");
+ assert.match(body(),/bp-bag-name-detail[^>]*data-bag-compare-return/);
+ assert.match(body(),/data-bag-quick-upgrade[^>]*craftDirectBagUpgrade\(\d+,0,'wood_hammer','steel_hammer'\)/);
+ assert.doesNotMatch(body(),/>比較<\/button>/);
+ const first=r('quickBagCraftScreen.ticket');
+ assert.equal(r(`craftDirectBagUpgrade(${first},0,'wood_hammer','steel_hammer')`),true);
+ assert.equal(r('S.matchStats.crafts'),1);
+ assert.equal(r('S.equipment.weapon'),'wood_hammer');
+ assert.equal(r('S.inventory.wood_hammer||0'),0);
+ assert.equal(r('S.inventory.steel||0'),0);assert.equal(r('S.inventory.steel_hammer'),1);
+ assert.match(body(),/data-craft-equip/);
+ assert.equal(r(`craftDirectBagUpgrade(${first},0,'wood_hammer','steel_hammer')`),false);
+ assert.equal(r('S.matchStats.crafts'),1);
+ assert(r('returnFromBagComparison()'));
+ assert.match(r("$('modalTitle').textContent"),/所持品/);
+});
+test('gear bag upgrade checks the exact open snapshot, candidate, and live inputs',()=>{
+ for(const tweak of ['showBag(true)','S.bag[0]={...S.bag[0]}','S.bag.reverse()', 'S.actionToken++',
+   "takeFromBag('steel',1)",'S.enemy=true','showItemStack(0,"gear")','closeModal()']){
+  const r=gearBagQuickScene(),ticket=r('quickBagCraftScreen.ticket');r(tweak);
+  const before=r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])');
+  assert.equal(r(`craftDirectBagUpgrade(${ticket},0,'wood_hammer','steel_hammer')`),false,tweak);
+  assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])'),before,tweak);
+  assert.equal(r('S.matchStats?.crafts||0'),0,tweak);
+ }
+ const r=gearBagQuickScene();r('showBag(false)');assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-bag-quick-upgrade/);
+ r("S.bag=[{id:'hat',count:1},{id:'cloth',count:1},{id:'feather',count:1}];syncInventory();showBag(true)");
+ assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-bag-quick-upgrade/);
+ assert.match(r("$('modalBody').innerHTML"),/>比較<\/button>/);
+});
