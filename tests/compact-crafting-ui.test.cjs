@@ -500,3 +500,27 @@ test('quick component return reveals a ready worn-gear recipe without spending a
   }else assert.match(r("$('modalTitle').textContent"),/^🔧 .*の製作$/);
  }
 });
+
+test('when a bow cannot reload, two worn upgrades take its place on the gear card',()=>{
+ for(const state of ['dry','full','ready']){
+  const {run:r}=harness(),body=()=>r("$('modalBody').innerHTML");
+  r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+    S.place='工業区画';S.equipment={weapon:'mighty_bow'};S.equipmentAmmo={weapon:${state==='full'?'weaponCapacity("mighty_bow",S)':0}};
+    S.bag=[{id:'strong_bow',count:1,ammo:0},{id:'optical_sight',count:1}];syncInventory();
+    if(${state!=='dry'})receive('arrows',3);showEquipment();`);
+  const html=body();
+  if(state==='ready'){
+   assert.match(html,/data-equip-reload[^>]*>装填 ＋3/);assert.doesNotMatch(html,/data-equip-direct-craft="weapon"/);
+   continue;
+  }
+  assert.equal((html.match(/data-equip-direct-craft="weapon"/g)||[]).length,2);
+  assert.doesNotMatch(html,/data-equip-reload/);
+  r("showEquippedDetail('weapon','mighty_bow')");assert.match(body(),/data-equip-reload[^>]*disabled/);
+  r("showEquipment()");const before=r('JSON.stringify([S.hp,S.st,matchClock.sectionEndsAt])');
+  assert.equal(r("craftDirectWornUpgrade('weapon','mighty_bow','unerring_bow')"),true);
+  assert.equal(r('S.matchStats.crafts'),1);assert.equal(r('S.matchStats.reloads||0'),0);
+  assert(r('S.inventory.unerring_bow===1&&S.inventory.strong_bow===1&&!S.equipment.weapon'));
+  assert.equal(r('JSON.stringify([S.hp,S.st,matchClock.sectionEndsAt])'),before);
+  assert.match(body(),/data-craft-equip/);
+ }
+});
