@@ -198,3 +198,23 @@ for(const mutation of ['S.locationVersion++','closeModal()','S.bag.pop();syncInv
  eq('S.st',120);eq('S.ticks',0);eq('S.busy',false);
 }
 console.log('PASS: exact deferred local gear offers one paid search into the empty slot, or search only, with unchanged full bag and stale/race safety.');
+
+const test=require('node:test');
+test('lethal combined stock cost is marked on every paid choice but never on a remote or disabled choice',()=>{
+ dropped();run(`S.st=1;S.hp=6;S.injuryUntil=gameNow()+15000;S.found[2].dropped=true;S.found[2].area='森林区画';showStock();`);
+ const html=run("$('modalBody').innerHTML");
+ assert.match(html,/HP −2.*負傷でHP −4.*この探索で脱落/);
+ assert.equal((html.match(/data-stock-lethal/g)||[]).length,2);
+ assert.match(html,/data-stock-reclaim[^>]+この探索で脱落[^>]*>探索・脱落/);
+ eq('S.hp',6);eq('S.st',1);
+ run("S.hp=7;showStock()");
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-stock-lethal|この探索で脱落/);
+});
+test('newly lethal stock tap refreshes the warning instead of spending HP or starting a search',()=>{
+ dropped();run("S.st=1;S.hp=3;showStock();S.hp=2;reclaimStock(mine.uid)");
+ eq('S.hp',2);eq('S.st',1);eq('S.busy',false);
+ assert.match(run("$('modalBody').innerHTML"),/data-stock-lethal/);
+ fixture();run("S.st=1;S.hp=3;showStock();S.hp=2;searchStockRow(0,stockViewSerial)");
+ eq('S.hp',2);eq('S.st',1);eq('S.busy',false);
+ assert.match(run("$('modalBody').innerHTML"),/data-stock-lethal/);
+});
