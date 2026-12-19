@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.252"><title>BEAST PROTOCOL | 試作 v1.377</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="BEAST PROTOCOL"><meta name="bp-build-version" content="1.252"><title>BEAST PROTOCOL | 試作 v1.378</title><style>
 :root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#eee;background:#050b12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button{font:inherit;cursor:pointer;touch-action:manipulation;color:white;background:#1b2531;border:1px solid #647185;border-radius:6px}button:disabled{opacity:.4}button:active{filter:brightness(1.3)}#game{position:absolute;width:100%;height:100%;min-height:270px;overflow:hidden;background:linear-gradient(90deg,#07101877,#10141c00),url(assets/inline-art/stage-original.jpg) center /cover no-repeat}#shade{position:absolute;inset:0;background:linear-gradient(to bottom,#060b14c9 0%,transparent 26%,transparent 59%,#040911a6 100%);pointer-events:none}.panel{background:#0c121be0;border:1px solid #66727b99;box-shadow:0 2px 15px #0008;border-radius:4px}.top{position:absolute;top:0;left:0;right:0;height:10%;min-height:37px;display:flex;align-items:center;justify-content:space-between;padding:0 1.6%;background:#050a11e9;border-bottom:2px solid #d46b2088;gap:8px;font-size:clamp(10px,1.5vw,17px)}.logo{font-weight:950;font-style:italic;font-size:clamp(13px,2.35vw,26px);letter-spacing:-1px;white-space:nowrap}.logo em{color:#ff912d;font-style:normal}.topmid{color:#ddd}.tophigh{color:#ffb06b}.notice{position:absolute;top:12%;left:2%;padding:7px 14px;background:#0c121bc9;border-left:3px solid orange;font-size:clamp(10px,1.4vw,16px)}.leftchar{position:absolute;left:0;bottom:0;width:30%;height:82%;pointer-events:none;overflow:visible}.leftchar img{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;bottom:-9%;left:0;filter:drop-shadow(2px 3px 6px #000)}.status{position:absolute;bottom:1.8%;left:1%;width:24%;padding:7px;font-size:clamp(9px,1.26vw,14px)}.status strong{font-size:1.2em}.bar{height:9px;background:#152333;border-radius:2px;overflow:hidden;margin:3px 0}.bar>div{height:100%;background:linear-gradient(90deg,#e7474a,#f76b6b)}.bar.blue>div{background:linear-gradient(90deg,#12a3e8,#47d7f5)}.log{position:absolute;bottom:2%;left:27%;width:35%;height:17%;padding:6px 10px;overflow-y:auto;font-size:clamp(10px,1.2vw,14px)}.log div{margin:2px 0}.right{position:absolute;right:1.5%;top:13%;width:22%;height:83%;display:flex;flex-direction:column;gap:1.5%}.quick{display:flex;gap:5px;justify-content:flex-end;height:17%}.quick button{flex:1;min-width:0;background:#121a24e9;border:2px solid #a2a3a344;font-size:clamp(9px,1.15vw,14px);line-height:1.4}.quick span{font-size:clamp(17px,3vw,33px);display:block}.inventoryMini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;height:29%;min-height:0}
 .rowItemActions{display:flex;flex-wrap:wrap;gap:8px}.rowItemActions button{padding:10px 14px}.inventoryMini button{position:relative;min-width:0;min-height:0;padding:3px 2px;background:#111c29e8;border:1px solid #748696;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
 .inventoryMini button.empty{border-style:dashed;opacity:.65}
@@ -9746,7 +9746,7 @@ function activateMoveButton(){
  if(!prior)return showMap();
  const next=soleStaminaRetreat();
  if(!next||Object.keys(prior).some(key=>prior[key]!==next[key])){displayedSoleRetreat=null;return showMap();}
- return move(prior.area,false,prior.contact,true);
+ return move(prior.area,false,prior.contact,true,prior.cost);
 }
 // Only a useful search of the current space, never movement, attack or recovery.
 function focusedMapSearchReady(area,now=gameNow()){
@@ -9821,24 +9821,26 @@ function lethalMapMove(cost=movementCostBreakdown(S)){
 // the current zone will close and exactly one next-open move is HP-free.
 function soleCraftMapExit(now=gameNow()){
  const active=!!S.craftTarget&&(mapFocusedMaterial||mapCraftReturn?.goal===S.craftTarget);
+ const cost=movementCostBreakdown(S,now);
  if(!active||mapOnlyNextOpen||gamePausedAt!==null||!matchClock?.section||matchClock.ended||matchClock.result||
     S.hp<=0||S.enemy||S.busy||S.pendingFound||S.corpseVisit||isMovementLocked(S,now)||
-    movementCostBreakdown(S,now).hpCost!==0)return null;
+    cost.hpCost!==0)return null;
  const closing=nextClosingAreas();
  if(!closing.includes(S.place))return null;
  const areas=Object.keys(regionStock),exits=areas.filter(z=>z!==S.place&&!isBlocked(z)&&!closing.includes(z));
  if(exits.length!==1)return null;
- return {area:exits[0],index:areas.indexOf(exits[0]),from:areas.indexOf(S.place)};
+ return {area:exits[0],index:areas.indexOf(exits[0]),from:areas.indexOf(S.place),cost:cost.staminaCost};
 }
-function moveFromCraftClosingMap(index,from,section,token,visit){
+function moveFromCraftClosingMap(index,from,section,token,visit,quotedCost){
  if(!$('back').classList.contains('on')||$('modalTitle').textContent!=='📍 エリア選択'||!allowMatchAction(true))return false;
  const exit=soleCraftMapExit();
- if(!exit||exit.index!==index||exit.from!==from||matchClock.section!==section||
+ if(!exit||exit.index!==index||exit.from!==from||exit.cost!==quotedCost||matchClock.section!==section||
     (S.actionToken||0)!==token||(S.locationVersion||0)!==visit){showMap(false);return false;}
- return move(exit.area,false,null,true);
+ return move(exit.area,false,null,true,quotedCost);
 }
 function mapViewKey(){
- return [matchClock?.section||0,isMovementLocked(S,gameNow()),matchClock?.result,matchClock?.ended,scentAreas(S).join(','),closureRetreatContact(),movementCostBreakdown(S).hpCost,lethalMapMove(),focusedMapSearchReady(S.place),soleCraftMapExit()?.index,[...observedDryAreas].join(',')].join(':');
+ const exit=soleCraftMapExit();
+ return [matchClock?.section||0,isMovementLocked(S,gameNow()),matchClock?.result,matchClock?.ended,scentAreas(S).join(','),closureRetreatContact(),movementCostBreakdown(S).hpCost,lethalMapMove(),focusedMapSearchReady(S.place),exit?.index,exit?.cost,[...observedDryAreas].join(',')].join(':');
 }
 function canClosureRetreatTo(area,id,now=gameNow()){
  return !!id&&id===closureRetreatContact(now)&&area!==S.place&&Object.hasOwn(regionStock,area)&&!isBlocked(area)&&!nextClosingAreas().includes(area);
@@ -9903,7 +9905,7 @@ function showMap(updateClock=true){
  const canFilter=!!matchClock?.section&&!matchClock.result&&!matchClock.ended&&!!matchClock.blocked.length;
  if(!canFilter)mapOnlyNextOpen=false;
  const craftExit=soleCraftMapExit();
- const exitButton=craftExit?'<button type="button" id="mapCraftSafeExit" class="bp-map-open-filter" onclick="moveFromCraftClosingMap('+[craftExit.index,craftExit.from,matchClock.section,S.actionToken||0,S.locationVersion||0].join(',')+')" aria-label="'+escapeCorpseText(craftExit.area)+'へ退避。スタミナ '+moveCost.staminaCost+' 消費、HP消費なし">'+escapeCorpseText(craftExit.area.replace(/区画$/,''))+'へ退避</button>':'';
+ const exitButton=craftExit?'<button type="button" id="mapCraftSafeExit" class="bp-map-open-filter" onclick="moveFromCraftClosingMap('+[craftExit.index,craftExit.from,matchClock.section,S.actionToken||0,S.locationVersion||0,craftExit.cost].join(',')+')" aria-label="'+escapeCorpseText(craftExit.area)+'へ退避。スタミナ '+craftExit.cost+' 消費、HP消費なし">'+escapeCorpseText(craftExit.area.replace(/区画$/,''))+'へ退避</button>':'';
  const filterButton=exitButton||(canFilter?'<button id="mapNextOpen" type="button" class="bp-map-open-filter" aria-pressed="'+mapOnlyNextOpen+'" onclick="toggleMapNextOpen()">次も開く移動先だけ（'+exits.length+'）</button>':'');
  const hiddenSources=hiddenUrgentMaterialAreas(craftPlan,next,focus);
  const revealButton=hiddenSources.length?'<button id="mapRevealClosingMaterial" type="button" class="bp-map-open-filter" onclick="revealClosingMaterialAreas()">絞り込みを解除して、次に封鎖される素材候補を表示（'+hiddenSources.length+'区画）</button>':'';
@@ -10050,7 +10052,7 @@ function useMoveRecovery(token,index){
  const used=useItem(row.id,canUse);
  if(S.hp>0&&!matchClock?.ended&&!matchClock?.result){if(used)returnToMoveCard(current.area,current.retreat);else showMap();}
 }
-function move(p,confirmHpLoss=false,retreatContact=null,staminaOnly=false){
+function move(p,confirmHpLoss=false,retreatContact=null,staminaOnly=false,quotedCost=null){
  if(!allowMatchAction(true))return;
  if(S.place==='待機所'&&!S.starterWeapon)return toast('練習用武器を1つ選んでください');
  if(retreatContact&&!canClosureRetreatTo(p,retreatContact))return toast('状況が変わりました。撤退先を選び直してください');
@@ -10059,8 +10061,12 @@ function move(p,confirmHpLoss=false,retreatContact=null,staminaOnly=false){
  if(isBlocked(p))return toast('封鎖中の区画には移動できません');
  if(S.busy||S.pendingFound)return toast('探索中は移動できません');
  if(p===S.place)return;
- if(isMovementLocked(S,gameNow()))return toast('喰らいつき：あと'+Math.ceil((S.biteUntil-gameNow())/1000)+'秒は区画移動できません');
- const hpCostNow=movementCostBreakdown(S).hpCost;
+ const now=gameNow();
+ if(isMovementLocked(S,now))return toast('喰らいつき：あと'+Math.ceil((S.biteUntil-now)/1000)+'秒は区画移動できません');
+ const actual=movementCostBreakdown(S,now),hpCostNow=actual.hpCost;
+ if(quotedCost!==null&&actual.staminaCost!==quotedCost&&hpCostNow===0){
+  showMap(false);return toast('移動の消費が変わりました。移動先を選び直してください');
+ }
  if(retreatContact&&hpCostNow>0&&hpCostNow>=S.hp)return showLethalMove(p,hpCostNow,retreatContact);
  if(staminaOnly&&hpCostNow>0){
   if(retreatContact)return confirmClosureRetreat(p);
@@ -10072,7 +10078,7 @@ function move(p,confirmHpLoss=false,retreatContact=null,staminaOnly=false){
  }
  if(retreatContact)performOpponentEscape();
  stopRecoveryMode();invalidateLocationSight(S);S.place=p;S.enemy=false;S.stacks=0;S.found=[];
- const {staminaCost,hpCost}=payMovementCost(S);
+ const {staminaCost,hpCost}=payMovementCost(S,now);
  addLog(p+'へ移動した（スタミナ −'+staminaCost+(hpCost?'／HP −'+hpCost:'')+'・発見履歴は破棄）');closeModal();
  if(S.hp===0)eliminatePlayer('移動時のHP消費により脱落しました。');
  refresh();

@@ -344,3 +344,22 @@ test('blocked map cards never advertise a move, and movement lock does not hide 
  assert.match(card('海岸区画'),/disabled[^>]+aria-label="海岸区画 試合終了"/);
  assert.match(card('海岸区画'),/>移動不可</);
 });
+
+test('the direct crafting-map exit redraws an outdated stamina-only quote and spends the newly shown amount once',()=>{
+ const r=closingCraftMap(),old=r('exit()');assert(old);
+ r("var oldKey=mapViewKey();S.bodyInjuries={leg:{at:now-1}};var freshKey=mapViewKey();");
+ assert.notEqual(r('oldKey'),r('freshKey'));
+ r(old);
+ assert(r("S.place==='山岳区画'&&S.st===40&&S.hp===60"));
+ assert.match(r('html()'),/海岸区画へ退避。スタミナ 6 消費、HP消費なし/);
+ const fresh=r('exit()');assert.notEqual(fresh,old);
+ r(fresh+';'+fresh);
+ assert(r("S.place==='海岸区画'&&S.st===34&&S.hp===60"));
+});
+
+test('a later cost change between quote validation and actual move still cannot spend a different amount',()=>{
+ const r=closingCraftMap(),old=r('exit()');assert(old);
+ r("var beforeAllow=allowMatchAction,n=0;allowMatchAction=(...args)=>{if(++n===2)S.bodyInjuries={leg:{at:now}};return beforeAllow(...args)};"+old);
+ assert(r("S.place==='山岳区画'&&S.st===40&&S.hp===60"));
+ assert.match(r('html()'),/海岸区画へ退避。スタミナ 6 消費/);
+});
