@@ -169,3 +169,25 @@ test('a directly craftable final weapon retains priority over a reload',()=>{
  assert.equal(r('a.matchStats.reloads||0'),0);
  assert.equal(r('a.inventory.arrows'),5);
 });
+
+test('quiet COM uses a previously loaded equal copy instead of consuming loose ammo, without bundling a craft',()=>{
+ for(const [character,weapon,target] of [['hayate','azusa_bow','dragon_killer'],['snow_leopard','sniper_rifle','drag_energy_07']]){
+  const r=quietCraftAndReload(character,weapon,target,3);
+  r(`var old=a.equipmentEffects.weapon;var ammo=combatReloadOption(a).id;
+   a.bag.push({id:'${weapon}',count:1,ammo:weaponCapacity('${weapon}',a),effects:{...old}});syncInventory(a);
+   var reserve=a.inventory[ammo],original=JSON.stringify([a.hp,a.st,a.place,matchClock.sectionEndsAt]);stepCom(a,now);`);
+  assert(r(`a.equipment.weapon==='${weapon}'&&a.equipmentAmmo.weapon===weaponCapacity('${weapon}',a)&&a.inventory[ammo]===reserve`));
+  assert(r(`(a.matchStats?.reloads||0)===0&&actorOwned(a,'drago_core')===0&&a.bag.some(x=>x.id==='${weapon}'&&x.ammo===0)`));
+  assert(r(`original===JSON.stringify([a.hp,a.st,a.place,matchClock.sectionEndsAt])`));
+  assert.match(r('a.history.at(-1).text'),/装填済みの予備に持ち替え/);
+  r('stepCom(a,now+COM_ACTION_MS)');assert.equal(r("actorOwned(a,'drago_core')"),1);assert.equal(r('a.inventory[ammo]'),3);
+ }
+});
+test('quiet swap cannot choose a different model, lower load, worse wear or act during combat',()=>{
+ for(const tweak of ["entry.id='practice_bow'","entry.ammo=2","entry.effects.durability-=1","entry.effects.wearAttacks=22","a.opponent={id:'rival'}","a.frozenUntil=now+1","a.damageNotice={area:a.place,at:now}"]){
+  const r=quietCraftAndReload('hayate','azusa_bow','dragon_killer',3);
+  r(`var entry={id:'azusa_bow',count:1,ammo:4,effects:{...a.equipmentEffects.weapon}};a.bag.push(entry);${tweak};syncInventory(a);`);
+  assert.equal(r('comSwapSameLoadedInsteadOfReload(a,combatReloadOption(a),now)'),false,tweak);
+  assert(r("a.equipmentAmmo.weapon===0&&a.inventory.arrows===3"));
+ }
+});
