@@ -717,3 +717,20 @@ test('a loaded ranged COM keeps its usual decision if the ammo is sufficient or 
   assert.equal(r('a.equipment.weapon'),'practice_gun',patch);
  }
 });
+
+test('an empty gun with too few reserve rounds yields to a ready one-hit spare versus a known drone',()=>{
+ const r=knownDroneSpareScene();
+ r(`a.equipmentAmmo.weapon=0;d.hp=120;a.masteryAttacks.gun=0;receive('bullets',1,null,a);
+  var untouched=[a.hp,a.st,d.hp,a.place,matchClock.sectionEndsAt].join();`);
+ assert(r("evaluateCombat(a,d,now,'drone').ammoShort&&evaluateCombat(a,d,now,'drone').action==='retreat'"));
+ r('comFight(a,now)');
+ assert.equal(r('a.equipment.weapon'),'super_wild_hammer');
+ assert(r("[a.hp,a.st,d.hp,a.place,matchClock.sectionEndsAt].join()===untouched&&a.inventory.bullets===1&&!a.matchStats.reloads"));
+ assert(r("a.enemy.generation===3&&a.lastDecision.action==='swap'"));
+ r('comFight(a,now+3000)');
+ assert(r("d.hp===0&&a.enemy===null&&a.matchStats.guardedAttacks===1&&a.inventory.bullets===1&&!a.matchStats.reloads"));
+ for(const patch of ["a.hp=12","d.generation++","a.bag[1].effects.durability=0","a.frozenUntil=now+500"]){
+  const q=knownDroneSpareScene();q("d.hp=120;a.masteryAttacks.gun=0;receive('bullets',1,null,a);"+patch+";handleComCombatDecision(a,d,now,'drone')");
+  assert.equal(q('a.equipment.weapon'),'practice_gun',patch);
+ }
+});
