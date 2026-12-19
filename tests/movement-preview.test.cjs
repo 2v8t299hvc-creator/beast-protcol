@@ -311,3 +311,19 @@ test('the craft shortcut cannot spend HP if the move becomes more expensive on c
  r(`var beforeAllow=allowMatchAction,n=0;allowMatchAction=(...args)=>{if(++n===2)S.st=0;return beforeAllow(...args)};`+action);
  assert(r("S.place==='山岳区画'&&S.hp===60&&S.st===0&&$('back').classList.contains('on')"));
 });
+
+test('equivalent recovery keeps pinned recipe ingredients while a separate tap still moves',()=>{
+ const run=recoveryMoveScene();
+ run("S.bag=[];syncInventory();receive('herb',1);receive('egg',1);S.craftTarget='healing_potion';move('海岸区画');");
+ assert.equal(run("comPlan(S,'healing_potion').needed.herb"),1);
+ assert.equal(run("moveRecoveryPrompt.choices[0].id"),'egg');
+ run("var token=moveRecoveryPrompt.token;useMoveRecovery(token,0);useMoveRecovery(token,0);");
+ assert.equal(run("S.place==='山岳区画'&&S.hp===14&&S.inventory.herb===1&&!S.inventory.egg"),true);
+ run("move('海岸区画')");assert.equal(run("S.place==='海岸区画'&&S.hp===10"),true);
+ const fallback=recoveryMoveScene();
+ fallback("S.bag=[];syncInventory();receive('herb',1);S.craftTarget='healing_potion';move('海岸区画');");
+ assert.equal(fallback("moveRecoveryPrompt.choices[0].id"),'herb');
+ const different=recoveryMoveScene();
+ different("S.bag=[];syncInventory();receive('herb',1);receive('ration',1);S.craftTarget='healing_potion';move('海岸区画');");
+ assert.equal(different("moveRecoveryPrompt.choices[0].id"),'herb');
+});
