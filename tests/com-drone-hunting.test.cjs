@@ -155,3 +155,33 @@ test('one HP beyond the real guarded limit or a stale sighting never authorizes 
  assert.equal(r('d.hp'),r('enhanced+1'));
  assert(r('a.hp>before'));
 });
+
+function knownZakuroRubyThreshold(){
+ const run=setup();
+ run(`a.character='zakuro';a.place='住宅区画';S.place='森林区画';
+  a.bag=[{id:'ruby',count:1},{id:'kit',count:1}];syncInventory(a);
+  var equippedRuby=consumeMineral(a,'ruby',now-1000);
+  a.hp=Math.ceil(actorMax(a,'hp')*.60);
+  var d=drones.dog;Object.assign(d,{spawned:true,hp:1,area:a.place,generation:7});
+  a.enemy={kind:d.kind,generation:d.generation};
+  var type=actorWeaponType(a),base=damageToDrone(DRONE_DEFS.dog,type,attackStatForType(a,type,now)-1,0,a);
+  var plain=guardDamage(base),enhanced=nominalCharacterDamage(base,a,d,null,now,true,false),before=a.hp;
+  d.hp=enhanced;attackRoll=()=>-1;Math.random=()=>.999;rollBodyInjury=()=>false;`);
+ return run;
+}
+test('Zakuro accounts for his own active ruby mantle for a guaranteed guarded drone finish',()=>{
+ const r=knownZakuroRubyThreshold();assert.equal(r('equippedRuby'),true);assert.equal(r('enhanced'),r('plain+1'));
+ assert.equal(r('comDroneFinisherReserve(a,d,now)'),true);
+ const result=r(`var report,originalStrike=strikeDrone;strikeDrone=(...args)=>report=originalStrike(...args);
+  comFight(a,now);JSON.stringify({remaining:d.hp,guarded:report?.guarded,counter:report?.counter,kits:a.inventory.kit,skill:report?.characterSkill,uses:a.matchStats.recoveryItems||0});`);
+ assert.deepEqual(JSON.parse(result),{remaining:0,guarded:true,counter:0,kits:1,skill:null,uses:0});
+ assert.equal(r('a.hp'),r('before'));
+});
+test('a ruby merely in the bag or one HP beyond the guarded ruby hit does not replace recovery',()=>{
+ for(const change of ["a.rubyMantle=false; a.bag.push({id:'ruby',count:1});syncInventory(a)",'d.hp++']){
+  const r=knownZakuroRubyThreshold();r(change);
+  assert.equal(r('comDroneFinisherReserve(a,d,now)'),false);
+  r('var hp=d.hp;comFight(a,now)');
+  assert.equal(r('d.hp'),r('hp'));assert.equal(r('a.inventory.kit||0'),0);assert(r('a.hp>before'));
+ }
+});
