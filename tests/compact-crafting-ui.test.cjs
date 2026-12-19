@@ -625,3 +625,25 @@ test('two carried bow recipes are directly selectable and share no second craft 
  assert.equal(r(`craftDirectBagUpgrade(${ticket},0,'mighty_bow','unerring_bow')`),false);
  assert.equal(r('S.matchStats?.crafts||0'),0);
 });
+
+test('new worn gear panels start at the available actions, without resetting a same-panel update',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;matchClock.blocked=[];S.place='工業区画';S.equipment.weapon='wood_hammer';S.bag=[{id:'steel',count:1}];syncInventory();showEquipment();
+ var panel={scrollTop:96};document.querySelector=sel=>sel==='.modal'?panel:null;`);
+ run("showEquippedDetail('weapon','wood_hammer')");
+ assert.equal(run('panel.scrollTop'),0);
+ assert.match(run("$('modalBody').innerHTML"),/data-equip-direct-craft="weapon"/);
+ run("panel.scrollTop=73;showEquippedDetail('weapon','wood_hammer')");
+ assert.equal(run('panel.scrollTop'),73);
+ run("showRecipesFor('wood_hammer',true)");
+ assert.equal(run('panel.scrollTop'),0);
+ run("panel.scrollTop=81;returnToEquipmentHeader()");
+ assert.equal(run('panel.scrollTop'),0);
+ run("panel.scrollTop=55;showEquipment()");
+ assert.equal(run('panel.scrollTop'),55);
+ run("closeModal();showEquipment()");
+ assert.equal(run('panel.scrollTop'),0);
+ assert.equal(run("S.inventory.steel"),1);
+ assert.equal(run("S.equipment.weapon"),'wood_hammer');
+ assert.match(run("$('modalBody').innerHTML"),/data-equip-bag/);
+});
