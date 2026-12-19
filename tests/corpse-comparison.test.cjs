@@ -292,3 +292,20 @@ test('a late empty gear button is in the first row, and a stale tap after redraw
  assert(r("S.equipment.weapon==='handgun'&&S.equipmentAmmo.weapon===1&&S.equipmentEffects.weapon.durability===2"));
  assert.equal(r('body.items.length'),4);
 });
+
+test('the short first loot row exposes different empty slots, preserves order without a promotion, and takes only the chosen one',()=>{
+ const r=open(),html=()=>r("$('modalBody').innerHTML"),order=()=>[...html().matchAll(/data-loot-quick="(\d+)"/g)].map(m=>+m[1]);
+ r(`S.equipment={};body.items=[{id:'stone',count:1},{id:'wood',count:1},{id:'wire',count:1},
+  {id:'handgun',count:1,ammo:3,effects:{durability:7}},{id:'handgun',count:1,ammo:1,effects:{durability:2}},
+  {id:'goggles',count:1},{id:'fur',count:1},{id:'night_goggles',count:1}];
+  for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);
+  renderCorpse();var bagBefore=JSON.stringify(S.bag), hpBefore=S.hp, stBefore=S.st;`);
+ assert.deepEqual(order(),[5,0,1,3,2,4,6,7]);
+ const head=html().match(/equipEmptyCorpseGear\(5,[^)]+\)/)[0];
+ const weapon=html().match(/equipEmptyCorpseGear\(3,[^)]+\)/)[0];
+ assert.equal(r(head),true);assert.equal(r(weapon),false);
+ assert(r("S.equipment.head==='goggles'&&!S.equipment.weapon&&S.corpseVisit===null"));
+ assert.equal(r("body.items.filter(x=>x.id==='handgun').length"),2);
+ assert.equal(r("body.items.filter(x=>x.id==='night_goggles').length"),1);
+ assert(r("JSON.stringify(S.bag)===bagBefore&&S.hp===hpBefore&&S.st===stBefore"));
+});
