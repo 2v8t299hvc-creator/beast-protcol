@@ -39,6 +39,14 @@ test('exchanging is unavailable if removing one item still cannot fit the stack'
  run(`S.pendingFound={id:'arrows',count:AMMO_LIMITS.arrows+1,area:S.place};S.discoveryQueue=[];showDiscovery();
  openDiscoveryExchange(discoveryChoiceToken(S.pendingFound));`);
  eq('discoveryExchange',null);eq("S.bag.length",6);assert.doesNotMatch(run("$('modalBody').innerHTML"),/持ち物と入れ替える/);
+ const blocked=run("$('modalBody').innerHTML");
+ assert.match(blocked,/data-discovery-blocked disabled>弾薬の所持上限<\/button>/);
+ assert.doesNotMatch(blocked,/✓ 取得|bp-discovery-warning|onclick="decideDiscoveredItem\(\d+,true\)"/);
+ assert.match(blocked,/保留/);
+ const original=run('JSON.stringify([S.bag,S.st,S.ticks])');
+ run('decideDiscoveredItem(discoveryChoiceToken(S.pendingFound),false)');
+ eq('S.pendingFound',null);eq('JSON.stringify([S.bag,S.st,S.ticks])',original);
+
 });
 
 test('pinned craft preview distinguishes preserving cloth from trading it for missing scrap',()=>{
