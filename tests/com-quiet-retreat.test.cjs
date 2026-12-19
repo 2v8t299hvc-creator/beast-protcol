@@ -53,7 +53,7 @@ test('an available retreat takes priority; without supplies an unavailable retre
 });
 test('a COM too weak to leave a drone recovers safely and can move on the next action',()=>{
  for(const id of [null,'stamina_soup']){
-  const r=setup();r(`a.leaveDanger=true;a.hp=2;a.st=0;${id?`receive('${id}',1,null,a);`:''}
+  const r=setup();r(`a.leaveDanger=true;a.hp=2;a.st=0;${id?`a.bodyInjuries={leg:{at:now,sourceId:'QA'}};receive('${id}',1,null,a);`:''}
     var before=a.place;
     var prepared=comContinueDroneRetreat(a,plan,now);
     var st=a.st,stillHere=a.place===before&&a.leaveDanger;
@@ -162,10 +162,13 @@ test('drone escape preserves the large stamina supply for later but still needs 
     var next=now+COM_ACTION_MS,cost=movementStaminaCost(a,next),initial=a.place,small=recoveryAmount(a,'drink');
     var prepared=comContinueDroneRetreat(a,plan,now);`);
   assert(r('prepared&&a.hp===2&&a.place===initial&&a.leaveDanger&&!a.matchStats.moves'));
-  assert(r('small>=cost&&a.st===small'));
-  assert(r('!a.inventory.drink&&a.inventory.stamina_soup===1&&a.matchStats.recoveryItems===1'));
+  assert(r('small>=cost'));
+  assert.equal(r('a.st'),r(injured?'small':'restRecoveryRate(a)'));
+  assert.equal(r('a.inventory.drink||0'),Number(!injured));
+  assert.equal(r('a.matchStats.recoveryItems||0'),Number(injured));
   r('comContinueDroneRetreat(a,plan,next)');
-  assert(r('a.place!==initial&&a.hp===2&&a.st===small-cost&&!a.leaveDanger&&a.matchStats.moves===1'));
+  assert(r('a.place!==initial&&a.hp===2&&!a.leaveDanger&&a.matchStats.moves===1'));
+  assert.equal(r('a.st'),r((injured?'small':'restRecoveryRate(a)')+'-cost'));
   assert.equal(r('a.inventory.stamina_soup'),1);
  }
 });
@@ -288,7 +291,8 @@ test('HP-funded withdrawal does not move into known danger or a closing route, o
 test('COM retreat and closure preserve a large HP supply when a ration can fund the next move',()=>{
  for(const kind of ['drone','closure']){
   const r=setup();
-  r(`a.hp=2;a.st=0;receive('ration',1,null,a);receive('steak',1,null,a);
+  r(`a.hp=2;a.st=0;a.bodyInjuries={leg:{at:now,sourceId:'QA'}};
+  receive('ration',1,null,a);receive('steak',1,null,a);
   var before=a.place,cost=movementStaminaCost(a,now+1800),small=recoveryAmount(a,'ration'),
   preferred=comSelectRecovery(a,'hp',now,true).id;
   var retreating=()=>comContinueDroneRetreat(a,plan,now);
@@ -571,5 +575,22 @@ test('after breaking from a drone, a cooldown can end before the turn that actua
    assert(r('a.hp>0&&a.place!==room&&a.matchStats.moves===1&&!a.leaveDanger'),name);
    assert.equal(r('a.matchStats.recoveryItems||0'),Number(prepare),name);
   }
+ }
+});
+
+test('quiet drone retreat saves the drink when a separate breath already pays the entire next move',()=>{
+ for(const injured of [false,true]){
+  const r=setup();
+  r(`a.leaveDanger=true;a.hp=1;a.st=0;
+   ${injured?"a.bodyInjuries={leg:{at:now,sourceId:'QA'}};":""}
+   receive('stamina_soup',1,null,a);var cost=movementStaminaCost(a,now);
+   var departure=comUnlockedMoveTick(a,now,matchClock.sectionEndsAt);
+   var prepared=comContinueDroneRetreat(a,plan,now);
+   var used=a.matchStats.recoveryItems||0, remaining=a.inventory.stamina_soup||0;
+   var beforeMove=a.place===room&&a.st>=cost&&a.hp===1&&!(a.matchStats.moves||0);
+   var moved=comContinueDroneRetreat(a,plan,departure);`);
+  assert(r('prepared&&beforeMove&&moved&&a.place!==room&&a.hp===1&&a.matchStats.moves===1'));
+  assert.equal(r('used'),Number(injured));
+  assert.equal(r('remaining'),Number(!injured));
  }
 });
