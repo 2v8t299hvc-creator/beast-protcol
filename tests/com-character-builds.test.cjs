@@ -26,3 +26,27 @@ test('adaptive planning removes the local search bonus for an inaccessible curre
  run("snowQA.dangerAreas={};");
  assert.equal(run('comAdaptivePlan(snowQA).id'),'simple_magazine');
 });
+
+test('Zakuro uses ready HP recovery before his mineral skill when critically low, then spends a later action on the mineral',()=>{
+ const run=setup();
+ run(`z.hp=Math.floor(actorMax(z,'hp')*.30);receive('diamond',2,null,z);receive('heaven_pot',1,null,z);
+ var initial=z.hp,st=z.st,loc=z.place;stepCom(z,now)`);
+ assert(run('z.hp>initial&&z.st===st&&z.place===loc'));
+ assert.equal(run('z.matchStats.recoveryItems'),1);
+ assert.equal(run('z.inventory.diamond'),2);assert.equal(run('!!z.diamondMantle'),false);
+ assert.equal(run('z.characterFieldReadyAt'),0);
+ run('stepCom(z,now+1000)');
+ assert.equal(run('z.inventory.diamond||0'),1);assert.equal(run('z.diamondMantle'),true);
+ assert.equal(run('z.matchStats.recoveryItems'),1);assert.equal(run('z.characterFieldReadyAt'),run('now+31000'));
+});
+
+test('Zakuro normally eats first and does not defer for a recovery item that is on cooldown',()=>{
+ for(const ready of [false,true]){
+  const run=setup();
+  run(`z.hp=Math.floor(actorMax(z,'hp')*${ready?.6:.3});receive('diamond',2,null,z);
+    receive('heaven_pot',1,null,z);z.recoveryReadyAt.hp=${ready?'now':'now+1000'};
+    stepCom(z,now)`);
+  assert.equal(run('z.inventory.heaven_pot'),1);assert.equal(run('z.diamondMantle'),true);
+  assert.equal(run('z.matchStats?.recoveryItems||0'),0);
+ }
+});
