@@ -244,3 +244,31 @@ test('search cue covers injury alone, stamina alone and a lethal tap; ordinary c
  assert.equal(run('S.hp'),0);
  assert.equal(run("$('mainBtn').textContent"),'新しい演習を開始');
 });
+
+test('ordinary destinations show the exact nonlethal HP spend when the map updates, without adding an action',()=>{
+ const {run}=harness();
+ run(`var now=1000000;gameNow=()=>now;startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=now+60000;
+ S.place='山岳区画';S.hp=12;S.st=1;matchClock.blocked=['工業区画'];matchClock.nextBlocked=[];
+ showMap(false);var html=()=>$('modalBody').innerHTML;var oldKey=mapViewKey();var time=matchClock.sectionEndsAt;`);
+ assert.match(run('html()'),/aria-label="海岸区画\s+へ移動、HP 4 消費"/);
+ assert.match(run('html()'),/data-map-hp-cost>HP−4/);
+ assert.doesNotMatch(run('html()'),/aria-label="工業区画[^"]*HP 4 消費|aria-label="山岳区画[^"]*HP 4 消費/);
+ run('S.st=3;renderMatchStatus()');
+ assert.equal(run('oldKey===mapViewKey()'),false);
+ assert.match(run('html()'),/data-map-hp-cost>HP−2/);
+ assert.doesNotMatch(run('html()'),/data-map-hp-cost>HP−4/);
+ assert(run("S.hp===12&&S.st===3&&S.place==='山岳区画'&&matchClock.sectionEndsAt===time"));
+ run("move('海岸区画')");
+ assert(run("S.hp===10&&S.st===0&&S.place==='海岸区画'&&matchClock.sectionEndsAt===time"));
+});
+
+test('use the existing lethal confirmation and never render a health-spend cue on locked or free moves',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;S.place='山岳区画';S.st=1;S.hp=4;showMap(false);`);
+ assert.match(run("$('modalBody').innerHTML"),/data-map-lethal/);
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-map-hp-cost/);
+ run(`S.hp=10;S.biteUntil=gameNow()+5000;showMap(false);`);
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-map-hp-cost/);
+ run(`S.biteUntil=0;S.st=12;showMap(false);`);
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-map-hp-cost/);
+});
