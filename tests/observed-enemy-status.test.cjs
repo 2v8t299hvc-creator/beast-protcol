@@ -228,3 +228,27 @@ test('compact enemy equipment count uses the observed snapshot and changes only 
  assert.equal(run("JSON.stringify([S.hp,S.st,S.actionToken,matchClock.sectionEndsAt])===prior"),true);
  run("clearPlayerEncounter();renderCombat()");assert.equal(run("$('enemyEquipment').hidden"),true);assert(!has('gear-empty'));
 });
+
+test('opponent weapon detail shows the observed load only, without claiming an empty unobserved weapon',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';var enemy=comActors[0];enemy.place=S.place;enemy.equipment={weapon:'azusa_bow',head:'hat'};
+ enemy.equipmentAmmo={weapon:0};discoverOpponent(enemy);
+ var seen=S.encounterSnapshot,cap=weaponCapacity('azusa_bow',seen);
+ var before=JSON.stringify([S.hp,S.st,S.actionToken,matchClock.sectionEndsAt,S.contactExpiresAt]);
+ enemy.equipmentAmmo.weapon=2;showOpponentEquipment('weapon');`);
+ const detail=()=>run("$('modalBody').innerHTML"),cap=run('cap');
+ assert.match(detail(),new RegExp('data-observed-ammo[^>]*>観察時の装填 <b>0/'+cap+'</b>'));
+ assert.doesNotMatch(detail(),/現在.*装填|2\//);
+ run("showOpponentEquipment('head',String(enemy.id))");assert.doesNotMatch(detail(),/data-observed-ammo/);
+ run("showOpponentEquipment('weapon',String(enemy.id))");assert.match(detail(),/観察時の装填 <b>0\//);
+ assert.equal(run("JSON.stringify([S.hp,S.st,S.actionToken,matchClock.sectionEndsAt,S.contactExpiresAt])"),run('before'));
+ for(const contents of ['{}','{weapon:null}','{weapon:-1}','{weapon:999}']){
+  run(`S.encounterSnapshot={...seen,equipmentAmmo:${contents}};showOpponentEquipment('weapon');`);
+  assert.doesNotMatch(detail(),/data-observed-ammo/);
+ }
+ run("S.encounterSnapshot=captureEncounter(enemy);showOpponentEquipment('weapon')");
+ assert.match(detail(),new RegExp('観察時の装填 <b>2/'+cap+'</b>'));
+ run("S.encounterSnapshot={...seen,equipment:{weapon:'practice_gauntlet'}};showOpponentEquipment('weapon')");
+ assert.doesNotMatch(detail(),/data-observed-ammo/);
+});
