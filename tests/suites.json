@@ -33,6 +33,7 @@
       "com-pickup-copy.test.cjs",
       "com-unloaded-finisher.test.cjs",
       "com-quiet-retreat.test.cjs",
+      "com-scent-encounter-priority.test.cjs",
       "com-hyouga-guarded-finish.test.cjs",
       "com-kaito-drone-finish.test.cjs",
       "com-recovery-stacks-regression.test.cjs",
