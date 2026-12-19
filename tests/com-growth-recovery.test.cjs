@@ -90,3 +90,23 @@ test('near failure saves a ready, intact gun before an unloaded higher-power gun
  run('a.equipmentAmmo.weapon=6;a.equipmentEffects.weapon.durability=9');
  assert.equal(run('comBagReserve(a)'),null,'healthy main equipment does not hoard a spare');
 });
+
+test('closure care counts each actual slow tick and cannot start or complete a second care at the evacuation threshold',()=>{
+ const run=setup();
+ run(`a.bodyInjuries={head:{at:now-1},leg:{at:now-1}};a.slowUntil=now+3000;a.slowActionDelayMs=500;
+ matchClock.nextBlocked=[a.place];matchClock.sectionEndsAt=now+COM_POLICY.warningMs+10200;
+ var hpBefore=a.hp,stBefore=a.st,placeBefore=a.place;`);
+ assert.equal(run('comInjuryTreatmentEndTick(a,now)-now'),10000);
+ assert.equal(run('comInjuryTreatmentFits(a,now)'),true);
+ assert.equal(run('comInjuryTreatmentFits(a,now+200)'),false);
+ run('stepCom(a,now)');
+ assert.equal(run('a.bodyTreatment?.part'),'head');
+ assert.equal(run('a.bodyTreatment.dueAt-now'),10000);
+ assert(run('a.hp===hpBefore&&a.st===stBefore&&a.place===placeBefore'));
+ run('stepCom(a,now+9000)');
+ assert.equal(run('hasBodyInjury(a,"head")'),true);
+ run('stepCom(a,now+10000)');
+ assert.equal(run('hasBodyInjury(a,"head")'),false);
+ assert.equal(run('hasBodyInjury(a,"leg")'),true);
+ assert.equal(run('a.bodyTreatment'),null);
+});
