@@ -734,3 +734,23 @@ test('an empty gun with too few reserve rounds yields to a ready one-hit spare v
   assert.equal(q('a.equipment.weapon'),'practice_gun',patch);
  }
 });
+
+test('before a quiet last-area search, COM replaces a fragile last-shot gun with a ready same-model spare',()=>{
+ for(const [patch,swap] of [['',true],['a.equipmentEffects.weapon.wearAttacks=4',false],['a.equipmentAmmo.weapon=2',false],
+  ['a.bag[0].ammo=1',false],['a.bag[0].effects.durability=3',false],['a.bag[0].id="magma_blaster";a.bag[0].effects.id="magma_blaster"',false],
+  ['a.damageNotice={at:now,area:a.place}',false],['a.hp=actorMax(a,"hp")*.64',false],
+  ['matchClock.sectionEndsAt=now+3000',false],['matchClock.sectionEndsAt=now+3001',true]]){
+  const r=scene();
+  r(`a.opponent=null;a.damageNotice=null;a.hp=actorMax(a,'hp');a.bag=[{id:'practice_gun',count:1,ammo:3,effects:{id:'practice_gun',durability:8}}];
+    a.equipmentAmmo.weapon=1;a.equipmentEffects={weapon:{id:'practice_gun',durability:1,wearAttacks:165}};
+    matchClock.section=9;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);
+    ${patch};syncInventory(a);var before=[a.matchStats.searches||0,S.hp,a.st];Math.random=()=>.05;comFinalSearch(a,now);`);
+  if(swap){
+   assert(r("a.equipmentEffects.weapon.durability===8&&a.equipmentAmmo.weapon===3&&a.bag[0].effects.durability===1&&a.bag[0].ammo===1"));
+   assert.match(r('a.history.at(-1).text'),/残り1発/);
+   assert(r('!a.opponent&&(a.matchStats.searches||0)===before[0]&&S.hp===before[1]&&a.st===before[2]&&!(a.matchStats.reloads||0)'));
+   r('comFinalSearch(a,now+3000)');
+   assert(r('a.matchStats.searches===before[0]+1&&a.opponent?.id===S.id&&S.hp===before[1]'));
+  }else assert(r('a.equipmentEffects.weapon.durability===1'),patch);
+ }
+});
