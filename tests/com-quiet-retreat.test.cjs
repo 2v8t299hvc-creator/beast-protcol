@@ -633,3 +633,22 @@ test('a soft escape lock lets COM prepare on one turn only if a legal departure 
   assert(r('a.place!==start&&a.hp===1&&a.matchStats.moves===1&&a.matchStats.recoveryItems===1'));
  }
 });
+
+test('a drone retreat preserves a pinned recipe ingredient when the equally strong spare is ready',()=>{
+ for(const [reserve,spare,group] of [['drink','hot_milk','stamina'],['kit','smoked_meat','hp']]){
+  for(const spareQty of [0,1]){
+   const r=setup();
+   r(`a.leaveDanger=true;a.hp=1;a.st=0;
+    a.bodyInjuries={leg:{at:now,sourceId:'QA'}};
+    plan.needed={${reserve}:1};receive('${reserve}',1,null,a);
+    if(${spareQty})receive('${spare}',1,null,a);
+    var start=a.place;var stCost=movementStaminaCost(a,now);
+    var prepared=comContinueDroneRetreat(a,plan,now);`);
+   assert(r('prepared&&a.place===start&&!a.matchStats.moves&&a.matchStats.recoveryItems===1'),group);
+   assert.equal(r(`a.inventory.${reserve}||0`),spareQty,group);
+   assert.equal(r(`a.inventory.${spare}||0`),0,group);
+   r('comContinueDroneRetreat(a,plan,now+1000)');
+   assert(r('a.hp>0&&a.place!==start&&a.matchStats.moves===1&&a.matchStats.recoveryItems===1'),group);
+  }
+ }
+});
