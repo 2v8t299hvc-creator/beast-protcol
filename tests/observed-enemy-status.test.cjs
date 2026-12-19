@@ -252,3 +252,24 @@ test('opponent weapon detail shows the observed load only, without claiming an e
  run("S.encounterSnapshot={...seen,equipment:{weapon:'practice_gauntlet'}};showOpponentEquipment('weapon')");
  assert.doesNotMatch(detail(),/data-observed-ammo/);
 });
+
+test('only the observed low weapon durability earns a compact warning',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.competitive=true;matchClock.blocked=[];matchClock.nextBlocked=[];
+ S.place='山岳区画';var enemy=comActors[0];enemy.place=S.place;enemy.equipment={weapon:'azusa_bow',head:'hat'};
+ enemy.equipmentAmmo={weapon:0};enemy.equipmentEffects={weapon:{id:'azusa_bow',durability:3,wearAttacks:12}};
+ discoverOpponent(enemy);var seen=S.encounterSnapshot,t0=S.actionToken,ready=matchClock.sectionEndsAt;
+ enemy.equipmentEffects.weapon.durability=9;showOpponentEquipment('weapon');`);
+ const html=()=>run("$('modalBody').innerHTML");
+ assert.match(html(),/data-observed-wear[^>]*>観察時：破損注意 <b>3\//);
+ assert.match(html(),/data-observed-ammo/);
+ assert.doesNotMatch(html(),/wearAttacks/);
+ run("showOpponentEquipment('head',String(enemy.id));");assert.doesNotMatch(html(),/data-observed-wear/);
+ for(const view of ['{}','{weapon:{id:"practice_gun",durability:1}}','{weapon:{id:"azusa_bow",durability:0}}','{weapon:{id:"azusa_bow",durability:999}}','{weapon:{id:"azusa_bow",durability:null}}']){
+  run(`S.encounterSnapshot={...seen,equipmentEffects:${view}};showOpponentEquipment('weapon');`);
+  assert.doesNotMatch(html(),/data-observed-wear/,view);
+ }
+ run("S.encounterSnapshot=captureEncounter(enemy);showOpponentEquipment('weapon');");
+ assert.doesNotMatch(html(),/data-observed-wear/);
+ assert(run('S.actionToken===t0&&matchClock.sectionEndsAt===ready'));
+});
