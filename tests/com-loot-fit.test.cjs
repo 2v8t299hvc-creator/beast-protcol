@@ -570,3 +570,21 @@ test('surplus is not dropped if it is required, if junk can go first, or if one 
  assert.equal(r('comLoot(a,now,plan)'),true);
  assert.equal(r('regionObjects[p].at(-1).id'),'cloth');assert.equal(r('a.inventory.wood'),12);
 });
+
+test('final-area ammo pickup leaves time for separate reload, search, preparation and attack',()=>{
+ for(const loaded of [0,1])for(const [slow,left,expected] of [[false,3999,false],[false,4000,false],[false,4001,true],[true,4499,false],[true,4501,true]]){
+  const r=lastAmmo(`a.equipmentAmmo.weapon=${loaded};matchClock.sectionEndsAt=now+${left};
+    a.slowUntil=now+${slow?100:0};a.slowActionDelayMs=500;`);
+  assert.equal(r('comTakeKnownFinalAmmo(a,now)'),expected);
+  assert.equal(r('a.inventory.arrows||0'),expected?4:0);
+  assert.equal(r('a.equipmentAmmo.weapon'),loaded);assert.equal(r('a.searches'),r('search0'));
+  assert.equal(r('body.items.some(x=>x.id==="arrows")'),!expected);
+ }
+});
+test('with a shot left, the next COM action at a late deadline is search rather than pickup',()=>{
+ const r=lastAmmo('a.equipmentAmmo.weapon=1;matchClock.sectionEndsAt=now+3300');
+ r('stepCom(a,now)');
+ assert.equal(r('a.inventory.arrows||0'),0);assert.equal(r('a.equipmentAmmo.weapon'),1);
+ assert.equal(r('a.searches'),r('search0+1'));assert.equal(r('a.opponent?.id'),r('S.id'));
+ assert(r('body.items.some(x=>x.id==="arrows")'));
+});
