@@ -115,7 +115,7 @@ test('COM refills from its known final-zone body, then reloads and searches on s
 test('known final-zone ammo never opens an unknown, contested, stale or unusable corpse',()=>{
  for(const extra of [
   "a.loot=null","body.area='住宅区画'","body.expiresAt=now","S.corpseVisit={id:body.id}",
-  "a.equipmentAmmo.weapon=1","a.inventory.arrows=2","body.items.pop()",
+  "a.equipmentAmmo.weapon=2","a.inventory.arrows=2","body.items.pop()",
   "a.bag.push({id:'kit',count:1});syncInventory(a)","a.hp*=.4","a.frozenUntil=now+1000",
   "a.opponent={id:S.id}","matchClock.blocked.pop()"
  ]){
@@ -506,4 +506,35 @@ test('a cooling-down heal lets normal COM turns pick up the useful dose before u
  r('stepCom(a,now+COM_ACTION_MS)');
  assert.equal(r('a.matchStats.recoveryItems'),1);
  assert(r('a.hp>=actorMax(a,"hp")*.35&&a.st===st0&&matchClock.sectionEndsAt===deadline'));
+});
+
+test('one loaded shot and no reserve: an available matching supply is worth one quiet final-area action',()=>{
+ const r=lastAmmo('a.equipmentAmmo.weapon=1');
+ assert.equal(r('combatReloadOption(a).loaded'),1);
+ r('stepCom(a,now)');
+ assert.equal(r('a.inventory.arrows'),4);
+ assert.equal(r('a.equipmentAmmo.weapon'),1);
+ assert.equal(r('a.hp'),r('h0'));assert.equal(r('a.st'),r('st0'));
+ assert.equal(r('a.opponent'),null);assert.equal(r('a.searches'),r('search0'));
+ assert.equal(r('body.items.some(e=>e.id==="arrows")'),false);
+ assert.equal(r('body.items.some(e=>e.id==="bullets")'),true);
+ assert.match(r('a.history.map(x=>x.text).join(" ")'),/残り1発/);
+ r('stepCom(a,now+3000)');
+ assert.equal(r('a.searches'),r('search0+1'));
+ assert.equal(r('a.equipmentAmmo.weapon'),1);assert.equal(r('a.inventory.arrows'),4);
+});
+test('no last-shot top-up under pressure, at the closing bell, or for only one available round',()=>{
+ for(const extra of [
+  'matchClock.sectionEndsAt=now+1000',
+  'body.items.find(e=>e.id==="arrows").count=1',
+  'receive("arrows",2,null,a)',
+  'a.damageNotice={at:now-10,area:a.place}',
+  'a.frozenUntil=now+1000',
+  'a.opponent={id:S.id}',
+  'a.bag.push({id:"kit",count:1});syncInventory(a)'
+ ]){
+  const r=lastAmmo('a.equipmentAmmo.weapon=1;'+extra),before=r('JSON.stringify([a.bag,body.items,a.st,a.hp,a.searches])');
+  assert.equal(r('comTakeKnownFinalAmmo(a,now)'),false,extra);
+  assert.equal(r('JSON.stringify([a.bag,body.items,a.st,a.hp,a.searches])'),before,extra);
+ }
 });
