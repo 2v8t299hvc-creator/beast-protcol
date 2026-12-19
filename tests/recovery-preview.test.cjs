@@ -365,3 +365,18 @@ test('when the pinned recipe changes, a stale shortcut cannot spend its new last
  r('renderRecoveryMode()');
  assert.equal(r('combatRecoveryShortcut?.id'),'fried_garlic');
 });
+
+test('with both gauges usable, the recovery menu offers a free ingredient first only for equal healing',()=>{
+ const r=fullGaugeFight('hp'),order=()=>r("Array.from($('modalBody').innerHTML.matchAll(/data-recovery-item=\"([^\"]+)\"/g),m=>m[1]).join(',')");
+ r("S.st=maxSt()-10;takeFromBag('ration',1);receive('fried_garlic',1);S.craftTarget='medium_ration';renderRecoveryMode();");
+ assert.equal(r('combatRecoveryShortcut'),null);
+ assert(r('rest()'));assert.equal(order(),'fried_garlic,ration,drink');
+ assert.equal(r('S.inventory.ration'),1);assert.equal(r('S.inventory.fried_garlic'),1);assert.equal(r('turnTimers.length'),0);
+ r("S.craftTarget=null;renderRecoveryCooldowns();");assert.equal(order(),'fried_garlic,ration,drink');
+ assert(r('showCombatRecovery()'));assert.equal(order(),'ration,fried_garlic,drink');
+ r("S.craftTarget='medium_ration';S.hp=maxHp()-8;showCombatRecovery();");
+ assert(r("useCombatRecovery('fried_garlic')"));assert.equal(r('S.inventory.ration'),1);assert.equal(r('S.inventory.fried_garlic||0'),0);
+ assert.equal(r('S.st'),r('maxSt()-10'));assert.equal(r('turnTimers.length'),1);
+ assert(r("S.busy&&S.enemy&&matchClock.sectionEndsAt===deadline"));
+ assert(!r("useCombatRecovery('ration')"));
+});
