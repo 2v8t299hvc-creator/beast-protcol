@@ -664,3 +664,39 @@ test('a cooldown-delayed retreat under fire marks only the area the COM actually
  assert(r('a.place===loud&&a.st===80-cost&&a.matchStats.moves===1&&a.matchStats.retreats===1'));
  assert(r('a.dangerAreas[from]===actual+90000&&a.dangerAreas[quiet]===existing&&!a.dangerAreas[loud]'));
 });
+
+function endangeredDrone(supply='herb',route='open',hp=2){
+ const r=setup();
+ r(`var from=a.place;matchClock.competitive=false;S.place='待機所';
+  a.hp=${hp};a.st=80; a.characterSkillReadyAt=now+10000;
+  Object.assign(drones.scorpion,{spawned:true,hp:300,area:from,generation:7});
+  a.enemy={kind:'scorpion',generation:7};receive('${supply}',1,null,a);
+  if('${route}'==='none')closeExcept();
+  if('${route}'==='cooldown')a.biteUntil=now+1500;
+  var forecast=evaluateCombat(a,drones.scorpion,now,'drone');
+  var dose=usableCombatRecovery(a,now).heal;`);
+ return r;
+}
+test('a drone COM breaks contact first instead of wasting a dose that cannot survive the known counter',()=>{
+ const r=endangeredDrone();
+ assert.equal(r('forecast.action'),'retreat');assert(r('a.hp+dose<=forecast.incoming'));
+ r('comFight(a,now)');
+ assert(r('a.enemy===null&&a.leaveDanger&&a.place===from'));
+ assert(r('a.hp===2&&a.st===80&&a.inventory.herb===1&&drones.scorpion.hp===300'));
+ assert.equal(r('a.matchStats.retreats'),1);
+ assert.equal(r('a.matchStats.moves||0'),0);assert.equal(r('a.matchStats.recoveryItems||0'),0);
+ assert.match(r('a.history.at(-1).text'),/回復しても.*先に離脱/);
+ r('stepCom(a,now+1000)');
+ assert(r('a.place!==from&&a.matchStats.moves===1&&a.inventory.herb===1&&drones.scorpion.hp===300'));
+});
+test('a useful dose, the last zone, and a movement lock keep normal one-action drone healing',()=>{
+ for(const [supply,route,hp] of [['kit','open',2],['herb','none',2],['herb','cooldown',2],['herb','open',35]]){
+  const r=endangeredDrone(supply,route,hp);
+  if(route==='open')assert(r('a.hp+dose>forecast.incoming'));
+  r('comFight(a,now)');
+  assert(r('a.enemy?.kind==="scorpion"&&!a.leaveDanger&&a.place===from'),route+' '+supply);
+  assert(r('drones.scorpion.hp===300&&!a.matchStats.moves&&!a.matchStats.retreats'));
+  assert.equal(r('a.matchStats.recoveryItems'),1,route);
+  assert.equal(r('a.hp'),r('dose')+hp);
+ }
+});
