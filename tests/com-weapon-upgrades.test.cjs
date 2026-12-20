@@ -213,3 +213,32 @@ test('Bjorn can craft a bridge from surplus only, keeping every piece of the eve
   }
  }
 });
+
+test('equal field spares restore a dry weapon with the most loaded rounds, in one equipment action',()=>{
+ for(const mode of ['zero','worn','unarmed']){
+  const {run}=setup('hayate','practice_bow');
+  run(`var start=Date.now();a.st=actorMax(a,'stamina');
+    a.equipmentAmmo.weapon=0;
+    if('${mode}'==='worn'){a.equipmentAmmo.weapon=1;a.equipmentEffects.weapon.durability=1;a.equipmentEffects.weapon.wearAttacks=200;}
+    if('${mode}'==='unarmed'){delete a.equipment.weapon;delete a.equipmentEffects.weapon;}
+    a.bag=[{id:'practice_bow',count:1,ammo:1},{id:'practice_bow',count:1,ammo:5},{id:'wood',count:3}];
+    syncInventory(a);var prior=JSON.stringify([a.hp,a.st,a.place,a.inventory.wood,matchClock.sectionEndsAt,
+      a.matchStats?.reloads||0,a.matchStats?.crafts||0,a.matchStats?.searches||0,S.hp]);`);
+  assert.equal(run('comEquipBetter(a,start)'),true,mode);
+  assert.equal(run('a.equipment.weapon'),'practice_bow',mode);
+  assert.equal(run('a.equipmentAmmo.weapon'),5,mode);
+  assert.equal(run('a.bag.filter(x=>x.id==="practice_bow"&&x.ammo===1).length'),mode==='worn'?2:1,mode);
+  assert.equal(run('JSON.stringify([a.hp,a.st,a.place,a.inventory.wood,matchClock.sectionEndsAt,a.matchStats?.reloads||0,a.matchStats?.crafts||0,a.matchStats?.searches||0,S.hp])'),run('prior'),mode);
+  assert.equal(run('comEquipBetter(a,start+COM_ACTION_MS)'),false,mode);
+ }
+});
+
+test('ammo tie-break does not override better condition or swapping rules for an equipped usable weapon',()=>{
+ const {run}=setup('hayate','practice_bow');
+ run(`a.equipmentAmmo.weapon=0;var now=Date.now();
+   a.bag=[{id:'practice_bow',count:1,ammo:1,effects:{durability:10}},
+     {id:'practice_bow',count:1,ammo:5,effects:{durability:6}}];syncInventory(a);`);
+ assert.equal(run('comEquipBetter(a,now)'),true);assert.equal(run('a.equipmentAmmo.weapon'),1);
+ run('a.bag=[{id:"practice_bow",count:1,ammo:5,effects:{...a.equipmentEffects.weapon}}];syncInventory(a)');
+ assert.equal(run('comEquipBetter(a,now+COM_ACTION_MS)'),false);
+});
