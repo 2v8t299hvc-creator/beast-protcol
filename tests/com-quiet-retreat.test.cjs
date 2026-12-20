@@ -652,3 +652,15 @@ test('a drone retreat preserves a pinned recipe ingredient when the equally stro
   }
  }
 });
+
+test('a cooldown-delayed retreat under fire marks only the area the COM actually left',()=>{
+ const r=setup();r(`a.hp=35;a.st=80;a.moveDecisionReadyAt=now+1500;
+  a.damageNotice={area:a.place,at:now};var from=a.place,existing=now+60000;
+  a.dangerAreas[quiet]=existing;var first=comLeaveUnderFire(a,plan,now);`);
+ assert(r('first&&a.place===from&&a.st===80&&!a.matchStats.moves'));
+ assert.equal(r('a.dangerAreas[from]||0'),0);
+ assert(r('a.dangerAreas[quiet]===existing'));
+ r('var actual=now+2000,cost=movementStaminaCost(a,actual);comLeaveUnderFire(a,plan,actual)');
+ assert(r('a.place===loud&&a.st===80-cost&&a.matchStats.moves===1&&a.matchStats.retreats===1'));
+ assert(r('a.dangerAreas[from]===actual+90000&&a.dangerAreas[quiet]===existing&&!a.dangerAreas[loud]'));
+});
