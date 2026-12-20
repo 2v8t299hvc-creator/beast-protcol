@@ -510,7 +510,7 @@ test('the worn bow always has both ready crafts in reach and shows a third actio
     if(${state!=='dry'})receive('arrows',3);showEquipment();`);
   const html=body();
   if(state==='ready'){
-   assert.match(html,/data-equip-three/);assert.match(html,/data-equip-reload[^>]*>装填 ＋3/);
+   assert.match(html,/data-equip-three/);assert.match(html,/data-equip-reload[^>]*>装填 <small aria-hidden="true">0→3/);
    assert.equal((html.match(/data-equip-direct-craft="weapon"/g)||[]).length,2);
    for(const pick of [...html.matchAll(/craftDirectWornUpgrade\(\d+,'weapon','mighty_bow','([^']+)'\)/g)].map(m=>m[1])){
     const h=harness(),run=h.run;
@@ -520,7 +520,7 @@ test('the worn bow always has both ready crafts in reach and shows a third actio
     assert.equal(run('S.matchStats.crafts'),1);
     assert.equal(run('S.matchStats.reloads||0'),0);
    }
-   r("reloadWeapon('arrows',false,null,'mighty_bow')");
+   r("reloadFromEquipment(quickWornCraftScreen.ticket)");
    assert.equal(r('S.equipmentAmmo.weapon'),3);
    assert.equal(r('S.matchStats.reloads'),1);assert.equal(r('S.matchStats.crafts||0'),0);
    assert.equal(r('S.equipment.weapon'),'mighty_bow');

@@ -332,23 +332,42 @@ test('combat spare picker distinguishes worn copies on the selectable rows witho
  assert.equal(run('S.bag.find(x=>x.id==="practice_bow").effects.durability'),1);
 });
 
-test('the gear card shows exactly what one reload adds and never loads a replaced weapon',()=>{
+test('worn controls show the exact post-reload ammo and consume only that single action',()=>{
  const {run}=harness(),html=()=>run("$('modalBody').innerHTML");
  run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
   S.place='山岳区画';S.equipment.weapon='handgun';S.equipmentAmmo.weapon=2;
   S.bag=[{id:'bullets',count:3},{id:'arrows',count:1}];syncInventory();showEquipment();`);
- assert.match(html(),/data-equip-reload onclick="reloadWeapon\('bullets',false,null,'handgun'\)" aria-label="装填 ＋3、装填済み 2\/8、予備 3" >装填 ＋3 <small>2\/8/);
- run("S.equipment.weapon='practice_gun';reloadWeapon('bullets',false,null,'handgun')");
- assert.equal(run('S.equipmentAmmo.weapon'),2);assert.equal(run('S.inventory.bullets'),3);
- run("S.equipment.weapon='handgun';reloadWeapon('bullets',false,null,'handgun')");
+ assert.match(html(),/data-equip-reload onclick="reloadFromEquipment\(\d+\)" aria-label="装填、装填済み 2\/8、予備 3、装填後 5\/8">装填 <small aria-hidden="true">2→5/);
+ const before=run('JSON.stringify([S.hp,S.st,matchClock.sectionEndsAt,S.masteryAttacks])');
+ assert.equal(run('reloadFromEquipment(quickWornCraftScreen.ticket)'),true);
  assert.equal(run('S.equipmentAmmo.weapon'),5);assert.equal(run('S.inventory.bullets||0'),0);
  assert.equal(run('S.inventory.arrows'),1);assert.equal(run('matchStats(S).reloads'),1);
- assert.match(html(),/bp-equipment-main/);assert.match(html(),/予備なし <small>5\/8/);
+ assert.equal(run('JSON.stringify([S.hp,S.st,matchClock.sectionEndsAt,S.masteryAttacks])'),before);
+ assert.match(html(),/bp-equipment-main/);assert.match(html(),/予備なし <small aria-hidden="true">5\/8/);
  run("S.bag=[{id:'bullets',count:8}];syncInventory();showEquippedDetail('weapon','handgun')");
- assert.match(html(),/装填 ＋3 <small>5\/8/);
- run("reloadWeapon('bullets',false,'handgun')");
+ assert.match(html(),/装填 <small aria-hidden="true">5→8/);
+ assert.equal(run('reloadFromEquipment(quickWornCraftScreen.ticket)'),true);
  assert.equal(run('S.equipmentAmmo.weapon'),8);assert.equal(run('S.inventory.bullets'),5);
- assert.match(html(),/bp-worn-detail/);assert.match(html(),/満装填 <small>8\/8/);
+ assert.match(html(),/bp-worn-detail/);assert.match(html(),/満装填 <small aria-hidden="true">8\/8/);
+});
+
+test('worn reload rejects a stale quantity, same-ID replacement, new encounter or old panel',()=>{
+ for(const stale of ["S.bag=[{id:'bullets',count:1}];syncInventory()", "S.equipmentEffects.weapon={durability:5,wearAttacks:6}",
+  "S.equipment.weapon='practice_gun'","S.enemy=true;S.enemyPlayerId='new'","showEquipment()"]){
+  const {run}=harness();
+  run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+   S.place='山岳区画';S.equipment.weapon='handgun';S.equipmentEffects={weapon:{durability:9,wearAttacks:0}};
+   S.equipmentAmmo.weapon=2;S.bag=[{id:'bullets',count:3}];syncInventory();showEquipment();var ticket=quickWornCraftScreen?.ticket;`);
+  run(stale);const bullets=run('S.inventory.bullets');
+  assert.equal(run('reloadFromEquipment(ticket)'),false,stale);
+  assert.equal(run('S.equipmentAmmo.weapon'),2);assert.equal(run('S.inventory.bullets'),bullets);
+  assert.equal(run('matchStats(S).reloads||0'),0);
+  if(bullets===1){
+   assert.match(run("$('modalBody').innerHTML"),/2→3/);
+   assert.equal(run('reloadFromEquipment(quickWornCraftScreen.ticket)'),true);
+   assert.equal(run('S.equipmentAmmo.weapon'),3);
+  }
+ }
 });
 
 test('a PvP attack wait is on the disabled attack button, without closing quick reload',()=>{
