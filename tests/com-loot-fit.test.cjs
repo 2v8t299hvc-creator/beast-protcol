@@ -588,3 +588,39 @@ test('with a shot left, the next COM action at a late deadline is search rather 
  assert.equal(r('a.searches'),r('search0+1'));assert.equal(r('a.opponent?.id'),r('S.id'));
  assert(r('body.items.some(x=>x.id==="arrows")'));
 });
+
+function wornLoadedLoot(extra=''){
+ const r=dryLoot(`a.equipmentAmmo.weapon=3;
+   a.equipmentEffects??={};a.equipmentEffects.weapon=equipmentInstanceEffects(a.equipment.weapon,{durability:1,wearAttacks:160});
+   ${extra}
+   var before=JSON.stringify([a.hp,a.st,matchClock.sectionEndsAt,a.matchStats.recoveryItems,a.matchStats.reloads]);`);
+ return r;
+}
+test('a quiet healthy COM saves its last slot for an intact loaded spare before the current bow breaks',()=>{
+ const r=wornLoadedLoot();
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('a.equipment.weapon'),'azusa_bow');
+ assert.equal(r('a.equipmentAmmo.weapon'),3);
+ assert(r("a.bag.some(x=>x.id==='practice_bow'&&x.ammo===5)&&body.items[0].id==='dragon_scale'"));
+ assert.equal(r('regionObjects[p].length'),r('world'));
+ assert.equal(r('comEquipBetter(a,now+COM_ACTION_MS)'),true);
+ assert.equal(r('a.equipment.weapon'),'practice_bow');assert.equal(r('a.equipmentAmmo.weapon'),5);
+ assert(r("a.bag.some(x=>x.id==='azusa_bow'&&x.ammo===3)"));
+ assert.equal(r('JSON.stringify([a.hp,a.st,matchClock.sectionEndsAt,a.matchStats.recoveryItems,a.matchStats.reloads])'),r('before'));
+});
+test('last-swing priority requires a real, fitting, ready spare and a quiet healthy COM',()=>{
+ for(const extra of [
+  "a.equipmentEffects.weapon=equipmentInstanceEffects(a.equipment.weapon)",
+  "a.hp=actorMax(a,'hp')*.55",
+  "a.damageNotice={at:now,area:a.place}",
+  "body.items[1].ammo=0;receive('arrows',4,null,a);a.bag.splice(0,1);syncInventory(a)",
+  "body.items[1].effects={durability:1,wearAttacks:160}",
+  "a.bag[0]={id:'practice_bow',count:1,ammo:4};syncInventory(a)",
+  "body.items[1].count=2"
+ ]){
+  const r=wornLoadedLoot(extra);
+  assert.equal(r('comLoot(a,now,plan)'),true,extra);
+  assert.equal(r('a.inventory.dragon_scale'),1,extra);
+  assert.equal(r('a.equipmentAmmo.weapon'),3,extra);
+ }
+});
