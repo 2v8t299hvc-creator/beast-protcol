@@ -713,3 +713,23 @@ test('ordinary carried gear puts comparison on the name, alongside equip and dro
   assert.equal(run('JSON.stringify([S.bag,S.equipment,S.matchStats,S.hp,S.st])'),original);
  }
 });
+
+test('worn detail keeps a single return in the header; returning focuses the source card and performs no action',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;matchClock.blocked=[];
+  S.place='工業区画';S.equipment={weapon:'wood_hammer'};S.bag=[{id:'steel',count:1}];syncInventory();showEquipment();
+  var returned=[];var sourceTile={scrollIntoView:o=>returned.push(o.block),focus:o=>returned.push(o.preventScroll)};
+  document.querySelector=sel=>sel==='[data-equip-detail="weapon"]'?sourceTile:null;
+  var unchanged=JSON.stringify([S.equipment,S.bag,S.actionToken,S.hp,S.st,matchClock.sectionEndsAt,S.matchStats]);
+  showEquippedDetail('weapon','wood_hammer')`);
+ assert.equal(run("$('gearBagHeaderReturn').hidden"),false);
+ assert.doesNotMatch(run("$('modalBody').innerHTML"),/装備欄へ<\/button>/);
+ assert.match(run("$('modalBody').innerHTML"),/data-equip-direct-craft="weapon".*外す/s);
+ assert.equal(run('returnToEquipmentHeader()'),true);
+ assert.equal(run("$('modalTitle').textContent"),'🛡️ 装備・熟練度');
+ assert.equal(run('JSON.stringify(returned)'),'["nearest",true]');
+ assert.equal(run('JSON.stringify([S.equipment,S.bag,S.actionToken,S.hp,S.st,matchClock.sectionEndsAt,S.matchStats])'),run('unchanged'));
+ assert.equal(run('returnToEquipmentHeader()'),false);
+ run("showEquippedDetail('weapon','wood_hammer');S.locationVersion=(S.locationVersion||0)+1");
+ assert.equal(run('returnToEquipmentHeader()'),false);
+});
