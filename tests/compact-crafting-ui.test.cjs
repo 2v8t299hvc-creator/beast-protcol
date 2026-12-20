@@ -304,13 +304,13 @@ test('a uniquely ready worn upgrade is crafted from the equipment overview in ex
  const {run:r}=harness();r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
  S.place='工業区画';S.equipment={weapon:'wood_hammer'};S.bag=[{id:'steel',count:1}];syncInventory();showEquipment();`);
  assert.match(r("$('modalBody').innerHTML"),/data-equip-direct-craft="weapon"[^>]*装備中の[^"]+を使って[^"]+を製作/);
- assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer')"),true);
+ assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'weapon','wood_hammer','steel_hammer')"),true);
  assert.equal(r('S.matchStats.crafts'),1);
  assert.equal(r('S.inventory.steel_hammer'),1);
  assert.equal(r('S.inventory.steel||0'),0);
  assert.equal(r('!!S.equipment.weapon'),false);
  assert.match(r("$('modalBody').innerHTML"),/data-craft-equip/);
- assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer')"),false);
+ assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'weapon','wood_hammer','steel_hammer')"),false);
  assert.equal(r('S.matchStats.crafts'),1);
 });
 test('a ready-looking upgrade cannot consume changed ingredients, bag copies, or other worn gear silently',()=>{
@@ -318,7 +318,7 @@ test('a ready-looking upgrade cannot consume changed ingredients, bag copies, or
   const {run:r}=harness();r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
   S.place='工業区画';S.bag=[{id:'steel',count:1}];S.equipment={weapon:'wood_hammer'};syncInventory();showEquipment();`+patch);
   const before=r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])');
-  assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer')"),false,patch);
+  assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'weapon','wood_hammer','steel_hammer')"),false,patch);
   assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])'),before);
  }
 });
@@ -327,15 +327,15 @@ test('from equipped-item details the same ready upgrade takes one craft press, n
  const {run:r}=harness();
  r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
  S.place='工業区画';S.equipment={weapon:'wood_hammer'};S.bag=[{id:'steel',count:1}];syncInventory();showEquippedDetail('weapon','wood_hammer');`);
- assert.match(r("$('modalBody').innerHTML"),/data-equip-direct-craft="weapon"[^>]*craftDirectWornUpgrade\('weapon','wood_hammer','steel_hammer',true\)/);
- assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer')"),false);
+ assert.match(r("$('modalBody').innerHTML"),/data-equip-direct-craft="weapon"[^>]*craftDirectWornUpgrade\(\d+,'weapon','wood_hammer','steel_hammer',true\)/);
+ assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'weapon','wood_hammer','steel_hammer')"),false);
  assert.equal(r('S.matchStats?.crafts||0'),0);
- assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer',true)"),true);
+ assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'weapon','wood_hammer','steel_hammer',true)"),true);
  assert.equal(r('S.matchStats.crafts'),1);
  assert.equal(r('S.inventory.steel_hammer'),1);
  assert.equal(r('S.inventory.steel||0'),0);
  assert.match(r("$('modalBody').innerHTML"),/data-craft-equip/);
- assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer',true)"),false);
+ assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'weapon','wood_hammer','steel_hammer',true)"),false);
  assert.equal(r('S.matchStats.crafts'),1);
 });
 
@@ -345,7 +345,7 @@ test('equipped-item details revert to recipe browsing if the direct craft become
   r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
   S.place='工業区画';S.equipment={weapon:'wood_hammer'};S.bag=[{id:'steel',count:1}];syncInventory();showEquippedDetail('weapon','wood_hammer');`+patch);
   const before=r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])');
-  assert.equal(r("craftDirectWornUpgrade('weapon','wood_hammer','steel_hammer',true)"),false,patch);
+  assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'weapon','wood_hammer','steel_hammer',true)"),false,patch);
   assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st])'),before);
   assert.equal(r('S.matchStats?.crafts||0'),0);
  }
@@ -383,7 +383,7 @@ test('two genuinely ready worn upgrades expose separate one-press results withou
   r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
     S.place='工業区画';S.equipment={head:'hat'};S.bag=[{id:'cloth',count:1},{id:'feather',count:1}];syncInventory();showEquipment();`);
   assert.equal((r("$('modalBody').innerHTML").match(/data-equip-direct-craft="head"/g)||[]).length,2);
-  assert.equal(r(`craftDirectWornUpgrade('head','hat','${target}')`),true);
+  assert.equal(r(`craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'head','hat','${target}')`),true);
   assert.equal(r('S.matchStats.crafts'),1);
   assert.equal(r(`S.inventory['${target}']`),1);
   assert.equal(r(`S.inventory['${used}']||0`),0);
@@ -399,10 +399,10 @@ test('three ready worn outcomes remain in the recipe list; a gone option cannot 
  const body=()=>r("$('modalBody').innerHTML");
  assert.match(body(),/data-equip-craft="legs"/);
  assert.doesNotMatch(body(),/data-equip-direct-craft="legs"/);
- assert.equal(r("craftDirectWornUpgrade('legs','boots','fur_boots')"),false);
+ assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'legs','boots','fur_boots')"),false);
  assert.equal(r("S.matchStats?.crafts||0"),0);
  r("S.equipment={head:'hat'};S.bag=[{id:'cloth',count:1},{id:'feather',count:1}];syncInventory();showEquipment();takeFromBag('cloth',1);");
- assert.equal(r("craftDirectWornUpgrade('head','hat','cloth_hat')"),false);
+ assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'head','hat','cloth_hat')"),false);
  assert.equal(r('S.equipment.head'),'hat');
  assert.equal(r('S.inventory.feather'),1);
 });
@@ -475,7 +475,7 @@ test('a ready worn upgrade still leaves unavailable branches one tap away from t
  assert.equal(r("showWornBranches('head','hat')"),false);
  r("S.equipment.head='hat';receive('feather',1);showEquippedDetail('head','hat')");
  assert.doesNotMatch(body(),/data-worn-branches/,'both recipes already have direct controls');
- assert.equal(r("craftDirectWornUpgrade('head','hat','cloth_hat',true)"),true);
+ assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'head','hat','cloth_hat',true)"),true);
  assert.equal(r('S.matchStats.crafts'),1);assert.equal(r('S.inventory.feather'),1);
 });
 
@@ -512,10 +512,10 @@ test('the worn bow always has both ready crafts in reach and shows a third actio
   if(state==='ready'){
    assert.match(html,/data-equip-three/);assert.match(html,/data-equip-reload[^>]*>装填 ＋3/);
    assert.equal((html.match(/data-equip-direct-craft="weapon"/g)||[]).length,2);
-   for(const pick of [...html.matchAll(/craftDirectWornUpgrade\('weapon','mighty_bow','([^']+)'\)/g)].map(m=>m[1])){
+   for(const pick of [...html.matchAll(/craftDirectWornUpgrade\(\d+,'weapon','mighty_bow','([^']+)'\)/g)].map(m=>m[1])){
     const h=harness(),run=h.run;
     run("startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;S.place='工業区画';S.equipment={weapon:'mighty_bow'};S.equipmentAmmo={weapon:0};S.bag=[{id:'strong_bow',count:1},{id:'optical_sight',count:1},{id:'arrows',count:3}];syncInventory();showEquipment()");
-    assert.equal(run("craftDirectWornUpgrade('weapon','mighty_bow','"+pick+"')"),true);
+    assert.equal(run("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'weapon','mighty_bow','"+pick+"')"),true);
     assert.equal(run("S.inventory['"+pick+"']"),1);
     assert.equal(run('S.matchStats.crafts'),1);
     assert.equal(run('S.matchStats.reloads||0'),0);
@@ -531,7 +531,7 @@ test('the worn bow always has both ready crafts in reach and shows a third actio
   assert.doesNotMatch(html,/data-equip-reload/);
   r("showEquippedDetail('weapon','mighty_bow')");assert.match(body(),/data-equip-reload[^>]*disabled/);
   r("showEquipment()");const before=r('JSON.stringify([S.hp,S.st,matchClock.sectionEndsAt])');
-  assert.equal(r("craftDirectWornUpgrade('weapon','mighty_bow','unerring_bow')"),true);
+  assert.equal(r("craftDirectWornUpgrade(quickWornCraftScreen?.ticket,'weapon','mighty_bow','unerring_bow')"),true);
   assert.equal(r('S.matchStats.crafts'),1);assert.equal(r('S.matchStats.reloads||0'),0);
   assert(r('S.inventory.unerring_bow===1&&S.inventory.strong_bow===1&&!S.equipment.weapon'));
   assert.equal(r('JSON.stringify([S.hp,S.st,matchClock.sectionEndsAt])'),before);
@@ -663,4 +663,27 @@ test('entering the bag starts at its first action; same-mode refresh keeps the s
  run("closeModal();bagPanel.scrollTop=70;showBag(false)");
  assert.equal(run('bagPanel.scrollTop'),0);
  assert.equal(run("JSON.stringify([S.hp,S.st,S.actionToken,S.bag,S.equipment])===before"),true);
+});
+
+test('a queued worn craft cannot spend another copy after re-opening the same title',()=>{
+ for(const detail of [false,true]){
+  const {run:r}=harness();
+  r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;matchClock.blocked=[];
+  S.place='工業区画';S.equipment={weapon:'wood_hammer'};S.bag=[{id:'steel',count:1}];syncInventory();
+  S.equipmentEffects={weapon:equipmentInstanceEffects('wood_hammer',{durability:8})};
+  var showWorn=()=>${detail?"showEquippedDetail('weapon','wood_hammer')":"showEquipment()"};showWorn();var old=quickWornCraftScreen.ticket;
+  S.equipmentEffects.weapon=equipmentInstanceEffects('wood_hammer',{durability:5});`);
+  assert.equal(r(`craftDirectWornUpgrade(old,'weapon','wood_hammer','steel_hammer',${detail})`),false);
+  r('showWorn()');
+  assert.equal(r(`craftDirectWornUpgrade(old,'weapon','wood_hammer','steel_hammer',${detail})`),false);
+  r('var current=quickWornCraftScreen.ticket;S.locationVersion=(S.locationVersion||0)+1');
+  assert.equal(r(`craftDirectWornUpgrade(current,'weapon','wood_hammer','steel_hammer',${detail})`),false);
+  assert.equal(r("S.inventory.steel"),1);
+  assert.equal(r('S.matchStats?.crafts||0'),0);
+  r('showWorn();current=quickWornCraftScreen.ticket');
+  assert.equal(r(`craftDirectWornUpgrade(current,'weapon','wood_hammer','steel_hammer',${detail})`),true);
+  assert.equal(r('S.matchStats.crafts'),1);
+  assert.equal(r('S.inventory.steel_hammer'),1);
+  assert.match(r("$('modalBody').innerHTML"),/data-craft-equip/);
+ }
 });
