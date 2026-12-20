@@ -633,3 +633,32 @@ test('one shot in a break-prone bow does not justify spending a quiet final-area
   assert(r('a.hp===h0&&a.st===st0&&a.searches===search0'));
  }
 });
+
+test('with space free, COM takes the better armor from the same slot and leaves the weaker spare',()=>{
+ for(const sort of ['','body.items.reverse();']){
+  const r=scene();r(`a.bag=a.bag.slice(0,4);syncInventory(a);a.equipment.arm=null;
+   var weak={id:'iron_armguard',count:1},strong={id:'steel_armguard',count:1,effects:{defenseMark:2}};
+   body.items=[weak,strong];${sort}
+   var before=JSON.stringify([a.hp,a.st,matchClock.sectionEndsAt]);`);
+  assert(r('comLoot(a,now,plan)'));
+  assert(r('a.equipment.arm===null&&a.inventory.steel_armguard===1&&!a.inventory.iron_armguard&&a.bag.length===5'));
+  assert(r('body.items.length===1&&body.items[0]===weak'));
+  assert(r('!comLoot(a,now+COM_ACTION_MS,plan)&&a.loot===null'));
+  assert(r('comEquipBetter(a,now+COM_ACTION_MS)&&a.equipment.arm==="steel_armguard"&&a.equipmentEffects.arm.defenseMark===2'));
+  assert.equal(r('JSON.stringify([a.hp,a.st,matchClock.sectionEndsAt])'),r('before'));
+ }
+});
+test('same-slot armor priority preserves a craft ingredient, fitting food and different slots',()=>{
+ for(const [setup,first] of [
+  ['plan.needed.iron_armguard=1','iron_armguard'],
+  ['plan.needed.steel_armguard=1','iron_armguard'],
+  ['body.items.unshift({id:"ration",count:1})','ration'],
+  ['body.items[0]={id:"magic_quiver",count:1};a.equipment.accessory=null','magic_quiver']
+ ]){
+  const r=scene();r(`a.bag=a.bag.slice(0,4);syncInventory(a);a.equipment.arm=null;
+   body.items=[{id:'iron_armguard',count:1},{id:'steel_armguard',count:1}];${setup}`);
+  assert(r('comLoot(a,now,plan)'),setup);
+  assert(r(`a.inventory["${first}"]===${first==='ration'?2:1}`),setup);
+  assert(r('a.equipment.arm===null'),setup);
+ }
+});
