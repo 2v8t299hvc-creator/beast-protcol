@@ -309,3 +309,20 @@ test('the short first loot row exposes different empty slots, preserves order wi
  assert.equal(r("body.items.filter(x=>x.id==='night_goggles').length"),1);
  assert(r("JSON.stringify(S.bag)===bagBefore&&S.hp===hpBefore&&S.st===stBefore"));
 });
+
+test('loot comparison keeps the return in the header without displacing paid actions or altering the clock',()=>{
+ const r=open();
+ assert.equal(r("$('corpseCompareHeaderReturn').hidden"),true);
+ r("var clockBefore=JSON.stringify([S.hp,S.st,S.actionToken,S.searches,matchClock.sectionEndsAt,S.bag,body.items]);compareCorpseGear(1,token)");
+ assert.equal(r("$('corpseCompareHeaderReturn').hidden"),false);
+ assert.equal(r("typeof $('corpseCompareHeaderReturn').onclick"),'function');
+ assert.match(r("$('modalBody').innerHTML"),/data-loot-take.*data-loot-equip/s);
+ assert.doesNotMatch(r("$('modalBody').innerHTML"),/一覧へ戻る|data-loot-back/);
+ assert.equal(r("$('corpseCompareHeaderReturn').onclick()"),true);
+ assert.equal(r('$("corpseCompareHeaderReturn").hidden'),true);
+ assert.equal(r('JSON.stringify([S.hp,S.st,S.actionToken,S.searches,matchClock.sectionEndsAt,S.bag,body.items])'),r('clockBefore'));
+ r('compareCorpseGear(1,token);showBag();');
+ assert.equal(r('returnFromCorpseComparison(token)'),false);
+ r('renderCorpse();compareCorpseGear(1,token);closeModal();');
+ assert.equal(r('$("corpseCompareHeaderReturn").hidden'),true);
+});
