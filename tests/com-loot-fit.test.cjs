@@ -677,3 +677,27 @@ test('a dry COM takes the compatible visible stack that loads most, on a separat
   assert.equal(r('a.equipmentAmmo.weapon'),5);
  }
 });
+
+test('COM leaves a duplicate loose piece of armor and uses its last slot for the other needed item',()=>{
+ const r=scene();
+ r(`a.equipment.arm=null;a.bag=[{id:'steel_armguard',count:1},{id:'cloth',count:1},{id:'scrap',count:1},{id:'wire',count:1},{id:'wood',count:1}];syncInventory(a);
+ body.items=[{id:'steel_armguard',count:1},{id:'dragon_scale',count:1}];
+ var unchanged=JSON.stringify([a.hp,a.st,a.matchStats.reloads,a.matchStats.recoveryItems,a.searches,matchClock.sectionEndsAt]);`);
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert.equal(r('a.inventory.steel_armguard'),1);assert.equal(r('a.inventory.dragon_scale'),1);
+ assert.equal(r('a.equipment.arm'),null);assert.equal(r('body.items[0].id'),'steel_armguard');
+ assert.equal(r('JSON.stringify([a.hp,a.st,a.matchStats.reloads,a.matchStats.recoveryItems,a.searches,matchClock.sectionEndsAt])'),r('unchanged'));
+ assert.equal(r('comEquipBetter(a,now+COM_ACTION_MS)'),true);
+ assert.equal(r('a.equipment.arm'),'steel_armguard');
+});
+test('COM can still pick identical armor if its carried one is committed or a second copy is needed',()=>{
+ for(const count of [1,2]){
+  const r=scene();
+  r(`a.equipment.arm=null;a.bag=[{id:'steel_armguard',count:1},{id:'cloth',count:1}];syncInventory(a);
+   plan.needed.steel_armguard=${count};body.items=[{id:'steel_armguard',count:1},{id:'dragon_scale',count:1}];`);
+  assert.equal(r('comLoot(a,now,plan)'),true);
+  assert.equal(r('a.inventory.steel_armguard'),2);
+  assert.equal(r('a.equipment.arm'),null);
+  assert.equal(r('body.items[0].id'),'dragon_scale');
+ }
+});
