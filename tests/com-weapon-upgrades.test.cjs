@@ -191,3 +191,25 @@ test('quiet swap cannot choose a different model, lower load, worse wear or act 
   assert(r("a.equipmentAmmo.weapon===0&&a.inventory.arrows===3"));
  }
 });
+
+test('Bjorn can craft a bridge from surplus only, keeping every piece of the eventual double-wild recipe',()=>{
+ for(const count of [2,3]){
+  const {run}=setup('bjorn','squeaky_hammer');
+  run(`a.bag=[...Array.from({length:${count}},()=>({id:'wood_hammer',count:1})),{id:'steel',count:1},{id:'ration',count:1}];
+   syncInventory(a);var at=Date.now(),main=comPlan(a,'super_wild_hammer'),crafts=matchStats(a).crafts||0,moves=matchStats(a).moves||0;`);
+  assert.equal(run('main.needed.wood_hammer'),2);
+  assert.equal(run('main.missing.fur'),2);
+  assert.equal(run('comSqueakyBridge(a,main,at)'),count===3);
+  assert.equal(run("actorOwned(a,'wood_hammer')"),2);
+  assert.equal(run("actorOwned(a,'steel_hammer')"),count===3?1:0);
+  assert.equal(run("actorOwned(a,'ration')"),1);
+  assert.equal(run("a.equipment.weapon"),'squeaky_hammer');
+  assert.equal(run("(matchStats(a).crafts||0)-crafts"),count===3?1:0);
+  assert.equal(run("(matchStats(a).moves||0)-moves"),0);
+  assert.equal(run("JSON.stringify(comPlan(a,'super_wild_hammer').missing)"),run('JSON.stringify(main.missing)'));
+  if(count===3){
+   assert(run('comEquipBetter(a,at+COM_ACTION_MS)'));
+   assert.equal(run('a.equipment.weapon'),'steel_hammer');
+  }
+ }
+});
