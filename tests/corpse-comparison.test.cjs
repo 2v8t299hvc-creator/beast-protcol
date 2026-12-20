@@ -42,7 +42,7 @@ test('one explicit exchange takes the selected corpse item without another searc
  var stamina=S.st,hp=S.hp,searches=S.searches,bag=S.bag.slice();
  compareCorpseGear(1,token);openCorpsePacking(1,token)`);
  const html=()=>r("$('modalBody').innerHTML");
- assert.match(html(),/装備比較へ戻る/);assert.match(html(),/と交換/);
+ assert.equal(r("$('corpseCompareHeaderReturn').textContent"),'← 比較へ');assert.match(html(),/と交換/);
  r('confirmCorpseGear(1,token)');assert.equal(r('body.items.length'),3);
  r('compareCorpseGear(1,token);dropForCorpse(1,token,0)');
  assert.equal(r('S.bag.length'),6);
@@ -325,4 +325,32 @@ test('loot comparison keeps the return in the header without displacing paid act
  assert.equal(r('returnFromCorpseComparison(token)'),false);
  r('renderCorpse();compareCorpseGear(1,token);closeModal();');
  assert.equal(r('$("corpseCompareHeaderReturn").hidden'),true);
+});
+
+test('full loot bag can return from the header without discarding, spending, or changing gear',()=>{
+ for (const wear of [false,true]) {
+  const r=open();
+  r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);
+    compareCorpseGear(1,token);var priorReturn=$('corpseCompareHeaderReturn').onclick;
+    var snapshot=JSON.stringify([S.bag,S.equipment,S.hp,S.st,S.actionToken,S.searches,matchClock.sectionEndsAt,body.items]);
+    openCorpsePacking(1,token,${wear});var packReturn=$('corpseCompareHeaderReturn').onclick;`);
+  assert.equal(r("$('corpseCompareHeaderReturn').textContent"),'← 比較へ');
+  assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-loot-pack-back/);
+  assert.equal(r("$('modalBody').innerHTML.match(/data-loot-drop=/g).length"),6);
+  assert.equal(r('priorReturn()'),false);assert.equal(r('packReturn()'),true);assert.equal(r('packReturn()'),false);
+  assert.equal(r("$('corpseCompareHeaderReturn').textContent"),'← 一覧へ');
+  assert.equal(r('JSON.stringify([S.bag,S.equipment,S.hp,S.st,S.actionToken,S.searches,matchClock.sectionEndsAt,body.items])'),r('snapshot'));
+ }
+});
+test('returning from packing keeps the exact item after loot shifts, and no longer opens removed items',()=>{
+ const r=open();
+ r(`for(const id of ['fur','cloth','wire','wood','stone','steak'])receive(id,1);
+  compareCorpseGear(1,token);openCorpsePacking(1,token,true);body.items.shift();`);
+ assert.equal(r("$('corpseCompareHeaderReturn').onclick()"),true);
+ assert(r("S.corpseVisit.comparison.index===0 && S.corpseVisit.comparison.item.id==='handgun'"));
+ r('openCorpsePacking(0,token,false);body.items.shift()');
+ assert.equal(r("$('corpseCompareHeaderReturn').onclick()"),true);
+ assert.equal(r("$('corpseCompareHeaderReturn').hidden"),true);
+ assert.equal(r('S.corpseVisit.comparison'),null);
+ assert.equal(r('S.bag.length'),6);
 });
