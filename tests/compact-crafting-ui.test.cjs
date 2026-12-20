@@ -575,7 +575,7 @@ test('gear bag upgrade checks the exact open snapshot, candidate, and live input
  const r=gearBagQuickScene();r('showBag(false)');
  r("S.bag=[{id:'hat',count:1},{id:'hat',count:1},{id:'cloth',count:1},{id:'feather',count:1}];syncInventory();showBag(true)");
  assert.doesNotMatch(r("$('modalBody').innerHTML"),/data-bag-quick-upgrade/);
- assert.match(r("$('modalBody').innerHTML"),/>比較<\/button>/);
+ assert.match(r("$('modalBody').innerHTML"),/class="bp-bag-name-detail"[^>]*data-armor-compare/);
 });
 
 test('ordinary bag exposes the same named one-tap upgrade without replacing the worn equipment',()=>{
@@ -685,5 +685,31 @@ test('a queued worn craft cannot spend another copy after re-opening the same ti
   assert.equal(r('S.matchStats.crafts'),1);
   assert.equal(r('S.inventory.steel_hammer'),1);
   assert.match(r("$('modalBody').innerHTML"),/data-craft-equip/);
+ }
+});
+
+test('ordinary carried gear puts comparison on the name, alongside equip and drop in one lane',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+  S.place='工業区画';S.equipment={body:'archangel_robe'};S.bag=[{id:'mad_doctor_gown',count:1},{id:'practice_bow',count:1,ammo:2},{id:'ration',count:1}];
+  syncInventory();`);
+ for(const gear of [false,true]){
+  run(`showBag(${gear})`);
+  const html=run("$('modalBody').innerHTML");
+  const rows=html.split('data-bag-stack=');
+  for(const [i,kind] of [[0,'armor'],[1,'weapon']]){
+   const row=rows.find(r=>r.startsWith('"'+i+'"'));
+   assert.match(row,new RegExp('class="bp-bag-name-detail"[^>]*data-'+kind+'-compare'));
+   assert.match(row,/class="bp-bag-actions"[^>]*><button data-bag-equip[^>]*>装備<\/button><button [^>]*data-bag-drop/);
+   assert.doesNotMatch(row,/>比較<\/button>|data-bag-quick-upgrade/);
+   assert.equal((row.match(/data-bag-compare-return/g)||[]).length,1);
+  }
+  assert.match(rows.find(r=>r.startsWith('"1"')),/bp-bag-condition.*2\//s);
+  assert.doesNotMatch(rows.find(r=>r.startsWith('"2"')),/bp-bag-name-detail|data-bag-equip/);
+  const original=run('JSON.stringify([S.bag,S.equipment,S.matchStats,S.hp,S.st])');
+  run(`showItemStack(0,${gear?"'gear'":"true"})`);
+  assert.match(run("$('modalBody').innerHTML"),/装備比較/);
+  assert.equal(run('returnFromBagComparison()'),true);
+  assert.equal(run('JSON.stringify([S.bag,S.equipment,S.matchStats,S.hp,S.st])'),original);
  }
 });
