@@ -385,3 +385,29 @@ test('with both gauges usable, the recovery menu offers a free ingredient first 
  assert(r("S.busy&&S.enemy&&matchClock.sectionEndsAt===deadline"));
  assert(!r("useCombatRecovery('ration')"));
 });
+
+test('a bag recovery stays one action; old bag and detail buttons cannot heal a different encounter or stack',()=>{
+ const {run}=harness();
+ run(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+ S.place='山岳区画';closeModal();comActors.length=0;S.bag=[];syncInventory();receive('ration',2);receive('drink',2);
+ S.hp=maxHp()-8;S.st=maxSt()-10;S.enemy=true;S.enemyKind='bird';S.enemyPlayerId=null;
+ var hp=S.hp,timers=[];syncMatchClock=()=>{};gameSetTimeout=(fn,delay)=>timers.push({fn,delay});
+ showBag();var first=bagRecoveryView.id;`);
+ assert.match(run("$('modalBody').innerHTML"),/useBagRecovery\(\d+,0\)/);
+ run('showItemStack(0,true); var detail=bagRecoveryView.id;');
+ assert.equal(run('useBagRecovery(first,0)'),false);
+ run("S.enemyKind='wolf';");
+ assert.equal(run('useBagRecovery(detail,0)'),false);
+ assert.equal(run('S.hp'),run('hp'));
+ run("S.enemyKind='bird';showBag();var ticket=bagRecoveryView.id;S.bag[0]={...S.bag[0]};");
+ assert.equal(run('useBagRecovery(ticket,0)'),false);
+ assert.equal(run('S.inventory.ration'),2);
+ run('showBag();ticket=bagRecoveryView.id');
+ assert.equal(run('useBagRecovery(ticket,0)'),true);
+ assert.equal(run('S.hp'),run('hp+8'));
+ assert.equal(run('S.inventory.ration'),1);
+ assert.equal(run('timers.length'),1);
+ assert.equal(run('timers[0].delay'),1000);
+ assert.equal(run('useBagRecovery(ticket,1)'),false);
+ assert.equal(run('S.inventory.drink'),2);
+});
