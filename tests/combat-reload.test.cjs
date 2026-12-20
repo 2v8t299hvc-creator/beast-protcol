@@ -373,3 +373,37 @@ test('a PvP attack wait is on the disabled attack button, without closing quick 
  run('S.enemyPlayerId="test-opponent";clock+=999;refresh()');assert.equal(read(),'⚔ 攻撃');
  assert.equal(run("$('mainBtn').disabled"),false);
 });
+
+function shownCombatReload(){
+ const {run}=harness();
+ run(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+  matchClock.sectionEndsAt=gameNow()+90000;S.place='山岳区画';S.enemy=true;S.enemyKind='bird';S.ehp=50;
+  S.equipment.weapon='practice_bow';S.equipmentAmmo.weapon=0;S.bag=[{id:'arrows',count:5},{id:'bullets',count:4}];
+  syncInventory();closeModal();renderCombat();`);
+ assert.equal(run("$('combatReloadBtn').textContent"),'装填 +5');
+ return run;
+}
+
+test('quick reload uses the amount shown on the control or updates it without spending ammo',()=>{
+ const run=shownCombatReload();
+ run("S.bag[0].count=2;syncInventory();reloadCombatWeapon()");
+ assert.equal(run('S.equipmentAmmo.weapon'),0);
+ assert.equal(run('matchStats(S).reloads||0'),0);
+ assert.equal(run("$('combatReloadBtn').textContent"),'装填 +2');
+ run('var end=matchClock.sectionEndsAt;reloadCombatWeapon();reloadCombatWeapon()');
+ assert(run("S.equipmentAmmo.weapon===2&&S.inventory.bullets===4&&!S.inventory.arrows"));
+ assert(run("matchStats(S).reloads===1&&S.enemyKind==='bird'&&S.ehp===50&&matchClock.sectionEndsAt===end"));
+});
+
+test('a clock update can change the contact or weapon without activating a different reload',()=>{
+ for(const change of ["S.enemyKind='fish'","S.actionToken++","S.equipment.weapon='practice_gun'"]){
+  const run=shownCombatReload();
+  run(`var prevAllow=allowMatchAction;allowMatchAction=(...args)=>{allowMatchAction=prevAllow;${change};return prevAllow(...args);};
+   reloadCombatWeapon();`);
+  assert(run('S.equipmentAmmo.weapon===0&&S.inventory.arrows===5&&S.inventory.bullets===4'),change);
+  assert.equal(run('matchStats(S).reloads||0'),0,change);
+  assert.equal(run("$('combatReloadBtn').textContent"),change.includes('practice_gun')?'装填 +4':'装填 +5',change);
+  run('reloadCombatWeapon()');
+  assert.equal(run('matchStats(S).reloads'),1,change);
+ }
+});
