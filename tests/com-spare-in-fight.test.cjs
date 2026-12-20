@@ -737,7 +737,7 @@ test('an empty gun with too few reserve rounds yields to a ready one-hit spare v
 
 test('before a quiet last-area search, COM replaces a fragile last-shot gun with a ready same-model spare',()=>{
  for(const [patch,swap] of [['',true],['a.equipmentEffects.weapon.wearAttacks=4',false],['a.equipmentAmmo.weapon=2',false],
-  ['a.bag[0].ammo=1',false],['a.bag[0].effects.durability=3',false],['a.bag[0].id="magma_blaster";a.bag[0].effects.id="magma_blaster"',false],
+  ['a.bag[0].ammo=1',false],['a.bag[0].effects.durability=3',false],
   ['a.damageNotice={at:now,area:a.place}',false],['a.hp=actorMax(a,"hp")*.64',false],
   ['matchClock.sectionEndsAt=now+3000',false],['matchClock.sectionEndsAt=now+3001',true]]){
   const r=scene();
@@ -768,5 +768,30 @@ test('when holding one shot and no ready spare, COM avoids wasting a final-area 
   assert.equal(r('a.matchStats.searches||0'),r('before[0]')+(reloads?0:1),wear);
   assert(r('S.hp===before[1]&&a.hp===before[2]&&(a.matchStats.recoveryItems||0)===before[3]&&matchClock.sectionEndsAt===before[4]'));
   if(!reloads)assert(r('a.equipmentAmmo.weapon===1&&a.inventory.bullets===7&&a.opponent?.id===S.id'));
+ }
+});
+
+test('a much stronger loaded different model also replaces a break-prone last shot in the final area',()=>{
+ const setup=(patch='')=>{
+  const r=scene();
+  r(`a.opponent=null;a.damageNotice=null;a.hp=actorMax(a,'hp');a.st=100;
+    a.equipmentAmmo.weapon=1;a.equipmentEffects={weapon:{id:'practice_gun',durability:1,wearAttacks:165}};
+    a.bag=[{id:'magma_blaster',count:1,ammo:3,effects:{id:'magma_blaster',durability:8}}];
+    matchClock.section=9;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);
+    ${patch};syncInventory(a);Math.random=()=>.05;
+    var before=[a.matchStats.searches||0,S.hp,a.hp,a.st,a.place,matchClock.sectionEndsAt];comFinalSearch(a,now);`);
+  return r;
+ };
+ const r=setup();
+ assert.equal(r('a.equipment.weapon'),'magma_blaster');
+ assert.match(r('a.history.at(-1).text'),/残り1発.*装填済み/);
+ assert(r("a.equipmentAmmo.weapon===3&&a.bag[0].id==='practice_gun'&&a.bag[0].ammo===1&&!(a.matchStats.reloads||0)"));
+ assert(r('!a.opponent&&(a.matchStats.searches||0)===before[0]&&S.hp===before[1]&&a.hp===before[2]&&a.st===before[3]&&a.place===before[4]&&matchClock.sectionEndsAt===before[5]'));
+ r('comFinalSearch(a,now+3000)');
+ assert(r('a.matchStats.searches===before[0]+1&&a.opponent?.id===S.id&&S.hp===before[1]'));
+ for(const patch of ['a.bag[0].ammo=1','a.bag[0].effects.durability=3','a.bag[0].id="practice_bow";a.bag[0].effects.id="practice_bow"',
+    'a.equipmentEffects.weapon.wearAttacks=4','a.damageNotice={at:now,area:a.place}',
+    'a.hp=actorMax(a,"hp")*.64','matchClock.sectionEndsAt=now+3000']){
+  assert.equal(setup(patch)('a.equipment.weapon'),'practice_gun',patch);
  }
 });
