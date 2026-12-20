@@ -207,3 +207,22 @@ test('bag ammo detail stays open unless emptied; obsolete buttons cannot reload 
   var empty=reloadFromBag('bullets',bagReloadScreen.ticket);`);
  assert(r(`empty&&weaponAmmo()===3&&!S.inventory.bullets&&!$('gearBagHeaderReturn').hidden&&$('modalTitle').textContent.startsWith('🎒 所持品')&&matchStats(S).reloads===2`));
 });
+
+test('a stale bag reload offer refreshes the shown amount without spending an action',()=>{
+ for(const detail of [false,true]){
+  const {run:r}=harness();
+  r(`startSelectedCharacter();comActors.length=0;matchClock.competitive=false;matchClock.section=4;
+   S.place='山岳区画';S.enemy=false;S.equipment.weapon='practice_gun';S.equipmentAmmo.weapon=0;
+   S.bag=[{id:'bullets',count:3}];syncInventory();
+   ${detail?'showItemStack(0,true)':'showBag()'};var oldTicket=bagReloadScreen.ticket;
+   var before=matchStats(S).reloads||0;`);
+  assert.match(r("$('modalBody').innerHTML"),/装填 ＋3/);
+  r(`S.bag[0].count=1;syncInventory();var ignored=reloadFromBag('bullets',oldTicket);`);
+  assert.equal(r('ignored'),false);assert.equal(r('S.equipmentAmmo.weapon'),0);
+  assert.equal(r('matchStats(S).reloads||0'),r('before'));
+  assert.equal(r('bagReloadScreen.detail'),detail);
+  assert.match(r("$('modalBody').innerHTML"),/装填 ＋1/);
+  assert.equal(r("reloadFromBag('bullets',bagReloadScreen.ticket)"),true);
+  assert.equal(r('S.equipmentAmmo.weapon'),1);assert.equal(r('matchStats(S).reloads'),r('before')+1);
+ }
+});
