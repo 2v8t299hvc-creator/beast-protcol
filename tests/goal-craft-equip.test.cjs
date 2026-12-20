@@ -226,3 +226,23 @@ test('a stale bag reload offer refreshes the shown amount without spending an ac
   assert.equal(r('S.equipmentAmmo.weapon'),1);assert.equal(r('matchStats(S).reloads'),r('before')+1);
  }
 });
+
+test('bag reload previews the exact final shot count, including partial and fully loaded magazines',()=>{
+ const {run:r}=harness(); const html=()=>r("$('modalBody').innerHTML");
+ r(`startSelectedCharacter();matchClock.section=2;matchClock.sectionEndsAt=gameNow()+60000;
+  matchClock.blocked=[];S.place='工業区画';S.equipment.weapon='handgun';
+  S.equipmentAmmo.weapon=2;S.bag=[{id:'bullets',count:3},{id:'arrows',count:2}];syncInventory();showBag();`);
+ assert.match(html(),/装填後 5\/8">装填 <small aria-hidden="true">2→5/);
+ assert.equal((html().match(/data-bag-reload/g)||[]).length,1);
+ r(`showItemStack(0,true);var quote=bagReloadScreen.ticket;var actions=S.actionToken;`);
+ assert.match(html(),/装填後 5\/8">装填 <small aria-hidden="true">2→5/);
+ assert(r(`reloadFromBag('bullets',quote)`));
+ assert.equal(r('S.equipmentAmmo.weapon'),5);assert.equal(r('S.inventory.bullets||0'),0);assert.equal(r('S.inventory.arrows'),2);
+ assert.equal(r('matchStats(S).reloads'),1);
+ r(`S.bag=[{id:'bullets',count:5}];syncInventory();showBag();`);
+ assert.match(html(),/装填後 8\/8">装填 <small aria-hidden="true">5→8/);
+ assert(r(`reloadFromBag('bullets',bagReloadScreen.ticket)`));
+ assert.equal(r('S.inventory.bullets'),2);
+ assert.match(html(),/data-bag-reload type="button" disabled [^>]*>満装填 <small aria-hidden="true">8/);
+ assert.equal(r('matchStats(S).reloads'),2);
+});
