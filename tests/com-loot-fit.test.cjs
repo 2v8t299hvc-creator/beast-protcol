@@ -662,3 +662,18 @@ test('same-slot armor priority preserves a craft ingredient, fitting food and di
   assert(r('a.equipment.arm===null'),setup);
  }
 });
+
+test('a dry COM takes the compatible visible stack that loads most, on a separate turn',()=>{
+ for(const final of [false,true]){
+  const r=final?lastAmmo():dryLoot();
+  r(`body.items=[{id:'arrows',count:1},{id:'bullets',count:10},{id:'arrows',count:5}];
+   var life=JSON.stringify([a.hp,a.st,a.searches]);`);
+  assert.equal(r(final?'comTakeKnownFinalAmmo(a,now)':'comLoot(a,now,plan)'),true);
+  assert.equal(r('a.inventory.arrows'),5);
+  assert.equal(r('a.equipmentAmmo.weapon'),0);
+  assert.equal(r('body.items.map(e=>e.count).join(",")'),'1,10');
+  assert.equal(r('JSON.stringify([a.hp,a.st,a.searches])'),r('life'));
+  assert.equal(r('reloadActor(a,now+3000)'),5);
+  assert.equal(r('a.equipmentAmmo.weapon'),5);
+ }
+});
