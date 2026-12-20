@@ -33,14 +33,14 @@ function dropped(){fixture();run(`S.bag=[{id:'wood',count:2}];syncInventory();pl
 const snapshot=()=>run('JSON.stringify({st:S.st,hp:S.hp,xp:S.xp,ticks:S.ticks,items:S.bag,count:S.found.length,rest:S.recoveryMode,pending:S.pendingFound,taken:mine.taken})');
 dropped();run('pushStock({uid:"new-stone",id:"stone",area:S.place,count:1});takeFound(1)');h.tickAction();run('decideFound(true)');const expected=snapshot();
 dropped();assert.match(run("$('modalBody').innerHTML"),/data-stock-reclaim[^>]*>✓ 回収/);
-run('pushStock({uid:"new-stone",id:"stone",area:S.place,count:1});reclaimStock(mine.uid);reclaimStock(mine.uid)');
+run('pushStock({uid:"new-stone",id:"stone",area:S.place,count:1});reclaimStock(mine.uid,stockViewSerial);reclaimStock(mine.uid,stockViewSerial)');
 eq('S.st',117);eq('S.inventory.wood||0',0);h.tickAction();eq('mine.taken',true);eq('S.inventory.wood',2);eq('S.pendingFound',null);eq('S.ticks',1);
 assert.equal(snapshot(),expected);
-dropped();run('reclaimStock(mine.uid);S.bag=Array.from({length:6},()=>({id:"cloth",count:10}));syncInventory()');h.tickAction();eq('S.pendingFound.uid',run('mine.uid'));eq('mine.taken',false);eq('S.inventory.wood||0',0);
-dropped();run('reclaimStock(mine.uid);S.actionToken++');h.tickAction();eq('mine.taken',false);eq('S.inventory.wood||0',0);
-dropped();run('closeModal();reclaimStock(mine.uid)');eq('S.st',120);eq('S.busy',false);
-dropped();run('mine.area="森林区画";reclaimStock(mine.uid)');eq('S.st',120);
-dropped();run('mine.id="practice_bow";showStock();reclaimStock(mine.uid)');assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-stock-reclaim/);eq('S.st',120);
+dropped();run('reclaimStock(mine.uid,stockViewSerial);S.bag=Array.from({length:6},()=>({id:"cloth",count:10}));syncInventory()');h.tickAction();eq('S.pendingFound.uid',run('mine.uid'));eq('mine.taken',false);eq('S.inventory.wood||0',0);
+dropped();run('reclaimStock(mine.uid,stockViewSerial);S.actionToken++');h.tickAction();eq('mine.taken',false);eq('S.inventory.wood||0',0);
+dropped();run('closeModal();reclaimStock(mine.uid,stockViewSerial)');eq('S.st',120);eq('S.busy',false);
+dropped();run('mine.area="森林区画";reclaimStock(mine.uid,stockViewSerial)');eq('S.st',120);
+dropped();run('mine.id="practice_bow";showStock();reclaimStock(mine.uid,stockViewSerial)');assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-stock-reclaim/);eq('S.st',120);
 console.log('PASS: direct own-drop reclaim spends exactly one existing search and transfers one selected instance, never an unknown, equipped, remote, interrupted or newly full stack.');
 
 function droppedAmmo(id,bagCount=0,pileCount=7){
@@ -53,14 +53,14 @@ for(const id of ['arrows','bullets']){
  droppedAmmo(id,5);run('takeFound(0)');h.tickAction();run('decideFound(true)');
  const two=JSON.stringify([snapshot(),run('S.equipmentAmmo.weapon')]);
  droppedAmmo(id,5);assert.match(run("$('modalBody').innerHTML"),/data-stock-reclaim[^>]*>✓ 回収/);
- run('reclaimStock(mine.uid);reclaimStock(mine.uid)');
+ run('reclaimStock(mine.uid,stockViewSerial);reclaimStock(mine.uid,stockViewSerial)');
  eq('S.st',117);eq('S.equipmentAmmo.weapon',2);eq('mine.taken',false);h.tickAction();
  assert.equal(JSON.stringify([snapshot(),run('S.equipmentAmmo.weapon')]),two);
  eq('S.inventory["'+id+'"]',12);eq('S.equipmentAmmo.weapon',2);eq('S.ticks',1);
  const max=run('AMMO_LIMITS["'+id+'"]');
- droppedAmmo(id,max-6);assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-stock-reclaim/);run('reclaimStock(mine.uid)');eq('S.st',120);
+ droppedAmmo(id,max-6);assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-stock-reclaim/);run('reclaimStock(mine.uid,stockViewSerial)');eq('S.st',120);
  droppedAmmo(id,max-7);assert.match(run("$('modalBody').innerHTML"),/data-stock-reclaim/);
- run('reclaimStock(mine.uid);receive(mine.id,1)');h.tickAction();eq('mine.taken',false);eq('S.pendingFound.uid',run('mine.uid'));
+ run('reclaimStock(mine.uid,stockViewSerial);receive(mine.id,1)');h.tickAction();eq('mine.taken',false);eq('S.pendingFound.uid',run('mine.uid'));
  eq('S.inventory["'+id+'"]',max-6);eq('S.equipmentAmmo.weapon',2);
 }
 console.log('PASS: exact own-dropped ammo reclaims as one paid search; no auto-load, no double collect, and ammo cap revalidated before pickup.');
@@ -211,7 +211,7 @@ test('lethal combined stock cost is marked on every paid choice but never on a r
  assert.doesNotMatch(run("$('modalBody').innerHTML"),/data-stock-lethal|この探索で脱落/);
 });
 test('newly lethal stock tap refreshes the warning instead of spending HP or starting a search',()=>{
- dropped();run("S.st=1;S.hp=3;showStock();S.hp=2;reclaimStock(mine.uid)");
+ dropped();run("S.st=1;S.hp=3;showStock();S.hp=2;reclaimStock(mine.uid,stockViewSerial)");
  eq('S.hp',2);eq('S.st',1);eq('S.busy',false);
  assert.match(run("$('modalBody').innerHTML"),/data-stock-lethal/);
  fixture();run("S.st=1;S.hp=3;showStock();S.hp=2;searchStockRow(0,stockViewSerial)");
@@ -229,3 +229,15 @@ run("S.pendingFound=null; S.found[0]={...spare,dropped:true,area:'海岸区画'}
 eq("S.recoveryMode",'stamina');eq("S.st",120);
 run("S.found[0]=spare;showStock();searchStockRow(0,stockView.serial)");
 eq("S.st",117);eq("S.recoveryMode",null);h.tickAction();eq("S.pendingFound===spare",true);
+
+
+test('a one-tap reclaim follows only the displayed object, not a refreshed row or another visit',()=>{
+ for(const mutate of ['showStock()','S.locationVersion++','S.found[0]={...mine}','closeModal()']){
+  dropped();run('var ticket=stockViewSerial;'+mutate+';reclaimStock(mine.uid,ticket)');
+  eq('S.st',120);eq('S.ticks',0);eq('S.busy',false);eq('S.inventory.wood||0',0);
+ }
+ dropped();run('var ticket=stockViewSerial;showStock();reclaimStock(mine.uid,ticket);reclaimStock(mine.uid,stockViewSerial)');
+ eq('S.st',117);eq('S.inventory.wood||0',0);h.tickAction();
+ eq('mine.taken',true);eq('S.ticks',1);eq('S.inventory.wood',2);
+ assert.match(run("$('modalTitle').textContent"),/ストック/);
+});
