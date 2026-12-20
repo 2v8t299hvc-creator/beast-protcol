@@ -624,3 +624,12 @@ test('last-swing priority requires a real, fitting, ready spare and a quiet heal
   assert.equal(r('a.equipmentAmmo.weapon'),3,extra);
  }
 });
+
+test('one shot in a break-prone bow does not justify spending a quiet final-area turn picking up loose ammunition',()=>{
+ for(const [loaded,wear,expected] of [[1,165,false],[1,4,true],[0,165,true]]){
+  const r=lastAmmo(`a.equipmentAmmo.weapon=${loaded};a.equipmentEffects??={};a.equipmentEffects.weapon={id:'azusa_bow',durability:1,wearAttacks:${wear}}`);
+  assert.equal(r('comTakeKnownFinalAmmo(a,now)'),expected,`loaded=${loaded}, wear=${wear}`);
+  assert.equal(r('a.inventory.arrows||0'),expected?4:0);
+  assert(r('a.hp===h0&&a.st===st0&&a.searches===search0'));
+ }
+});

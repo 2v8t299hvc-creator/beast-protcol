@@ -754,3 +754,19 @@ test('before a quiet last-area search, COM replaces a fragile last-shot gun with
   }else assert(r('a.equipmentEffects.weapon.durability===1'),patch);
  }
 });
+
+test('when holding one shot and no ready spare, COM avoids wasting a final-area turn topping up a break-prone ranged weapon',()=>{
+ for(const [wear,reloads] of [[165,false],[4,true]]){
+  const r=scene();
+  r(`a.opponent=null;a.damageNotice=null;a.hp=actorMax(a,'hp');a.bag=[];a.st=100;
+    a.equipmentAmmo.weapon=1;a.equipmentEffects={weapon:{id:'practice_gun',durability:1,wearAttacks:${wear}}};
+    matchClock.section=9;matchClock.blocked=Object.keys(regionStock).filter(x=>x!==a.place);
+    matchClock.sectionEndsAt=now+60000;receive('bullets',7,null,a);S.place=a.place;
+    var before=[a.matchStats.searches||0,S.hp,a.hp,a.matchStats.recoveryItems||0,matchClock.sectionEndsAt];
+    Math.random=()=>.05;comFinalSearch(a,now);`);
+  assert.equal(r('(a.matchStats.reloads||0)>0'),reloads,wear);
+  assert.equal(r('a.matchStats.searches||0'),r('before[0]')+(reloads?0:1),wear);
+  assert(r('S.hp===before[1]&&a.hp===before[2]&&(a.matchStats.recoveryItems||0)===before[3]&&matchClock.sectionEndsAt===before[4]'));
+  if(!reloads)assert(r('a.equipmentAmmo.weapon===1&&a.inventory.bullets===7&&a.opponent?.id===S.id'));
+ }
+});
