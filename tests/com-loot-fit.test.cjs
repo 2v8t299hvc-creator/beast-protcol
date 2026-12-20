@@ -701,3 +701,33 @@ test('COM can still pick identical armor if its carried one is committed or a se
   assert.equal(r('body.items[0].id'),'dragon_scale');
  }
 });
+
+test('a healthy unarmed COM with a full bag takes a usable weapon before fitting building material',()=>{
+ const r=scene();
+ r(`a.character='hayate';a.preferredWeaponType='bow';a.equipment.weapon=null;
+ a.hp=actorMax(a,'hp');plan.needed.wood=3;plan.missing.wood=2;
+ body.items=[{id:'wood',count:2},{id:'practice_bow',count:1,ammo:5,effects:{durability:6}}];
+ var before=JSON.stringify([a.bag,a.hp,a.st,a.matchStats.reloads,a.matchStats.recoveryItems,a.searches,matchClock.sectionEndsAt]);`);
+ assert.equal(r('comLoot(a,now,plan)'),true);
+ assert(r('a.equipment.weapon==="practice_bow"&&a.equipmentAmmo.weapon===5&&a.equipmentEffects.weapon.durability===6'));
+ assert.equal(r('JSON.stringify([a.bag,a.hp,a.st,a.matchStats.reloads,a.matchStats.recoveryItems,a.searches,matchClock.sectionEndsAt])'),r('before'));
+ assert.equal(r('body.items.map(e=>e.id).join(",")'),'wood');
+ assert.equal(r('comLoot(a,now+COM_ACTION_MS,plan)'),true);
+ assert.equal(r('a.inventory.wood'),3);
+});
+test('an empty weapon slot does not preempt fitting recovery or force equipping under danger',()=>{
+ for(const [setup,item] of [
+  ["body.items.unshift({id:'ration',count:1})",'ration'],
+  ["a.hp=actorMax(a,'hp')*.65",'wood'],["a.damageNotice={at:now,area:a.place}",'wood'],
+  ["body.items[1].ammo=0",'wood'],["body.items[1].effects={durability:1,wearAttacks:165}",'wood'],
+  ["a.bag[1]={id:'practice_bow',count:1,ammo:4};syncInventory(a)",'wood']
+ ]){
+  const r=scene();
+  r(`a.character='hayate';a.preferredWeaponType='bow';a.equipment.weapon=null;
+   a.hp=actorMax(a,'hp');plan.needed.wood=3;plan.missing.wood=2;
+   body.items=[{id:'wood',count:2},{id:'practice_bow',count:1,ammo:5}];${setup}`);
+  assert.equal(r('comLoot(a,now,plan)'),true,setup);
+  assert.equal(r('a.equipment.weapon'),null,setup);
+  assert.equal(r('a.inventory.'+item),item==='wood'?3:2,setup);
+ }
+});
